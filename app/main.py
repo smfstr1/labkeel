@@ -24,6 +24,8 @@ ctrupdate.py   updating a container to its newest image, with a way back if it d
 selfupdate.py  LabKeel updating itself, from Settings.
 composefile.py bringing your docker-compose.yml up to date with a new version (new settings, new names).
 apps.py        the Apps page: adding popular apps (or your own compose file) in a couple of clicks.
+discover.py    the set-up page: what's on this machine (pools, RAID, drives) and services to add.
+configfiles.py Settings → Configuration files: compose files and config.json, checked, kept and applied.
 servers.py     other machines, each running LabKeel's agent (agent.py) and reporting in to this one.
 remote.py      their files, for the Files page: requests handed to their agents, which run filesapp.py.
 filesapp.py    LabKeel's own file routes, run from inside (by an agent, or for this machine's side of a copy).
@@ -579,6 +581,10 @@ import composefile  # noqa: E402  (bringing your docker-compose.yml up to date a
 app.include_router(composefile.router)
 import apps  # noqa: E402  (the Apps page: adding popular apps in a couple of clicks)
 app.include_router(apps.router)
+import discover  # noqa: E402  (the set-up page: what's on this machine, and services to add)
+app.include_router(discover.router)
+import configfiles  # noqa: E402  (Settings → Configuration files: compose files and config.json)
+app.include_router(configfiles.router)
 import servers  # noqa: E402  (other machines, each reporting in through LabKeel's agent)
 app.include_router(servers.router)
 import clusters  # noqa: E402  (groups of servers, and Docker Swarm)

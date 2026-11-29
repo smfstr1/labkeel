@@ -1,4 +1,4 @@
-// LabKeel dashboard — servers.js (9 of 15; index.html loads them in order).
+// LabKeel dashboard — servers.js (9 of 17; index.html loads them in order).
 // Several servers: the Servers page, one server's page, the switcher behind the host name, adding a server,
 // and the Containers page's "All servers". Other machines report in through LabKeel's agent (app/servers.py).
 "use strict";

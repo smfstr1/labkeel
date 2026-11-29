@@ -1,4 +1,4 @@
-// LabKeel dashboard — overview.js (3 of 15; index.html loads them in order).
+// LabKeel dashboard — overview.js (3 of 17; index.html loads them in order).
 // The Overview page: the live tiles, sparklines, attention list, busiest programs, GPUs, power, and the
 // history charts (drawn as SVG).
 "use strict";

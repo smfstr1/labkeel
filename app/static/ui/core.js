@@ -1,4 +1,4 @@
-// LabKeel dashboard — core.js (2 of 15; index.html loads them in order).
+// LabKeel dashboard — core.js (2 of 17; index.html loads them in order).
 // The basics everything else uses: $ and esc, api(), number and date formatting, the page state (S), the
 // theme, routing between pages (#overview, #files:...), polling and the loaders that fetch each kind of data.
 //
@@ -174,6 +174,7 @@ const views = [
   "server",
   "clusters",
   "cluster",
+  "setup",
 ];
 let currentView = "overview";
 
@@ -371,7 +372,7 @@ if (matchMedia("(pointer: coarse)").matches) {
 function route() {
   const raw = location.hash.slice(1) || "overview";
   const [v, arg] = raw.split(/:(.*)/s);
-  if (document.body.classList.contains("viewer") && ["files", "apps"].includes(v)) {
+  if (document.body.classList.contains("viewer") && ["files", "apps", "setup"].includes(v)) {
     location.replace("#overview");
     return;
   }
@@ -388,7 +389,9 @@ function route() {
         ? "servers"
         : currentView === "cluster"
           ? "clusters"
-          : currentView;
+          : currentView === "setup"
+            ? "settings"
+            : currentView;
   $$(".nav a").forEach(a =>
     a.dataset.view === navView ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"),
   );
@@ -406,6 +409,7 @@ function route() {
   if (currentView === "pool") PoolV.open(arg || "");
   else PoolV.stop();
   if (currentView === "apps") Apps.load();
+  if (currentView === "setup") Setup.open();
   if (currentView === "servers" || currentView === "containers") Polls.servers?.now();
   if (currentView === "server") ServerV.open(arg || "");
   else ServerV.stop();

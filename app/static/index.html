@@ -288,6 +288,14 @@
       </div>
     </div>
 
+    <!-- SET-UP: what LabKeel found on this machine (setup.js) -->
+    <div class="view hidden" id="view-setup">
+      <div class="view-head"><h1>Set up</h1><span class="muted fs-13-5">Nothing changes until you choose it</span></div>
+      <ol class="su-steps" id="su-steps"></ol>
+      <div id="su-body"></div>
+      <div class="toolbar jc-between"><button class="btn" type="button" id="su-back">Back</button><button class="btn primary" type="button" id="su-next">Next</button></div>
+    </div>
+
     <!-- SETTINGS -->
     <div class="view hidden" id="view-settings">
       <div class="view-head"><h1>Settings</h1><span class="muted fs-13-5" id="st-tz"></span></div>
@@ -300,6 +308,7 @@
         <a href="#settings:containers" data-page="containers">Containers</a>
         <a href="#settings:storage" data-page="storage">Drives</a>
         <a href="#settings:server" data-page="server">Restarts and power</a>
+        <a href="#settings:config" data-page="config">Configuration files</a>
         <a href="#settings:activity" data-page="activity">Activity log</a>
         <a href="#settings:appearance" data-page="appearance">Appearance</a>
       </nav>
@@ -346,6 +355,20 @@
             <p class="st-note">Any picture works: it's cropped to a square and made 512 pixels across. Keep the important part in the middle, since phones round the corners.</p>
             <p class="st-note"><b>iPhone or iPad:</b> open the dashboard in Safari, tap Share, then Add to Home Screen. <b>Android:</b> in Chrome, tap ⋮, then Add to Home screen (or Install app). After changing the icon, remove the old one from your home screen and add it again.</p></div>
         </div></div>
+      </section>
+      <section class="set" aria-labelledby="su-h" data-page="general">
+        <div class="set-head"><div><h2 id="su-h">Set-up</h2><p class="muted set-lede">What LabKeel finds on this machine: pools, RAID arrays, drives, services worth adding, and what it may change.</p></div>
+          <a class="btn" href="#setup">Look again</a></div>
+      </section>
+      <section class="set" aria-labelledby="cfg-h" data-page="config" hidden>
+        <div class="set-head"><div><h2 id="cfg-h">Configuration files</h2><p class="muted set-lede">LabKeel's own docker-compose.yml, config.json, and each app's compose file. A change is checked before it's saved, the old file is kept, and it goes in the activity log.</p></div></div>
+        <div class="set-body">
+          <div id="cfg-note"></div>
+          <div class="seg cfg-files" id="cfg-files" role="group" aria-label="File"></div>
+          <p class="muted mono fs-13 m-0" id="cfg-path"></p>
+          <textarea class="input cfg-text" id="cfg-text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-labelledby="cfg-h"></textarea>
+          <div class="toolbar jc-end"><button class="btn" type="button" id="cfg-undo">Undo changes</button><button class="btn primary" type="button" id="cfg-review">Review and save…</button></div>
+        </div>
       </section>
       <form id="st-form" novalidate>
         <section class="set" data-page="general">
@@ -694,6 +717,16 @@
   </form>
 </dialog>
 <div class="scrim hidden" id="scrim"></div>
+<dialog id="cfr-dlg" class="dlg wide" aria-labelledby="cfr-title">
+  <form method="dialog">
+    <h2 id="cfr-title">Save?</h2>
+    <p class="muted mono fs-13" id="cfr-path"></p>
+    <p class="banner bad" id="cfr-problems" role="alert" hidden></p>
+    <pre class="code-box cfr-diff" id="cfr-diff"></pre>
+    <p class="muted fs-13-5" id="cfr-note"></p>
+    <div class="toolbar jc-end"><button class="btn" type="button" id="cfr-cancel">Cancel</button><button class="btn" type="button" id="cfr-save">Save</button><button class="btn primary" type="button" id="cfr-apply">Save and apply</button></div>
+  </form>
+</dialog>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <aside class="drawer" id="drawer" hidden aria-labelledby="drawer-title" role="dialog" aria-modal="true">
   <div class="drawer-head">
@@ -718,6 +751,8 @@
 <script src="/ui/panes.js"></script>
 <script src="/ui/dialogs.js"></script>
 <script src="/ui/settings.js"></script>
+<script src="/ui/setup.js"></script>
+<script src="/ui/config.js"></script>
 <script src="/ui/main.js"></script>
 </body>
 </html>

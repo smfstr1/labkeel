@@ -1,4 +1,4 @@
-// LabKeel dashboard — settings.js (14 of 15; index.html loads them in order).
+// LabKeel dashboard — settings.js (14 of 17; index.html loads them in order).
 // The Settings page: the form and saving, security, the activity log, signing out, and LabKeel updating
 // itself.
 "use strict";
@@ -55,7 +55,7 @@ const Settings = {
       if (currentView === "settings" && !document.hidden) this.load();
     }, 30000);
   },
-  PAGES: ["general", "security", "alerts", "containers", "storage", "server", "activity", "appearance"],
+  PAGES: ["general", "security", "alerts", "containers", "storage", "server", "config", "activity", "appearance"],
   async open(page) {
     // a viewer has no settings to change, except how it looks for them
     if (document.body.classList.contains("viewer")) return this.page("appearance");
@@ -68,6 +68,7 @@ const Settings = {
   page(name) {
     this.lastPage = name;
     if (name === "appearance") Appearance.render();
+    if (name === "config") ConfigFiles.load();
     $$("#view-settings [data-page]").forEach(el => {
       if (!el.closest("#st-nav")) el.hidden = el.dataset.page !== name;
     });

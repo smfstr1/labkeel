@@ -1,4 +1,4 @@
-// LabKeel dashboard — format.js (1 of 15; index.html loads them in order).
+// LabKeel dashboard — format.js (1 of 17; index.html loads them in order).
 // How numbers, sizes, speeds, times and dates are written, everywhere in the dashboard.
 "use strict";
 

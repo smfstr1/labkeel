@@ -6879,3 +6879,89 @@ a.srv-card:hover {
   font-style: normal;
   font-size: 20px;
 }
+
+/* ---------- set-up page and configuration files (setup.js, config.js) ---------- */
+#view-setup .set {
+  margin-bottom: 14px;
+}
+.su-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.su-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 7px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.su-steps span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--rule);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.su-steps .done span {
+  background: var(--good);
+  color: var(--bg);
+}
+.su-steps .now {
+  border-color: var(--cpu);
+  color: var(--text);
+}
+.su-steps .now span {
+  background: var(--cpu);
+  color: var(--bg);
+}
+#su-body .li .grow {
+  white-space: normal;
+}
+#su-next {
+  margin-left: auto;
+}
+.su-h {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+.cfg-files {
+  align-self: flex-start;
+  flex-wrap: wrap;
+}
+.cfg-text {
+  font: 13px/1.55 var(--mono);
+  min-height: 420px;
+  resize: vertical;
+  white-space: pre;
+  tab-size: 2;
+}
+.cfr-diff {
+  max-height: 50vh;
+}
+.cfr-diff .add {
+  color: var(--good);
+}
+.cfr-diff .del {
+  color: var(--bad);
+}
+.cfr-diff .at {
+  color: var(--faint);
+}
+@media (max-width: 640px) {
+  .su-steps li:not(.now) {
+    font-size: 0;
+    gap: 0;
+    padding: 4px;
+  }
+}

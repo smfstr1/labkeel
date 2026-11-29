@@ -14,6 +14,7 @@ import time
 import urllib.parse
 from datetime import datetime
 
+import psutil
 import uvicorn
 
 import env
@@ -176,8 +177,7 @@ def front_handler(internal_port):
 
 
 def _warn_if_open():
-    """Notes in the log about sign-in: the one-time set-up code until there's an account, and warnings."""
-    import accounts
+    """Notes in the log: settings with their old names, and warnings about sign-in."""
     renamed = env.old_names_in_use()
     if renamed:
         print("Note: some settings in docker-compose.yml use their old names. They still work, but please rename them:",
@@ -193,11 +193,24 @@ def _warn_if_open():
     if security.open_ok():
         print("WARNING: sign-in is off (LABKEEL_ALLOW_NO_SIGN_IN=1). Anyone who can reach this port can use the dashboard. "
               "It only answers to this machine's own names and addresses (add others with LABKEEL_HOSTNAMES).", flush=True)
-    else:
-        print("=" * 72, flush=True)
-        print("  No account yet. Open the dashboard in your browser to set one up.", flush=True)
-        print(f"  One-time set-up code:  {accounts.setup_code()}", flush=True)
-        print("=" * 72, flush=True)
+
+
+def _setup_note(scheme, name):
+    """Until there's an account: where to finish setting up, from any device on the network, and the one-time
+    code that proves you can see this log (so nobody else on the network can set it up first)."""
+    if security.enabled() or security.open_ok():
+        return
+    import accounts
+    hosts = [name]
+    for nic, addrs in psutil.net_if_addrs().items():
+        if nic != "lo" and not nic.startswith(("docker", "br-", "veth", "virbr")):
+            hosts += [a.address for a in addrs if a.family == socket.AF_INET and not a.address.startswith("127.")]
+    print("=" * 72, flush=True)
+    print("  No account yet. Finish setting up in a browser, on any device on your network:", flush=True)
+    for h in dict.fromkeys(hosts):
+        print(f"    {scheme}://{h}:{PORT}/setup", flush=True)
+    print(f"  One-time set-up code:  {accounts.setup_code()}", flush=True)
+    print("=" * 72, flush=True)
 
 
 def _inner_socket():
@@ -216,6 +229,7 @@ async def run():
     _warn_if_open()
     if tls.MODE == "off":
         print(f"LabKeel is on http://{HOST}:{PORT} (HTTPS is off: LABKEEL_HTTPS=off)", flush=True)
+        _setup_note("http", socket.gethostname() if HOST in ("0.0.0.0", "::") else HOST)  # nosec B104
         # forwarded headers from LABKEEL_TRUSTED_PROXY are handled by security.ProxyHeaders, which also keeps
         # the proxy's own address (sign-in by proxy header needs to know the request came from the proxy)
         config = uvicorn.Config(main.app, host=HOST, port=PORT, proxy_headers=False, limit_concurrency=MAX_CONNECTIONS,
@@ -230,6 +244,7 @@ async def run():
           f"{datetime.fromtimestamp(st['expires']):%d %b %Y}", flush=True)
     if st.get("error"):
         print(f"  Note: {st['error']}", flush=True)
+    _setup_note("https", where)
 
     inner = _inner_socket()
     inner_port = inner.getsockname()[1]

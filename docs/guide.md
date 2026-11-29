@@ -227,6 +227,9 @@ Every Python file starts with a description of what it does, and each function s
 | `app/selfupdate.py` | LabKeel updating itself from Settings. |
 | `app/composefile.py` | Bringing your `docker-compose.yml` up to date with a new version: new settings, new names. |
 | `app/apps.py` | The Apps page: the catalogue, writing an app's compose file, and adding and removing it. |
+| `app/discover.py` | The set-up page: what's on this machine (pools, software RAID, drives) and services found from the running containers. |
+| `app/configfiles.py` | Settings → Configuration files: compose files and `config.json`, checked before saving, the old ones kept, and applied. |
+| `install.sh` | Makes your own `docker-compose.yml` and `config.json` from the examples, starts LabKeel, and shows where to finish setting up. |
 | `app/servers.py` | The Servers page: join codes, the agents' reports, and alerts about other machines. |
 | `app/remote.py` | Files on other machines: requests handed to their agents, which answer them with `filesapp.py`. |
 | `app/filesapp.py` | LabKeel's own file routes, run from inside (by an agent, or for this machine's side of a copy). |

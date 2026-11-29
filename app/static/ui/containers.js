@@ -1,4 +1,4 @@
-// LabKeel dashboard — containers.js (4 of 15; index.html loads them in order).
+// LabKeel dashboard — containers.js (4 of 17; index.html loads them in order).
 // The Containers page: the list grouped by app, its Filter menu, update badges, bulk and whole-app actions,
 // the side drawer, a container's logs, start/stop/restart/remove, and toast messages.
 "use strict";

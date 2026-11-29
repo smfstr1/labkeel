@@ -83,7 +83,7 @@ details p { margin: 8px 0 0; }
     <label class="f">Set-up code
       <input type="text" id="code" class="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" required>
     </label>
-    <p class="hint">Find it with <code>docker logs &lt;container name&gt;</code> on the server.</p>
+    <p class="hint">It's shown on the server when LabKeel starts (<code>./install.sh</code> shows it), or with <code>docker logs labkeel</code>.</p>
     <label class="f">Username <input type="text" id="u" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     <label class="f">Password
       <span class="pw"><input type="password" id="p" autocomplete="new-password" required><button type="button" id="show" aria-label="Show password">Show</button></span>
@@ -101,7 +101,7 @@ details p { margin: 8px 0 0; }
 </main>
 <script>
 // First-run set-up: makes the first admin account (POST /api/setup) with the one-time code the dashboard
-// prints in its log, then signs in and opens the dashboard.
+// prints in its log, then signs in and opens the set-up page (what LabKeel found on this machine).
 "use strict";
 try { const t = localStorage.getItem("hd-theme"); if (t) document.documentElement.dataset.theme = t; } catch {}
 const $ = (s) => document.querySelector(s);
@@ -123,7 +123,7 @@ $("#f").addEventListener("submit", async (e) => {
   try {
     const r = await fetch("/api/setup", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code: $("#code").value, username: $("#u").value, password: $("#p").value }) });
-    if (r.ok) { location.replace("/"); return; }
+    if (r.ok) { location.replace("/#setup"); return; }  // then on to what LabKeel found on this machine
     let msg = `Couldn't set up (${r.status})`;
     try { const j = await r.json(); if (j.error) msg = j.error; } catch {}
     err.textContent = msg;

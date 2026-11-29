@@ -1,7 +1,12 @@
 # Services
 
 The **Services** page is your homelab's front door: one tile for everything you run, each with a link
-and a live up/down light. They're set in `config/config.json`.
+and a live up/down light. They come from three places:
+
+- **The set-up page** (Settings → General → Set-up): LabKeel lists the running containers with a web page and
+  you switch on the ones you want. Kept in LabKeel's data folder (`found_services.json`).
+- **The Apps page**: apps added there join by themselves.
+- **`config/config.json`**, described below. You can edit it in Settings → Configuration files.
 
 ## Turning on the ready-made ones
 

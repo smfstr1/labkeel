@@ -1,4 +1,4 @@
-// LabKeel dashboard — clusters.js (10 of 15; index.html loads them in order).
+// LabKeel dashboard — clusters.js (10 of 17; index.html loads them in order).
 // The Clusters page: groups of servers and Docker Swarm, one cluster's page (nodes, services, events,
 // settings) and the dialogs that change them. Looking is open to viewers; changing a Swarm is admin only,
 // off unless LABKEEL_ALLOW_CLUSTER_CHANGES=1, asks for the password and is logged (app/clusters.py).

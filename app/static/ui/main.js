@@ -1,4 +1,4 @@
-// LabKeel dashboard — main.js (15 of 15; index.html loads them in order).
+// LabKeel dashboard — main.js (17 of 17; index.html loads them in order).
 // Start-up: load what the first page needs, then keep everything fresh on timers. Loaded last.
 "use strict";
 
@@ -19,7 +19,7 @@ applyTheme();
     if (S.meta.user && S.meta.user.role !== "admin") {
       // a viewer: status pages only (the server enforces this too)
       document.body.classList.add("viewer");
-      if (["files", "settings"].includes(currentView)) location.hash = "#overview";
+      if (["files", "settings", "setup"].includes(currentView)) location.hash = "#overview";
     }
     if (S.meta.data_not_kept)
       $("#global-banner").innerHTML =
