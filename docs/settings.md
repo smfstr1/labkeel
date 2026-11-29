@@ -30,7 +30,7 @@ All off by default. Each one is a real power over the machine, so turn on only w
 | `LABKEEL_ALLOW_RESTART` | `0` | Restarting and shutting down the machine, by hand or on a schedule. |
 | `LABKEEL_ALLOW_APP_INSTALLS` | `0` | Adding and removing apps on the Apps page. An app's containers get whatever its compose file asks for, and a few (Home Assistant, Plex) need the machine's network or full control of it. See [apps.md](apps.md). |
 | `LABKEEL_ALLOW_CLUSTER_CHANGES` | `0` | Starting a Docker Swarm, joining machines to it, draining and removing machines, and adding, scaling, restarting and removing services on the Clusters page. Looking at clusters is always allowed; making a group of servers changes nothing and needs no setting. See [clusters.md](clusters.md). |
-| `LABKEEL_ALLOW_CONFIG_CHANGES` | `0` | Changing LabKeel's `docker-compose.yml`, `config.json` and each app's compose file in Settings → Configuration files, and these switches on the set-up page. Since that includes this table, it's the one to leave off unless you'd rather do everything in the browser. Reading the files never needs it. |
+| `LABKEEL_ALLOW_CONFIG_CHANGES` | `0` | Changing LabKeel's `docker-compose.yml`, `config.json` and each app's compose file in Settings → Configuration files (as a form or as text). Since that file holds this table, it's the one to leave off unless you'd rather do everything in the browser. Reading the files never needs it. The switches in this table can be changed on the set-up page without it: while setting up, and later with a one-time code LabKeel prints in its log (see [the set-up page](../INSTALL.md#6-open-it-and-create-your-account)). |
 
 ## Sign-in
 

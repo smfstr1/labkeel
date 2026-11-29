@@ -6965,3 +6965,52 @@ a.srv-card:hover {
     padding: 4px;
   }
 }
+.cfg-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cfg-form {
+  display: grid;
+  gap: 14px;
+}
+.cfg-svc {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.cfg-svc h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.cfg-k {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.cfg-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.cfg-row .input {
+  flex: 1;
+  min-width: 0;
+}
+.cfg-row .switch {
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.field .linkbtn {
+  align-self: flex-start;
+}
+/* these set their own display, which would otherwise outrank the hidden attribute */
+#cfg-mode[hidden],
+#cfg-form[hidden],
+#cfr-code-row[hidden] {
+  display: none;
+}

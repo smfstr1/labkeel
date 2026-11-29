@@ -364,8 +364,10 @@
         <div class="set-head"><div><h2 id="cfg-h">Configuration files</h2><p class="muted set-lede">LabKeel's own docker-compose.yml, config.json, and each app's compose file. A change is checked before it's saved, the old file is kept, and it goes in the activity log.</p></div></div>
         <div class="set-body">
           <div id="cfg-note"></div>
-          <div class="seg cfg-files" id="cfg-files" role="group" aria-label="File"></div>
+          <div class="cfg-bar"><div class="seg cfg-files" id="cfg-files" role="group" aria-label="File"></div>
+            <div class="seg" id="cfg-mode" role="group" aria-label="Show as"><button type="button" data-mode="form">Form</button><button type="button" data-mode="text">Text</button></div></div>
           <p class="muted mono fs-13 m-0" id="cfg-path"></p>
+          <div class="cfg-form" id="cfg-form" hidden></div>
           <textarea class="input cfg-text" id="cfg-text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-labelledby="cfg-h"></textarea>
           <div class="toolbar jc-end"><button class="btn" type="button" id="cfg-undo">Undo changes</button><button class="btn primary" type="button" id="cfg-review">Review and save…</button></div>
         </div>
