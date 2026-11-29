@@ -52,7 +52,7 @@ def test_nothing_private_is_committed(what, pattern):
     rx = re.compile(pattern)
     found = []
     for p in FILES:
-        if p.name == "test_release.py" or p.suffix in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".woff2", ".ico"):
+        if p.name == "test_release.py" or p.suffix in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".woff2", ".ico", ".mp4"):
             continue
         try:
             text = p.read_text(errors="ignore")

@@ -22,9 +22,9 @@ if [ ! -f docker-compose.yml ]; then
 	cp docker-compose.example.yml docker-compose.yml
 	echo "Made docker-compose.yml from the example."
 	echo
-	echo "LabKeel starts out only looking. It can also change its own settings and compose files from the"
-	echo "browser (Settings, Configuration files), which includes switching on its other powers there."
-	printf "Allow that? [y/N] "
+	echo "LabKeel can let you edit its compose files and config.json in the browser (Settings, Configuration"
+	echo "files). What else it may do, you choose on its set-up page in a minute."
+	printf "Allow editing those files in the browser? [y/N] "
 	read -r answer || answer=""
 	case "$answer" in
 	[Yy]*) sed -i 's/LABKEEL_ALLOW_CONFIG_CHANGES=0/LABKEEL_ALLOW_CONFIG_CHANGES=1/' docker-compose.yml ;;

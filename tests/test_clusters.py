@@ -166,10 +166,10 @@ def task(svc, nid, state="running", desired="running", err=None, when="2026-11-1
             "Status": {"State": state, "Timestamp": when, **({"Err": err} if err else {})}}
 
 
-NODES = [node(SAM_ID, "sam-server", leader=True), node(NAS_ID, "nas"), node(PI_ID, "pi5", state="down", reach="unreachable")]
+NODES = [node(SAM_ID, "homelab", leader=True), node(NAS_ID, "nas"), node(PI_ID, "pi5", state="down", reach="unreachable")]
 SERVICES = [service(CADDY, "caddy", "caddy:2-alpine@sha256:" + "0" * 64, {"Global": {}}),
             service(PIHOLE, "pihole", "pihole/pihole:latest", constraints=["node.hostname == nas"], ports=[(8053, 80)]),
-            service(VAULT, "vaultwarden", "vaultwarden/server:latest", constraints=["node.hostname == sam-server"]),
+            service(VAULT, "vaultwarden", "vaultwarden/server:latest", constraints=["node.hostname == homelab"]),
             service(HOME, "homepage", "ghcr.io/gethomepage/homepage", {"Replicated": {"Replicas": 2}})]
 TASKS = [task(CADDY, SAM_ID), task(CADDY, NAS_ID), task(PIHOLE, NAS_ID), task(VAULT, SAM_ID),
          task(HOME, SAM_ID), task(HOME, NAS_ID),
@@ -258,8 +258,8 @@ def test_a_swarm_is_read_into_what_the_page_shows(client, docker):
     d = client.get("/api/clusters/swarm").json()
     assert d["address"] == "192.168.1.10:2377"
     n = {x["name"]: x for x in d["nodes"]}
-    assert [x["name"] for x in d["nodes"]] == ["nas", "pi5", "sam-server"]
-    assert n["sam-server"]["leader"] and n["sam-server"]["this"] and n["sam-server"]["tasks"] == 3
+    assert [x["name"] for x in d["nodes"]] == ["homelab", "nas", "pi5"]
+    assert n["homelab"]["leader"] and n["homelab"]["this"] and n["homelab"]["tasks"] == 3
     assert n["pi5"]["state"] == "down" and n["pi5"]["since"] and n["pi5"]["tasks"] == 0 and n["pi5"]["reachable"] is False
     assert n["nas"]["tasks"] == 3 and n["nas"]["cpu"] == 4 and n["nas"]["memory"] == 22   # matched to the agent by name
     assert d["quorum"]["managers"] == 3 and d["quorum"]["up"] == 2 and d["quorum"]["needed"] == 2 and d["quorum"]["state"] == "none"
@@ -267,7 +267,7 @@ def test_a_swarm_is_read_into_what_the_page_shows(client, docker):
     s = {x["name"]: x for x in d["services"]}
     assert s["caddy"]["image"] == "caddy:2-alpine" and s["caddy"]["mode"] == "global"
     assert (s["caddy"]["running"], s["caddy"]["wanted"], s["caddy"]["state"]) == (2, 3, "warn")
-    assert s["caddy"]["rule"] == "One on every machine" and s["caddy"]["where"] == ["nas", "sam-server"]
+    assert s["caddy"]["rule"] == "One on every machine" and s["caddy"]["where"] == ["homelab", "nas"]
     assert s["pihole"]["rule"] == "1 copy, pinned to nas" and s["pihole"]["pinned"] == "nas" and s["pihole"]["state"] == "ok"
     assert s["pihole"]["ports"] == [{"published": 8053, "target": 80, "protocol": "tcp"}]
     assert s["homepage"]["rule"] == "2 copies, any machine" and (s["homepage"]["running"], s["homepage"]["wanted"]) == (2, 2)
@@ -276,7 +276,7 @@ def test_a_swarm_is_read_into_what_the_page_shows(client, docker):
 
 
 def test_a_swarm_that_is_fine_says_nothing(client, monkeypatch):
-    ok = [node(SAM_ID, "sam-server", leader=True), node(NAS_ID, "nas"), node(PI_ID, "pi5")]
+    ok = [node(SAM_ID, "homelab", leader=True), node(NAS_ID, "nas"), node(PI_ID, "pi5")]
     monkeypatch.setattr(containers, "dclient", lambda: Docker(nodes=ok, tasks=[t for t in TASKS if t["Status"]["State"] == "running"]
                                                               + [task(CADDY, PI_ID)]))
     sw = next(x for x in client.get("/api/clusters").json()["clusters"] if x["kind"] == "swarm")
@@ -295,7 +295,7 @@ def test_quorum(managers, up, state):
 
 
 def test_lost_quorum_is_a_down_cluster(client, monkeypatch):
-    nodes = [node(SAM_ID, "sam-server", leader=True), node(NAS_ID, "nas", state="down", reach="unreachable"),
+    nodes = [node(SAM_ID, "homelab", leader=True), node(NAS_ID, "nas", state="down", reach="unreachable"),
              node(PI_ID, "pi5", state="down", reach="unreachable")]
     monkeypatch.setattr(containers, "dclient", lambda: Docker(nodes=nodes))
     sw = next(x for x in client.get("/api/clusters").json()["clusters"] if x["kind"] == "swarm")
@@ -433,7 +433,7 @@ def test_the_join_command_is_given_once_and_never_logged(client, docker):
 
 def test_what_draining_would_do_is_shown_first(client, docker):
     p = client.get(f"/api/clusters/swarm/nodes/{SAM_ID}/preview").json()
-    assert p["node"] == "sam-server" and p["availability"] == "active"
+    assert p["node"] == "homelab" and p["availability"] == "active"
     rows = {r["service"]: r for r in p["rows"]}
     assert rows["caddy"]["outcome"] == "stops" and rows["caddy"]["text"] == "Stops (one per machine)"
     assert rows["vaultwarden"]["outcome"] == "stuck" and rows["vaultwarden"]["text"] == "Can't move: pinned here"
@@ -445,7 +445,7 @@ def test_what_draining_would_do_is_shown_first(client, docker):
 
 
 def test_draining_with_nowhere_to_go(client, monkeypatch):
-    only = [node(SAM_ID, "sam-server", leader=True)]
+    only = [node(SAM_ID, "homelab", leader=True)]
     monkeypatch.setattr(containers, "dclient", lambda: Docker(nodes=only, tasks=[task(HOME, SAM_ID)]))
     rows = client.get(f"/api/clusters/swarm/nodes/{SAM_ID}/preview").json()["rows"]
     assert rows[0]["outcome"] == "stuck" and "no other machine" in rows[0]["text"]

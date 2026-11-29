@@ -26,6 +26,10 @@
 - **Several servers**: your NAS, Raspberry Pi or second server on the same dashboard, through a small agent,
   with their files on the Files page too: copy and move between machines, side by side, every file checked
 - **Alerts**: to ntfy or Discord when something needs attention
+- **Set-up in the browser**: one install script, then LabKeel finds your drives, ZFS pools, RAID arrays
+  and running services, and asks what it may change
+- **Configuration files**: change `docker-compose.yml` and `config.json` from Settings, as a form or as text,
+  each change checked before it's saved (if you turn it on)
 - **Accounts**: admins and view-only accounts, passwords or passkeys, over HTTPS by default
 
 ## Information
@@ -33,12 +37,17 @@
 Simple, lightweight, and open-source, LabKeel is a hardware and docker dashboard, created so users can enjoy home-labbing, maintain hardware, and keep information local and secure, all through a GUI.
 
 LabKeel can restart your server, change ZFS pools and edit files. It needs privileged access
-to the machine to do that, so those features start switched off; turn on only the ones you need.
+to the machine to do that, so those features start switched off; turn on only the ones you need, on the set-up page or in
+`docker-compose.yml`.
 Keep it off the open internet, and only make admin accounts for people you'd trust with full
 control of the server. See [SECURITY.md](SECURITY.md) for how it's protected.
 
 ## Screenshots
-![The Overview page with live CPU, memory, GPU and network stats](images/main.png)
+[![A two-minute tour of LabKeel, from install to settings](images/tour.png)](images/labkeel-tour.mp4)
+**Watch the tour**: two minutes, from install to settings
+>
+
+![The Overview page with live CPU, memory, network and power, and a day of history](images/main.png)
 **Dashboard**: monitor live activity
 >
 
@@ -49,6 +58,11 @@ control of the server. See [SECURITY.md](SECURITY.md) for how it's protected.
 
 ![A container's logs, with a newer image ready to install](images/container-logs.png)
 **Logs**: live and searchable, with one-click updates
+
+>
+
+![The Storage page: a ZFS pool's four drives, then the boot drive and two hard drives](images/storage.png)
+**Storage**: pools and drive health, with a warning before a drive fails
 
 >
 
@@ -67,7 +81,7 @@ control of the server. See [SECURITY.md](SECURITY.md) for how it's protected.
 
 >
 
-![The Servers page with this server and a NAS, and totals across both](images/servers.png)
+![The Servers page with this server, a NAS and a Raspberry Pi, and totals across all three](images/servers.png)
 **Servers**: every machine at a glance
 
 >
@@ -79,6 +93,16 @@ control of the server. See [SECURITY.md](SECURITY.md) for how it's protected.
 
 ![Service tiles with live up/down checks](images/services.png)
 **Services**: every app, with a live check
+
+>
+
+![The set-up page listing a ZFS pool, a software RAID mirror and the boot drive](images/setup.png)
+**Set-up**: finds your drives, pools, RAID arrays and services
+
+>
+
+![Settings, Configuration files, showing LabKeel's compose file as a form](images/config-files.png)
+**Configuration files**: change settings as a form or as text
 
 >
 
@@ -100,14 +124,15 @@ You'll need a Linux machine with Docker. The short version:
 
 ```sh
 git clone https://github.com/smfstr1/labkeel.git && cd labkeel
-cp docker-compose.example.yml docker-compose.yml
-mkdir -p config && cp config.example.json config/config.json
-docker compose up -d --build
-docker logs labkeel        # this is your one-time lab set-up code
+./install.sh
 ```
 
-Then open `https://<your server's address>:8787`. The friendly, step-by-step version, including
-updating and uninstalling, is in **[INSTALL.md](INSTALL.md)**.
+It makes your own `docker-compose.yml` and `config.json`, starts LabKeel, and prints the address to open
+with a one-time set-up code. Open it on any device on your network, create your account, and the set-up
+page shows what it found and lets you choose what LabKeel may do. The server needs no screen of its own.
+
+The friendly, step-by-step version, including doing it by hand, updating and uninstalling, is in
+**[INSTALL.md](INSTALL.md)**.
 
 ## Documentation
 

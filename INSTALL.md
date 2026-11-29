@@ -289,10 +289,10 @@ one question, starts LabKeel, and prints where to finish setting up:
 ========================================================================
 ```
 
-The question is whether LabKeel may change its own settings and compose files from the browser
+The question is whether LabKeel may change its compose files and `config.json` from the browser
 (`LABKEEL_ALLOW_CONFIG_CHANGES`, see [step 3](#3-make-it-yours)). Say yes if you'd rather never open
-`docker-compose.yml` again. Say no and the browser can only show those files: to change them, or to switch on
-LabKeel's other powers, you edit `docker-compose.yml` on the server.
+`docker-compose.yml` again. Say no and the browser only shows them. Either way, you choose what else LabKeel
+may do (files, ZFS, restarts, apps, clusters) on the set-up page in a minute.
 
 Now carry on from [step 6](#6-open-it-and-create-your-account), on your laptop or phone: your server needs no
 screen or browser of its own. Steps 3 to 5 are the same thing by hand. The one choice the installer doesn't ask
@@ -335,11 +335,11 @@ up in the Files page:
 | `LABKEEL_ALLOW_RESTART` | restart and shut down the machine |
 | `LABKEEL_ALLOW_APP_INSTALLS` | add apps from its catalogue, such as Jellyfin or Immich ([docs/apps.md](docs/apps.md)) |
 | `LABKEEL_ALLOW_CLUSTER_CHANGES` | start, join and change a Docker Swarm, such as draining a machine or scaling a service ([docs/clusters.md](docs/clusters.md)) |
-| `LABKEEL_ALLOW_CONFIG_CHANGES` | change this file, `config.json` and each app's compose file in **Settings → Configuration files**, and switch the others on and off from the set-up page |
+| `LABKEEL_ALLOW_CONFIG_CHANGES` | change this file, `config.json` and each app's compose file in **Settings → Configuration files** |
 
-Not sure? Leave them at `0`. You can watch everything without them, and switch them on later. The last one is
-the master key, since it can turn on all the others, so set it only if you'd rather do all of this in the
-browser.
+Not sure? Leave them at `0`. You can watch everything without them, and switch them on later: on the set-up
+page (step 6) or here. The last one lets the browser change this whole file, so set it only if you'd rather do
+all of this in the browser.
 
 Every other setting (ports, HTTPS, reverse proxies, upload limits) is explained in
 [docs/settings.md](docs/settings.md).
@@ -404,6 +404,11 @@ Enter the set-up code, pick a user name and a password of **at least 12 characte
 LabKeel then shows its **set-up page**: what it found on this machine (Docker, ZFS pools, RAID arrays,
 drives), the services it can see running, for you to put on the Services page, and what it may change.
 Nothing changes until you choose it. It's in **Settings → General → Set-up** whenever you want another look.
+
+Its last step's switches are the settings from step 3. In the first hour after you've made your account with
+the set-up code, you can just choose them: the code already showed you can get at the server. Later, LabKeel
+asks for a fresh one-time code when you save them. **Print a code in the log** puts one there, and
+`docker logs labkeel` on the server shows it.
 
 > **Password idea:** a few unrelated words, like `plum orbit kettle seventy`, are long, strong and far
 > easier to remember than `P@ssw0rd!`.

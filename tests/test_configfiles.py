@@ -2,6 +2,7 @@
 before a save, the password, the old version kept, a file changed meanwhile, and applying a compose file."""
 import json
 import re
+import time
 
 import pytest
 
@@ -143,3 +144,57 @@ def test_switches_come_back_to_review(machine, client):
     r = client.post("/api/config/switches", json={"set": {"LABKEEL_ALLOW_RESTART": True}}).json()
     assert "+      - LABKEEL_ALLOW_RESTART=1    # 1 = restart and shut down the machine" in r["changes"]
     assert machine[0][machine[2]] == COMPOSE                           # nothing saved until you do
+
+
+# --------------------------------------------------------------------------- the switches, without the setting
+@pytest.fixture
+def locked(machine, monkeypatch):
+    """Changing files is off; only the set-up page's switches can change, with proof of getting at the server."""
+    import security
+    monkeypatch.setattr(configfiles, "ALLOWED", False)
+    monkeypatch.setattr(security, "FIRST_RUN", {"user": None, "until": 0})
+    monkeypatch.setattr(configfiles, "_code", {"code": None, "until": 0.0, "tries": 0})
+    return machine
+
+
+def apply_switches(client, **extra):
+    f = client.post("/api/config/switches", json={"set": {"LABKEEL_ALLOW_RESTART": True}}).json()
+    return client.post("/api/config/switches/apply", json={"set": f["switches"], "hash": f["hash"],
+                                                           "password": PASSWORD, **extra})
+
+
+def test_switches_need_a_code_from_the_log(locked, client, capsys):
+    files, cmds, path = locked
+    assert client.get("/api/config/files").json()["switches_by"] == "code"
+    assert apply_switches(client).status_code == 403                    # no code asked for yet
+    assert client.post("/api/config/switches/code").json()["minutes"] == 15
+    code = next(ln for ln in capsys.readouterr().out.splitlines() if "switches in the browser" in ln).split()[-1]
+    assert apply_switches(client, code="WRON-GCOD-E123").status_code == 403
+    r = apply_switches(client, code=code.lower().replace("-", " "))     # forgiving about case and spacing
+    assert r.status_code == 200 and r.json()["restarting"]
+    assert "LABKEEL_ALLOW_RESTART=1" in files[path] and files[path].count("\n") == COMPOSE.count("\n") + 1
+    assert apply_switches(client, code=code).status_code == 403           # it works once
+
+
+def test_a_code_dies_after_five_wrong_tries(locked, client, capsys):
+    client.post("/api/config/switches/code")
+    code = next(ln for ln in capsys.readouterr().out.splitlines() if "switches in the browser" in ln).split()[-1]
+    for _ in range(5):
+        apply_switches(client, code="NOPE-NOPE-NOPE")
+    assert apply_switches(client, code=code).status_code == 403
+
+
+def test_the_first_account_may_choose_them_while_setting_up(locked, client, monkeypatch):
+    import security
+    monkeypatch.setattr(security, "FIRST_RUN", {"user": "admin", "until": time.time() + 60})
+    assert client.get("/api/config/files").json()["switches_by"] == "first-run"
+    assert apply_switches(client).status_code == 200
+    monkeypatch.setattr(security, "FIRST_RUN", {"user": "admin", "until": time.time() - 1})   # an hour later
+    assert apply_switches(client).status_code == 403
+
+
+def test_only_the_switches_go_in_that_way(locked, client):
+    files, cmds, path = locked
+    f = client.get("/api/config/file/labkeel").json()
+    r = client.post("/api/config/file/labkeel/save", json={"text": COMPOSE + "# mine\n", "hash": f["hash"], "password": PASSWORD})
+    assert r.status_code == 403 and files[path] == COMPOSE
