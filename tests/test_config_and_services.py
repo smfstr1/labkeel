@@ -4,6 +4,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import main
+import services
 
 
 def test_title_from_config(client):
@@ -75,7 +76,7 @@ def test_odd_host_header_never_lands_in_a_link(config):
 
     class R:
         headers = {"host": "evil.com/\"@x"}
-    assert main.link_host(R()) == (main.HOST_INFO.get("hostname") or "localhost")
+    assert services.link_host(R()) == (main.HOST_INFO.get("hostname") or "localhost")
 
 
 def test_checks_use_this_machine_for_host():

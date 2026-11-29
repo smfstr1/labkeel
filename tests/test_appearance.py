@@ -42,7 +42,7 @@ def test_the_page_has_what_the_script_fills():
 
 
 def test_viewers_reach_settings_for_appearance_only():
-    assert '["files", "apps"].includes(v)' in CORE                      # Settings is no longer turned away
+    assert '["files", "apps", "setup"].includes(v)' in CORE             # Settings is no longer turned away
     assert 'body.viewer .nav a[data-view="settings"]' not in CSS
     assert 'if (document.body.classList.contains("viewer")) return this.page("appearance")' in (UI / "ui" / "settings.js").read_text()
 

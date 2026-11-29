@@ -11,6 +11,7 @@ import os
 import httpx
 import pytest
 
+import browse
 import crosscopy
 import fileops
 import filesapp
@@ -331,7 +332,7 @@ def test_whats_refused_before_a_copy_starts(client):
 
 def test_a_copy_needs_a_target_that_allows_changes_and_has_room(monkeypatch):
     async def t(c, agent):
-        monkeypatch.setattr(main, "_writable", lambda p, root: False)
+        monkeypatch.setattr(browse, "_writable", lambda p, root: False)
         j = await xfer(c, agent, {"from": {"server": "", "paths": ["media/notes.txt"]}, "to": {"server": SID, "path": "media"}})
         assert j["state"] == "failed" and "LABKEEL_ALLOW_FILE_CHANGES=1" in j["error"]
     remote_test(t)

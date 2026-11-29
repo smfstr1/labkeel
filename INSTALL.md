@@ -270,6 +270,30 @@ git clone https://github.com/smfstr1/labkeel.git
 cd labkeel
 ```
 
+**The quick way:** run the installer, and do everything else in your browser.
+
+```sh
+sudo ./install.sh
+```
+
+It makes your own copies of the example files, asks whether LabKeel may change its own settings and compose
+files from the browser (say yes if you'd rather never open `docker-compose.yml` again), starts LabKeel, and
+prints where to finish setting up, with the one-time code:
+
+```
+========================================================================
+  No account yet. Finish setting up in a browser, on any device on your network:
+    https://myserver:8787/setup
+    https://192.168.1.20:8787/setup
+  One-time set-up code:  7KQM-R2XH-9TNP
+========================================================================
+```
+
+Open one of those addresses on your laptop or phone (your server needs no screen or browser of its own),
+create your account, and the set-up page walks through what LabKeel found: your pools, RAID arrays and drives,
+the services it can see running, and what you'd like LabKeel to be allowed to change. Then skip to
+[step 7](#7-invite-the-crew-optional). The rest of this step and steps 3 to 6 are the same thing by hand.
+
 Then make your own copies of the two example files:
 
 ```sh
@@ -304,6 +328,10 @@ up in the Files page:
 | `LABKEEL_ALLOW_CLUSTER_CHANGES` | start, join and change a Docker Swarm, such as draining a machine or scaling a service ([docs/clusters.md](docs/clusters.md)) |
 
 Not sure? Leave them at `0`. You can watch everything without them, and switch them on later.
+
+There's a sixth, `LABKEEL_ALLOW_CONFIG_CHANGES`. With it at `1`, Settings → Configuration files can change this
+file, `config.json` and each app's compose file from the browser, and the set-up page can switch the other five
+on and off. That makes it the master key, so turn it on only if you'd rather do all of this in the browser.
 
 Every other setting (ports, HTTPS, reverse proxies, upload limits) is explained in
 [docs/settings.md](docs/settings.md).
@@ -340,7 +368,9 @@ Look for this:
 
 ```
 ========================================================================
-  No account yet. Open the dashboard in your browser to set one up.
+  No account yet. Finish setting up in a browser, on any device on your network:
+    https://myserver:8787/setup
+    https://192.168.1.20:8787/setup
   One-time set-up code:  7KQM-R2XH-9TNP
 ========================================================================
 ```

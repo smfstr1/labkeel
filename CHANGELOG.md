@@ -4,6 +4,22 @@
 
 ### Added
 
+- **Install with one command, then set up in the browser.** `sudo ./install.sh` makes your own
+  `docker-compose.yml` and `config.json` from the examples, starts LabKeel, and prints where to finish setting up
+  (the machine's name and network addresses) with the one-time code. A server with only a terminal is fine: open
+  the address on a laptop or phone.
+- **A set-up page.** Straight after the first account is made (and from Settings → General → Set-up later), it
+  shows what LabKeel found: Docker, ZFS pools, software RAID arrays (mdadm, with rebuild progress), drives,
+  graphics card and HTTPS; services worked out from the running containers and their ports, to put on the
+  Services page with a switch each; and what LabKeel may change, as switches. It changes nothing by itself. From
+  a terminal, `docker exec -it labkeel python discover.py` prints the same findings.
+- **Configuration files in Settings.** LabKeel's own `docker-compose.yml`, `config.json` and each app's compose
+  file, to read and change in the browser. A change is checked before it's saved (by Docker Compose, on a copy),
+  shown line by line, refused if the file changed meanwhile, asks for your password, keeps the last ten versions
+  in the data folder, and goes in the activity log. Save and apply runs `docker compose up -d`; for LabKeel's own
+  file it restarts LabKeel. Changing them needs the new `LABKEEL_ALLOW_CONFIG_CHANGES=1` (off by default, and
+  added to your compose file at `0` by the usual update tidy); reading them doesn't.
+
 - **Pages fill the screen.** Every page now uses the full width of the window, so a wide or ultrawide monitor
   isn't left half empty. Settings → Appearance → Page width can hold pages to a width in the middle instead
   (Wide, 2000 px, or Standard, 1480 px, as before).

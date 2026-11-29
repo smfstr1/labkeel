@@ -3,6 +3,7 @@ isn't kept across rebuilds."""
 import json
 
 import main
+import services
 from conftest import sign_in
 
 
@@ -31,7 +32,7 @@ def test_service_logos(client, config, monkeypatch, tmp_path):
     logos = tmp_path / "logos"
     logos.mkdir()
     (logos / "jellyfin.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
-    monkeypatch.setattr(main, "logos_dir", lambda: logos)
+    monkeypatch.setattr(services, "logos_dir", lambda: logos)
     config(json.dumps({"services": [{"name": "Jellyfin", "url": "http://x"}, {"name": "Other"}, {"name": "Mine", "logo": "jellyfin.svg"}]}))
     items = {s["name"]: s for s in client.get("/api/services?fresh=true").json()["items"]}
     assert items["Jellyfin"]["logo"] == "/api/services/logo/jellyfin" and items["Other"]["logo"] is None
@@ -47,7 +48,7 @@ def test_viewers_see_logos(users, client, monkeypatch, tmp_path):
     logos = tmp_path / "logos"
     logos.mkdir()
     (logos / "x.png").write_bytes(b"\x89PNG\r\n\x1a\n")
-    monkeypatch.setattr(main, "logos_dir", lambda: logos)
+    monkeypatch.setattr(services, "logos_dir", lambda: logos)
     users.create("watcher", "viewer", "a-long-viewer-password")
     assert sign_in("watcher", "a-long-viewer-password").get("/api/services/logo/x").status_code == 200
 

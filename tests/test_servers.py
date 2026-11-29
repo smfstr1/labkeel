@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 import agent
 import main
 import servers
+import services
 from conftest import PASSWORD
 
 
@@ -470,7 +471,7 @@ def test_service_checks_and_the_agent_make_their_tls_settings_once(monkeypatch):
     monkeypatch.setattr(ssl_mod, "create_default_context", lambda *a, **k: calls.append(1) or real(*a, **k))
     for _ in range(3):
         try:
-            main._http_probe("https://127.0.0.1:9/", 0.5)
+            services._http_probe("https://127.0.0.1:9/", 0.5)
         except Exception:
             pass
     assert calls == []

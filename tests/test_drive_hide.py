@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 import main
+import storage
 import upkeep
 
 UI = Path(__file__).resolve().parent.parent / "app" / "static"
@@ -69,9 +70,9 @@ def test_a_removed_drive_comes_back_once_it_is_used(client, drives):
 
 def test_removed_drives_raise_no_alerts_and_get_no_scheduled_tests(client, drives):
     drives["items"].append({"device": "/dev/sdg", "serial": "S-OLD", "status": "bad", "issues": ["failing"], "mounts": [], "pools": []})
-    assert "S-OLD" in [main.drive_key(d) for d in main.visible_drives()]
+    assert "S-OLD" in [storage.drive_key(d) for d in main.visible_drives()]
     client.post("/api/drives/hide", json={"drive": "S-OLD"})
-    assert "S-OLD" not in [main.drive_key(d) for d in main.visible_drives()]
+    assert "S-OLD" not in [storage.drive_key(d) for d in main.visible_drives()]
     src = (UI.parent / "upkeep.py").read_text() + (UI.parent / "drivecare.py").read_text()
     assert src.count("visible_drives()") == 2
 
@@ -98,8 +99,8 @@ def _scan(monkeypatch, answer, lsblk=None):
             raise answer
         return subprocess.CompletedProcess(args, 0, json.dumps(answer), "")
     monkeypatch.setattr(main.subprocess, "run", run)
-    monkeypatch.setattr(main, "_lsblk_usage", lambda: lsblk or {})
-    return main._smart_scan()
+    monkeypatch.setattr(storage, "_lsblk_usage", lambda: lsblk or {})
+    return storage._smart_scan()
 
 
 def test_a_drive_that_times_out_is_unknown_with_a_plain_reason(monkeypatch):
@@ -116,7 +117,7 @@ def test_a_drive_that_says_nothing_is_not_called_healthy(monkeypatch):
 def test_an_unreadable_drive_that_is_mounted_is_known_to_be_in_use(monkeypatch):
     use = {"path:/dev/sde": {"mounts": ["/mnt/backup"], "pools": [], "other": [], "path": "/dev/sde"}}
     (d,) = _scan(monkeypatch, subprocess.TimeoutExpired(["smartctl"], 60), use)
-    assert d["mounts"] == ["/mnt/backup"] and main.drive_in_use(d)
+    assert d["mounts"] == ["/mnt/backup"] and storage.drive_in_use(d)
 
 
 # --------------------------------------------------------------------------- the page

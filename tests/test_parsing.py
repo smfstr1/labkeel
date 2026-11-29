@@ -1,6 +1,6 @@
 """Pure helpers that read other programs' output or Docker's data."""
+import browse
 import containers
-import main
 import drivecare
 
 
@@ -21,13 +21,13 @@ def test_private_folders_found_from_mounts():
     ]
     labels = {"com.docker.compose.project.config_files": "/srv/dash/docker-compose.yml",
               "com.docker.compose.project.working_dir": "/srv/dash"}
-    out = main.private_from_mounts(mounts, labels, alone_in_project=False)
+    out = browse.private_from_mounts(mounts, labels, alone_in_project=False)
     assert "/browse/srv/dash/data" in out
     assert "/browse/srv/dash/config" in out
     assert "/browse/srv/dash/docker-compose.yml" in out
     assert "/browse/srv/dash/.env" in out
     assert not any(p.startswith("/browse/media") for p in out)
-    alone = main.private_from_mounts(mounts, labels, alone_in_project=True)
+    alone = browse.private_from_mounts(mounts, labels, alone_in_project=True)
     assert "/browse/srv/dash" in alone
 
 
@@ -62,7 +62,7 @@ def test_counts():
 
 
 def test_zfs_snapshot_folder_name_is_hidden():
-    assert main._hidden_part(".zfs")
-    assert main._hidden_part(".dashboard-trash")
-    assert main._hidden_part(".photo.jpg.dash-upload-0123456789abcdef.part")
-    assert not main._hidden_part("photo.jpg")
+    assert browse._hidden_part(".zfs")
+    assert browse._hidden_part(".dashboard-trash")
+    assert browse._hidden_part(".photo.jpg.dash-upload-0123456789abcdef.part")
+    assert not browse._hidden_part("photo.jpg")
