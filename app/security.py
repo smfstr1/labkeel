@@ -872,6 +872,11 @@ def setup_info():
     return {"needed": needs_setup(), "min_password": accounts.MIN_PASSWORD}
 
 
+# who made the first account with the set-up code, and until when they may set LabKeel's switches without
+# LABKEEL_ALLOW_CONFIG_CHANGES: the code showed they can get at the server (configfiles.py)
+FIRST_RUN = {"user": None, "until": 0}
+
+
 @router.post("/api/setup")
 async def setup(request: Request):
     """Create the first admin. Needs the one-time code from the container's log, so someone who merely
@@ -896,6 +901,7 @@ async def setup(request: Request):
     _succeeded(ip, entry, "(set-up)")
     ACTOR.set({"user": u["name"], "ip": ip})
     _log(f"Set up the dashboard: made the first admin, {u['name']}")
+    FIRST_RUN.update(user=u["name"], until=time.time() + 3600)
     resp = JSONResponse({"ok": True})
     set_session_cookie(resp, request, u, False)
     return resp

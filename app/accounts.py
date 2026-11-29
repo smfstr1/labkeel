@@ -311,6 +311,12 @@ _setup = {"code": None}
 _ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I to misread
 
 
+def new_code():
+    """A code like 7KQM-R2XH-9TNP: twelve characters that can't be misread."""
+    raw = "".join(secrets.choice(_ALPHABET) for _ in range(12))
+    return f"{raw[:4]}-{raw[4:8]}-{raw[8:]}"
+
+
 def setup_code():
     """The one-time code the set-up page asks for, shown in the container's log, so only someone who can
     read the log (who runs the server) can create the first admin. None once an account exists."""
@@ -318,8 +324,7 @@ def setup_code():
         return None
     with _lock:
         if not _setup["code"]:
-            raw = "".join(secrets.choice(_ALPHABET) for _ in range(12))
-            _setup["code"] = f"{raw[:4]}-{raw[4:8]}-{raw[8:]}"
+            _setup["code"] = new_code()
         return _setup["code"]
 
 

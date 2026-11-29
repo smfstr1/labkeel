@@ -36,7 +36,7 @@ services:
       - LABKEEL_ALLOW_RESTART=0        # 1 = restart and shut down the machine
       - LABKEEL_ALLOW_APP_INSTALLS=0   # 1 = add and remove apps on the Apps page (docs/apps.md)
       - LABKEEL_ALLOW_CLUSTER_CHANGES=0   # 1 = start, join and change a Docker Swarm on the Clusters page (docs/clusters.md)
-      - LABKEEL_ALLOW_CONFIG_CHANGES=0    # 1 = change compose files, config.json and these switches in Settings
+      - LABKEEL_ALLOW_CONFIG_CHANGES=0    # 1 = change compose files and config.json in Settings, Configuration files
 
       # ---- Sign-in ----
       # Accounts are made on the set-up page and the Account page, so nothing is needed here.

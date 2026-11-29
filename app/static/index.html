@@ -724,6 +724,11 @@
     <p class="banner bad" id="cfr-problems" role="alert" hidden></p>
     <pre class="code-box cfr-diff" id="cfr-diff"></pre>
     <p class="muted fs-13-5" id="cfr-note"></p>
+    <div class="field" id="cfr-code-row" hidden>
+      <label for="cfr-code">Code from the server's log</label>
+      <div class="toolbar"><input class="input mono" id="cfr-code" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX"><button class="btn" type="button" id="cfr-askcode">Print a code in the log</button></div>
+      <p class="muted fs-13 m-0">Then, on the server: <span class="mono">docker logs labkeel</span>. It works once, for 15 minutes.</p>
+    </div>
     <div class="toolbar jc-end"><button class="btn" type="button" id="cfr-cancel">Cancel</button><button class="btn" type="button" id="cfr-save">Save</button><button class="btn primary" type="button" id="cfr-apply">Save and apply</button></div>
   </form>
 </dialog>

@@ -143,7 +143,12 @@ const Setup = {
 
   switches() {
     const f = this.files,
-      why = f.compose_missing || f.why_not;
+      why = f.compose_missing; // only a compose file LabKeel can't find stops these
+    const how = {
+      "first-run":
+        "You made this account with the set-up code, so you can choose these now. Changing them later takes a one-time code from the server's log, or LABKEEL_ALLOW_CONFIG_CHANGES=1.",
+      code: "Changing these takes a one-time code from the server's log, to show you can get at the machine. You'll be asked for it when you save.",
+    }[f.switches_by];
     const rows = this.data.switches.map(
       s => `<div class="li"><span class="grow"><span class="mono fs-13-5">${esc(s.name)}</span><br><span class="muted fs-13">${esc(s.note.replace(/^1 = (.)/, (_, c) => c.toUpperCase()))}</span></span>
         <label class="switch"><input type="checkbox" data-switch="${esc(s.name)}"${s.on ? " checked" : ""}${why ? " disabled" : ""}><span class="switch-ui" aria-hidden="true"></span><span class="sr">${esc(s.name)}</span></label></div>`,
@@ -151,7 +156,7 @@ const Setup = {
     return this.section(
       "What LabKeel may change",
       "Everything starts off, so LabKeel only looks. Turn on what you'd like to do from here. Each is a real power over the machine, and each use asks for your password again and goes in the activity log.",
-      (why ? `<div class="banner info">${esc(why)}</div>` : "") +
+      (why || how ? `<div class="banner info">${esc(why || how)}</div>` : "") +
         `<div class="list">${rows.join("")}</div>
         <div class="toolbar jc-end"><button class="btn primary" type="button" id="su-review" disabled>Review and restart LabKeel…</button></div>`,
     );

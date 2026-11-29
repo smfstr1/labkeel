@@ -103,6 +103,9 @@ const ConfigReview = {
     const blocked = !f.changes.length || !!(f.problems || []).length;
     $("#cfr-save").disabled = $("#cfr-apply").disabled = blocked;
     $("#cfr-apply").hidden = f.kind !== "compose";
+    $("#cfr-save").hidden = !!f.switches; // the switches only count once LabKeel restarts
+    $("#cfr-code-row").hidden = f.by !== "code";
+    $("#cfr-code").value = "";
     $("#cfr-apply").textContent = own ? "Save and restart LabKeel" : "Save and apply";
     $("#cfr-save").className = f.kind === "compose" ? "btn" : "btn primary";
     $("#cfr-dlg").showModal();
@@ -111,6 +114,15 @@ const ConfigReview = {
     const f = this.f,
       at = `/api/config/file/${encodeURIComponent(f.id)}`;
     try {
+      if (f.switches) {
+        const r = await apiSend("/api/config/switches/apply", {
+          set: f.switches,
+          hash: f.hash,
+          code: $("#cfr-code").value,
+        });
+        $("#cfr-dlg").close();
+        return r.restarting ? SelfSplash.show(false) : toast("Nothing to change");
+      }
       await apiSend(`${at}/save`, { text: f.text, hash: f.hash });
       $("#cfr-dlg").close();
       if (apply) {
@@ -131,3 +143,12 @@ const ConfigReview = {
 $("#cfr-cancel").addEventListener("click", () => $("#cfr-dlg").close());
 $("#cfr-save").addEventListener("click", () => ConfigReview.save(false));
 $("#cfr-apply").addEventListener("click", () => ConfigReview.save(true));
+$("#cfr-askcode").addEventListener("click", async () => {
+  try {
+    const r = await apiSend("/api/config/switches/code");
+    toast(`A code is in LabKeel's log now, for the next ${r.minutes} minutes`);
+    $("#cfr-code").focus();
+  } catch (e) {
+    toast(e.message, "bad");
+  }
+});

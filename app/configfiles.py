@@ -12,12 +12,18 @@ give a container the whole machine (and LabKeel's own holds the switches for eve
      data/config-history/<file> (the last 10 of each)
   4. replaces the file whole, keeping its owner and permissions
 
+LabKeel's switches (the set-up page's last step) can also be changed without that setting, by someone who
+shows they can get at the server, as editing docker-compose.yml there would: the account made with the set-up
+code, in its first hour, or anyone with a one-time code LabKeel prints in its log when asked. Only the switches,
+written by LabKeel itself; the rest of the file still needs LABKEEL_ALLOW_CONFIG_CHANGES.
+
 Saving restarts nothing. Apply does: `docker compose up -d` for an app, and for LabKeel itself the same, run on
 the machine outside LabKeel's own container (as an update is, see selfupdate.py), since it replaces it.
 config.json needs no applying: LabKeel reads it again when it changes.
 """
 import difflib
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -28,6 +34,7 @@ from pathlib import Path, PurePosixPath
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
+import accounts
 import composefile
 import env
 import selfupdate
@@ -229,6 +236,41 @@ def with_switches(text, service, wanted):
     return "".join(lines)
 
 
+# --------------------------------------------------------------------------- who may change the switches
+CODE_MINUTES = 15
+_code = {"code": None, "until": 0.0, "tries": 0}
+
+
+def switches_by(user):
+    """How this account may change the switches: "setting" (LABKEEL_ALLOW_CONFIG_CHANGES is on), "first-run"
+    (it was made with the set-up code, under an hour ago) or "code" (with a one-time code from the log)."""
+    if ALLOWED:
+        return "setting"
+    first = sys.modules["security"].FIRST_RUN
+    return "first-run" if user and first["user"] == user and time.time() < first["until"] else "code"
+
+
+def new_code(user):
+    """A one-time code for the switches, printed in LabKeel's log (so `docker logs labkeel` shows it)."""
+    _code.update(code=accounts.new_code(), until=time.time() + CODE_MINUTES * 60, tries=0)
+    print("=" * 72, flush=True)
+    print(f"  Code to change LabKeel's switches in the browser:  {_code['code']}", flush=True)
+    print(f"  Asked for by {user}. It works once, in the next {CODE_MINUTES} minutes.", flush=True)
+    print("=" * 72, flush=True)
+
+
+def _code_ok(given):
+    """The log's code, used up when right; five wrong tries and it's gone too."""
+    if not _code["code"] or time.time() > _code["until"] or not isinstance(given, str):
+        return False
+    _code["tries"] += 1
+    plain = given.upper().replace("-", "").replace(" ", "")
+    ok = hmac.compare_digest(plain.encode(), _code["code"].replace("-", "").encode())
+    if ok or _code["tries"] >= 5:
+        _code["code"] = None
+    return ok
+
+
 # --------------------------------------------------------------------------- the API (admins only)
 def _text(body):
     text = body.get("text")
@@ -245,12 +287,16 @@ def _allowed(request=None, body=None):
         sys.modules["security"].confirm_password(request, body.get("password"))
 
 
+def _user(request):
+    return (sys.modules["security"].current_user(request) or {}).get("name")
+
+
 @router.get("/api/config/files")
-def api_files():
+def api_files(request: Request):
     info, why = selfupdate.install_info()
     return {"files": [{k: f[k] for k in ("id", "name", "path", "kind")} for f in files().values()],
             "can_change": ALLOWED, "why_not": None if ALLOWED else NOT_ALLOWED,
-            "compose_missing": None if info else why}
+            "compose_missing": None if info else why, "switches_by": switches_by(_user(request))}
 
 
 @router.get("/api/config/file/{fid}")
@@ -288,13 +334,43 @@ def api_apply(fid: str, request: Request, body: dict = Body(default={})):
     return apply(f)
 
 
+def _wanted(body):
+    raw = body.get("set")
+    return {str(k): bool(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
+
+
 @router.post("/api/config/switches")
-def api_switches(body: dict = Body(...)):
-    """LabKeel's compose file with the switches changed, to review and save like any other change."""
+def api_switches(request: Request, body: dict = Body(...)):
+    """LabKeel's compose file with the switches changed, to review before /api/config/switches/apply."""
     f = _file("labkeel")
     text = read(f)
-    raw = body.get("set")
-    wanted = {str(k): bool(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
-    new = with_switches(text, f["service"], wanted)
-    return {"id": "labkeel", "name": f["name"], "path": f["path"], "kind": "compose", "text": new, "hash": fingerprint(text),
-            "changes": changes(text, new)}
+    new = with_switches(text, f["service"], _wanted(body))
+    return {"id": "labkeel", "name": f["name"], "path": f["path"], "kind": "compose", "switches": _wanted(body),
+            "by": switches_by(_user(request)), "hash": fingerprint(text), "changes": changes(text, new)}
+
+
+@router.post("/api/config/switches/code")
+def api_switches_code(request: Request):
+    user = _user(request)
+    new_code(user)
+    U().log("settings", f"Printed a one-time code in LabKeel's log for {user} to change its switches")
+    return {"ok": True, "minutes": CODE_MINUTES}
+
+
+@router.post("/api/config/switches/apply")
+def api_switches_apply(request: Request, body: dict = Body(...)):
+    """Write the switches into LabKeel's compose file (LabKeel writes them: no other change goes in this way),
+    then restart LabKeel so they take effect."""
+    f, user = _file("labkeel"), _user(request)
+    sys.modules["security"].confirm_password(request, body.get("password"))
+    by = switches_by(user)
+    if by == "code" and not _code_ok(body.get("code")):
+        raise HTTPException(403, "That code isn't right, or it has run out. Ask for a new one: it's printed in "
+                                 "LabKeel's log (docker logs labkeel).")
+    text = read(f)
+    new = with_switches(text, f["service"], _wanted(body))
+    done = save(f, new, body.get("hash")) if new != text else []
+    turned = ", ".join(f"{k} {'on' if v else 'off'}" for k, v in _wanted(body).items())
+    U().log("settings", f"Changed LabKeel's switches: {turned or 'nothing'}" +
+            {"setting": "", "first-run": " (while setting up)", "code": " (with a code from the log)"}[by])
+    return apply(f) if done else {"ok": True}
