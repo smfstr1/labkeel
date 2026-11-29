@@ -43,6 +43,16 @@
 - **ownCloud opens in its phone app.** On a phone, ownCloud in Services, and an added app's Open button on the Apps
   page, open the ownCloud app when it's installed, as Plex and Immich already did.
 
+### Changed
+
+- **Tidier code, with nothing on screen changed.** The stylesheet is about 215 lines shorter: rules for parts that
+  no longer exist, settings a later rule always replaced, and repeated rules are gone or folded together. The
+  page's 107 fixed inline styles are now small named classes. How sizes, speeds, times and dates are written,
+  which was spread over several page scripts (some of it twice), is now in one file, `ui/format.js`. And
+  `main.py` is split by subject into `system.py`, `storage.py`, `browse.py` and `services.py`, with every
+  address and answer as before. Every page and panel was compared before and after, at five screen widths and in
+  four themes, and looks exactly the same.
+
 ### Fixed
 
 - **The Power card's graph survives a refresh.** It was drawn only from what the page had seen since it opened, so
