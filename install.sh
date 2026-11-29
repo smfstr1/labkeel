@@ -5,7 +5,7 @@
 #
 # It makes your own docker-compose.yml and config/config.json from the examples (any you already have are kept),
 # starts LabKeel with Docker Compose, and shows the set-up page's addresses and its one-time code. Everything
-# after that happens in the browser. Running it again is safe: it just starts LabKeel again.
+# after that happens in the browser. Running it again is safe: it keeps your files and shows where LabKeel is.
 set -eu
 cd "$(dirname "$0")"
 
@@ -32,20 +32,21 @@ if [ ! -f docker-compose.yml ]; then
 fi
 mkdir -p config
 [ -f config/config.json ] || cp config.example.json config/config.json
+# run with sudo, the files it made still belong to whoever ran it, so they can edit them
+[ -n "${SUDO_USER:-}" ] && chown "$SUDO_USER": docker-compose.yml config config/config.json
 
-since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 echo "Starting LabKeel. The first time takes a few minutes."
 docker compose up -d --build
 
-# wait for it to say where it is (and, until there's an account, the set-up code)
+# wait until it says where it is, then show what it said the last time it started: the address and, until
+# there's an account, the set-up code (a container that was already running says nothing new)
+logs() { docker compose logs --no-log-prefix --tail 300 labkeel 2>/dev/null; }
 i=0
-while [ $i -lt 120 ]; do
-	log=$(docker compose logs --no-log-prefix --since "$since" labkeel 2>/dev/null || true)
-	case "$log" in *"LabKeel is on"*) break ;; esac
+until logs | grep -q "^LabKeel is on"; do
 	i=$((i + 1))
+	[ $i -lt 120 ] || fail "LabKeel didn't say it had started. Its log may say why: docker compose logs labkeel"
 	sleep 1
 done
 sleep 1
 echo
-docker compose logs --no-log-prefix --since "$since" labkeel 2>/dev/null | grep -E '^(LabKeel is on|  |=)' ||
-	fail "LabKeel didn't say it had started. Its log may say why: docker compose logs labkeel"
+logs | awk '{ line[NR] = $0 } /^LabKeel is on/ { from = NR } END { for (i = from; i <= NR; i++) if (line[i] ~ /^(LabKeel is on|  |=)/) print line[i] }'

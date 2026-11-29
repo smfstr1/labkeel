@@ -17,7 +17,7 @@ LabKeel needs three things on the machine it watches:
 | **Docker Compose plugin** | starts it with one command | `docker compose version` | `Docker Compose version v2…` or later |
 | **git** | fetches the code, and updates later | `git --version` | any version |
 
-If all three look right, skip ahead to [step 2](#2-grab-the-code). Everything else LabKeel uses
+If all three look right, skip ahead to [step 2](#2-grab-the-code-and-install). Everything else LabKeel uses
 (Python, drive-health tools and so on) comes packed inside its own image.
 
 > **Impostor alert:** if you see `Emulate Docker CLI using podman`, a `podman` version number, or
@@ -263,22 +263,22 @@ not USB), so it can't wipe the wrong thing.
 
 ---
 
-## 2. Grab the code
+## 2. Grab the code and install
 
 ```sh
 git clone https://github.com/smfstr1/labkeel.git
 cd labkeel
 ```
 
-**The quick way:** run the installer, and do everything else in your browser.
+### The quick way
 
 ```sh
-sudo ./install.sh
+./install.sh
 ```
 
-It makes your own copies of the example files, asks whether LabKeel may change its own settings and compose
-files from the browser (say yes if you'd rather never open `docker-compose.yml` again), starts LabKeel, and
-prints where to finish setting up, with the one-time code:
+(`sudo ./install.sh` if you haven't joined the `docker` group.) It checks Docker is ready, makes your own
+`docker-compose.yml` and `config/config.json` from the examples (never replacing ones you already have), asks
+one question, starts LabKeel, and prints where to finish setting up:
 
 ```
 ========================================================================
@@ -289,12 +289,21 @@ prints where to finish setting up, with the one-time code:
 ========================================================================
 ```
 
-Open one of those addresses on your laptop or phone (your server needs no screen or browser of its own),
-create your account, and the set-up page walks through what LabKeel found: your pools, RAID arrays and drives,
-the services it can see running, and what you'd like LabKeel to be allowed to change. Then skip to
-[step 7](#7-invite-the-crew-optional). The rest of this step and steps 3 to 6 are the same thing by hand.
+The question is whether LabKeel may change its own settings and compose files from the browser
+(`LABKEEL_ALLOW_CONFIG_CHANGES`, see [step 3](#3-make-it-yours)). Say yes if you'd rather never open
+`docker-compose.yml` again. Say no and the browser can only show those files: to change them, or to switch on
+LabKeel's other powers, you edit `docker-compose.yml` on the server.
 
-Then make your own copies of the two example files:
+Now carry on from [step 6](#6-open-it-and-create-your-account), on your laptop or phone: your server needs no
+screen or browser of its own. Steps 3 to 5 are the same thing by hand. The one choice the installer doesn't ask
+about is which folders the Files page shows: the example shares `/srv/media`. To change that, edit the
+`/browse/` lines described in step 3, in **Settings → Configuration files** (if you said yes) or with `nano`.
+
+Running it again is safe: it keeps your files and shows where LabKeel is.
+
+### By hand
+
+Make your own copies of the two example files:
 
 ```sh
 cp docker-compose.example.yml docker-compose.yml
@@ -317,7 +326,7 @@ up in the Files page:
       - /home/you/documents:/browse/docs:ro   # :ro = look, don't touch
 ```
 
-**Choose your powers.** LabKeel starts out careful. These five are off until you switch them on:
+**Choose your powers.** LabKeel starts out careful. These are off until you switch them on:
 
 | Setting | Set to `1` to let LabKeel… |
 | --- | --- |
@@ -326,12 +335,11 @@ up in the Files page:
 | `LABKEEL_ALLOW_RESTART` | restart and shut down the machine |
 | `LABKEEL_ALLOW_APP_INSTALLS` | add apps from its catalogue, such as Jellyfin or Immich ([docs/apps.md](docs/apps.md)) |
 | `LABKEEL_ALLOW_CLUSTER_CHANGES` | start, join and change a Docker Swarm, such as draining a machine or scaling a service ([docs/clusters.md](docs/clusters.md)) |
+| `LABKEEL_ALLOW_CONFIG_CHANGES` | change this file, `config.json` and each app's compose file in **Settings → Configuration files**, and switch the others on and off from the set-up page |
 
-Not sure? Leave them at `0`. You can watch everything without them, and switch them on later.
-
-There's a sixth, `LABKEEL_ALLOW_CONFIG_CHANGES`. With it at `1`, Settings → Configuration files can change this
-file, `config.json` and each app's compose file from the browser, and the set-up page can switch the other five
-on and off. That makes it the master key, so turn it on only if you'd rather do all of this in the browser.
+Not sure? Leave them at `0`. You can watch everything without them, and switch them on later. The last one is
+the master key, since it can turn on all the others, so set it only if you'd rather do all of this in the
+browser.
 
 Every other setting (ports, HTTPS, reverse proxies, upload limits) is explained in
 [docs/settings.md](docs/settings.md).
@@ -340,7 +348,8 @@ Every other setting (ports, HTTPS, reverse proxies, upload limits) is explained 
 (Plex, Jellyfin, Immich, Home Assistant, Pi-hole and friends), all switched off. Set `"enabled": true` on
 the ones you run, and they'll appear on the Services page with a link and a live up/down light. There's a
 blank one at the bottom for anything else. [docs/services.md](docs/services.md) has the details. Apps you
-add from LabKeel's Apps page join the Services page by themselves.
+add from LabKeel's Apps page join the Services page by themselves. Or leave this for now: once you've signed
+in, the set-up page lists the services it can see running and adds the ones you pick.
 
 ---
 
@@ -392,6 +401,10 @@ In your browser, go to `https://<your server's address>:8787`.
 
 Enter the set-up code, pick a user name and a password of **at least 12 characters**, and you're in.
 
+LabKeel then shows its **set-up page**: what it found on this machine (Docker, ZFS pools, RAID arrays,
+drives), the services it can see running, for you to put on the Services page, and what it may change.
+Nothing changes until you choose it. It's in **Settings → General → Set-up** whenever you want another look.
+
 > **Password idea:** a few unrelated words, like `plum orbit kettle seventy`, are long, strong and far
 > easier to remember than `P@ssw0rd!`.
 
@@ -402,8 +415,9 @@ Enter the set-up code, pick a user name and a password of **at least 12 characte
 Click your name at the bottom of the sidebar to open **Account**. From there you can add people as:
 
 - **Admin**: can do everything. Treat it like the keys to the server.
-- **Viewer**: sees the Overview, Containers, Storage, Services and Servers, but can't change anything, open
-  files or peek at settings. Perfect for the family member who just wants to know if Plex is down.
+- **Viewer**: sees the Overview, Containers, Storage, Services and Servers, but can't change anything or open
+  files. The only settings they get are how the dashboard looks to them. Perfect for the family member who just
+  wants to know if Plex is down.
 
 Admins can also add a **passkey** in **Settings → Security and sign-in**, to sign in with Face ID, Touch ID,
 Windows Hello or a phone instead of typing a password.
@@ -463,10 +477,11 @@ Since Docker now comes from Docker's own repository, that keeps you on the lates
 | What's happening | What to do |
 | --- | --- |
 | It keeps restarting, and the log says "address already in use" | Something else is using port 8787. Add `- LABKEEL_PORT=8788` under `environment:`. |
-| Browser says the connection isn't private | Expected without a trusted certificate. Continue once, or turn on Tailscale HTTPS (step 6). |
+| `install.sh` says Docker isn't answering | Run it as `sudo ./install.sh`, or join the `docker` group (step 1). |
+| Browser says the connection isn't private | Expected without a trusted certificate. Continue once, or turn on Tailscale HTTPS (step 1). |
 | "Emulate Docker CLI using podman", or "Error while fetching server API version" | That's Podman or an old Compose, not Docker. Install Docker as in [step 1](#1-get-the-essentials). |
 | "This connection isn't encrypted" | LabKeel only signs people in over HTTPS. Use the `https://` address, remove `LABKEEL_HTTPS=off`, or behind a reverse proxy set `LABKEEL_TRUSTED_PROXY`. |
-| Lost the set-up code | Run `docker logs labkeel` again, or `docker compose restart` for a fresh one. |
+| Lost the set-up code | Run `./install.sh` or `docker logs labkeel` again, or `docker compose restart` for a fresh one. |
 | Forgot your password | `docker exec -it labkeel python accounts.py passwd <your name>` |
 | "Too many wrong passwords" | Wait 15 minutes, or `docker compose restart`. |
 | Drive health is empty | Normal inside a virtual machine: VMs don't share their drives' health with guests. |
@@ -485,12 +500,14 @@ cd .. && rm -rf labkeel             # removes the code, accounts, settings, hist
 
 That's the lot. LabKeel keeps everything inside that folder.
 
-Two things can be left elsewhere, but only if you switched them on:
+A few things can be left elsewhere, but only if you used them:
 
 - **File changes on:** deleted files go to a hidden `.dashboard-trash` folder inside each shared folder.
   Check for those if you want them gone too.
 - **ZFS changes and automatic snapshots on:** its `auto-…` snapshots stay on your pool until you
   delete them with `zfs destroy`.
+- **Apps added on the Apps page:** remove them there first. Otherwise each has a folder in `/srv/labkeel/apps`
+  (or your `LABKEEL_APPS_DIR`): run `docker compose down` in each, then delete it.
 - **Other machines added:** on each one, `cd labkeel-agent && docker compose -f agent.compose.yml down`, then
   delete the `labkeel-agent` folder.
 
