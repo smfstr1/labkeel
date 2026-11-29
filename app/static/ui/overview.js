@@ -1,4 +1,4 @@
-// LabKeel dashboard — overview.js (2 of 14; index.html loads them in order).
+// LabKeel dashboard — overview.js (3 of 15; index.html loads them in order).
 // The Overview page: the live tiles, sparklines, attention list, busiest programs, GPUs, power, and the
 // history charts (drawn as SVG).
 "use strict";
@@ -248,7 +248,7 @@ function renderOverviewDrives() {
         .map(
           x => `
     <div class="li" role="button" tabindex="0" data-drive="${esc(driveKey(x))}" title="Show details"><span class="dot ${x.status === "unknown" ? "" : x.status}"></span>
-    <span class="grow"><b style="font-weight:600">${esc(driveName(x))}</b> <span class="muted ov-model" style="font-size:13.5px">${esc(x.model || "")}</span></span>
+    <span class="grow"><b class="fw-600">${esc(driveName(x))}</b> <span class="muted ov-model fs-13-5">${esc(x.model || "")}</span></span>
     <span class="end">${x.standby ? "Asleep" : x.issues && x.issues.length ? esc(x.issues[0]) : x.temp != null ? `${x.temp}°C · healthy` : "Healthy"}</span></div>`,
         )
         .join("")
@@ -476,7 +476,6 @@ const NicView = {
     const row = (k, v, cls = "") => (v == null || v === "" ? "" : `<dt>${k}</dt><dd class="${cls}">${v}</dd>`);
     const sec = (title, rows) =>
       rows.trim() ? `<section class="dd-sec"><h3>${title}</h3><dl class="dd-list">${rows}</dl></section>` : "";
-    const num = v => (v == null ? null : Number(v).toLocaleString());
     const speed = m => (m >= 1000 ? `${+(m / 1000).toFixed(1)} Gb/s` : `${Math.round(m)} Mb/s`);
     const bitrate = t => {
       const m = /^([\d.]+) MBit\/s$/.exec(t || ""); // as iw writes it
@@ -544,17 +543,23 @@ const NicView = {
                 "Speed",
                 d.speed_mbps ? `${speed(d.speed_mbps)}${d.duplex ? `, ${esc(d.duplex)} duplex` : ""}` : null,
               )) +
-          row("Largest packet (MTU)", d.mtu ? `${num(d.mtu)} bytes` : null) +
+          row("Largest packet (MTU)", d.mtu ? `${fmtNum(d.mtu)} bytes` : null) +
           row("Driver", d.driver ? esc(d.driver) : null, "mono"),
       )}
       ${
         d.counters
           ? sec(
               `Since the server started <span class="muted small">(${esc(fmtDate(d.since_boot))})</span>`,
-              row("Downloaded", `${fmtBytes(c.rx_bytes)} <span class="muted">· ${num(c.rx_packets)} packets</span>`) +
-                row("Uploaded", `${fmtBytes(c.tx_bytes)} <span class="muted">· ${num(c.tx_packets)} packets</span>`) +
-                row("Errors", `↓ ${num(c.rx_errors)} · ↑ ${num(c.tx_errors)}`, trouble ? "warn" : "") +
-                row("Dropped", `↓ ${num(c.rx_dropped)} · ↑ ${num(c.tx_dropped)}`),
+              row(
+                "Downloaded",
+                `${fmtBytes(c.rx_bytes)} <span class="muted">· ${fmtNum(c.rx_packets)} packets</span>`,
+              ) +
+                row(
+                  "Uploaded",
+                  `${fmtBytes(c.tx_bytes)} <span class="muted">· ${fmtNum(c.tx_packets)} packets</span>`,
+                ) +
+                row("Errors", `↓ ${fmtNum(c.rx_errors)} · ↑ ${fmtNum(c.tx_errors)}`, trouble ? "warn" : "") +
+                row("Dropped", `↓ ${fmtNum(c.rx_dropped)} · ↑ ${fmtNum(c.tx_dropped)}`),
             )
           : ""
       }
@@ -719,31 +724,6 @@ function renderGpuTile() {
   $("#ov-gpu-sub").title = items
     .map(x => `GPU ${x.index}: ${x.name}, ${x.util ?? "–"}%, ${x.temp ?? "–"}°C`)
     .join("\n");
-}
-
-function fmtSecs(s) {
-  return s < 90
-    ? `${Math.round(s)} s`
-    : s < 5400
-      ? `${Math.round(s / 60)} min`
-      : s < 172800
-        ? `${(s / 3600).toFixed(s < 36000 ? 1 : 0)} h`
-        : `${Math.round(s / 86400)} days`;
-}
-function fmtW(w) {
-  return w == null ? "–" : w < 10 ? `${w.toFixed(1)} W` : `${Math.round(w)} W`;
-}
-function fmtKwh(k) {
-  return k == null
-    ? "–"
-    : k < 10
-      ? `${k.toFixed(2)} kWh`
-      : k < 100
-        ? `${k.toFixed(1)} kWh`
-        : `${Math.round(k).toLocaleString()} kWh`;
-}
-function fmtMoney(v, cur) {
-  return v == null ? "–" : `${cur || ""}${v < 10 ? v.toFixed(2) : Math.round(v).toLocaleString()}`;
 }
 
 function renderPowerNow() {
@@ -955,21 +935,6 @@ function timeTicks(range, start, end) {
   }
   return out.filter(t => t >= start && t <= end);
 }
-function fmtTick(range, t) {
-  const d = new Date(t * 1000);
-  if (range === "hour" || range === "day")
-    return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-  if (range === "week") return d.toLocaleDateString(undefined, { weekday: "short" });
-  return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
-}
-function fmtTipTime(range, t, step) {
-  const a = new Date(t * 1000),
-    b = new Date((t + step) * 1000);
-  const tm = x => x.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-  if (range === "hour") return tm(a);
-  const day = a.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-  return range === "day" ? `${tm(a)}–${tm(b)}` : `${day}, ${tm(a)}–${tm(b)}`;
-}
 
 const SVGNS = "http://www.w3.org/2000/svg";
 // an SVG element with these attributes, added to `parent`
@@ -1154,7 +1119,7 @@ function drawChart(el, o) {
         minute: "2-digit",
         second: g.secs < 120 ? "2-digit" : undefined,
       });
-    head.textContent = `${o.range === "hour" || o.range === "day" ? "" : new Date(g.start * 1000).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + ", "}${tm(g.start)}–${tm(g.end)}`;
+    head.textContent = `${o.range === "hour" || o.range === "day" ? "" : fmtWeekDay(g.start) + ", "}${tm(g.start)}–${tm(g.end)}`;
     tip.appendChild(head);
     tip.appendChild(gapRow(g));
     place(cx);

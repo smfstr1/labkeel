@@ -1,4 +1,4 @@
-// LabKeel dashboard — files.js (10 of 14; index.html loads them in order).
+// LabKeel dashboard — files.js (11 of 15; index.html loads them in order).
 // The Files page: tree, list, previews and editing, uploads, search, moving and copying (with background
 // jobs), drag and drop, keyboard shortcuts and the Bin.
 "use strict";
@@ -502,8 +502,8 @@ const Files = {
   edit(path, p, id = this.m.id) {
     const body = $("#drawer-body");
     if (!body) return;
-    body.innerHTML = `<div style="padding:14px 16px"><textarea class="input fedit" id="fe-text" spellcheck="false" aria-label="File contents"></textarea>
-      <div class="toolbar" style="margin-top:10px"><button class="btn primary" type="button" id="fe-save">Save</button><button class="btn" type="button" id="fe-cancel">Cancel</button>
+    body.innerHTML = `<div class="py-14 px-16"><textarea class="input fedit" id="fe-text" spellcheck="false" aria-label="File contents"></textarea>
+      <div class="toolbar mt-10"><button class="btn primary" type="button" id="fe-save">Save</button><button class="btn" type="button" id="fe-cancel">Cancel</button>
       <span class="faint small" id="fe-state"></span></div></div>`;
     const ta = $("#fe-text");
     ta.value = p.text;
@@ -1151,9 +1151,9 @@ const Mover = {
       ok: mode === "copy" ? "Copy here" : "Move here",
       safe: true,
       body: `${Files.multi ? `<label class="field mv-m"><span>To</span><select class="input" id="mv-m">${Files.machines.map(m => `<option value="${m.id}"${m.id === this.mid ? " selected" : ""}${(Files.why(m) || !m.write) && m.id !== this.from ? " disabled" : ""}>${esc(m.name)}${m.here ? " (this server)" : Files.why(m) ? ` (${Files.whyShort(m)})` : m.write ? "" : " (read only)"}</option>`).join("")}</select></label>` : ""}
-        <p class="muted" id="mv-note" style="margin:0"></p>
+        <p class="muted m-0" id="mv-note"></p>
         <div class="mv-here" id="mv-here"></div><div class="mv-list" id="mv-list"><div class="empty">Loading…</div></div>
-        <div id="mv-x" hidden><p class="mv-lbl">If there's something with the same name there</p>${conflictSeg("mv-conflict")}<p class="muted" id="mv-room" style="margin:8px 0 0"></p></div>`,
+        <div id="mv-x" hidden><p class="mv-lbl">If there's something with the same name there</p>${conflictSeg("mv-conflict")}<p class="muted m-0 mt-8" id="mv-room"></p></div>`,
       onOk: async () => {
         if (this.mid === this.from) await transfer(this.mode, this.paths, this.cur, this.from);
         else await Xfers.start(this.mode, this.from, this.paths, this.mid, this.cur, this.conflict);
@@ -1186,7 +1186,7 @@ const Mover = {
             `<button type="button" data-mv="${esc(r)}"${m.writable[r] === false ? ' disabled title="Read-only"' : ""}>${ICON.dir}<span>${esc(r)}${m.writable[r] === false ? ` <span class="faint">(read-only)</span>` : ""}</span></button>`,
         )
         .join("");
-      if ($("#mv-list")) $("#mv-list").innerHTML = html || `<div class="empty" style="padding:16px">No folders.</div>`;
+      if ($("#mv-list")) $("#mv-list").innerHTML = html || `<div class="empty p-16">No folders.</div>`;
       return;
     }
     html += `<button type="button" data-mv="${esc(this.cur.includes("/") ? this.cur.split("/").slice(0, -1).join("/") : "")}">${ICON.dir}<span>..  (up one)</span></button>`;
@@ -1198,7 +1198,7 @@ const Mover = {
         .map(e => `<button type="button" data-mv="${esc(e.path)}">${ICON.dir}<span>${esc(e.name)}</span></button>`)
         .join("");
       if (!d.writable) ok.disabled = true;
-      if (!dirs.length) html += `<div class="empty" style="padding:16px">No folders inside.</div>`;
+      if (!dirs.length) html += `<div class="empty p-16">No folders inside.</div>`;
       if (cross && $("#mv-room"))
         $("#mv-room").textContent = d.writable
           ? d.free != null
@@ -1206,7 +1206,7 @@ const Mover = {
             : ""
           : `LabKeel can't change files here on ${m.name}.`;
     } catch (e) {
-      html += `<div class="empty" style="padding:16px">${esc(e.message)}</div>`;
+      html += `<div class="empty p-16">${esc(e.message)}</div>`;
     }
     if ($("#mv-list")) $("#mv-list").innerHTML = html;
   },
@@ -1429,13 +1429,6 @@ document.addEventListener("click", async e => {
   }
   Xfers.poll();
 });
-function fmtLeft(s) {
-  return s < 60
-    ? "under a minute"
-    : s < 3600
-      ? `about ${Math.ceil(s / 60)} min`
-      : `about ${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`;
-}
 
 // Copies and moves between machines (crosscopy.py on the server): one at a time, each file checked once it lands
 const XACTIVE = ["queued", "copying", "checking", "removing"];
@@ -1680,7 +1673,7 @@ const Keys = {
       "Keyboard shortcuts",
       "On the Files page, when you're not typing in a box.",
       "",
-      `<div style="padding:4px 18px 18px"><table class="keys">
+      `<div class="p-18 pt-4"><table class="keys">
       ${k(["↑", "↓"], "Move between files")}${k(["Shift", "↑ ↓"], "Select as you go")}${k(["Enter"], "Open a folder or file")}
       ${k(["Backspace"], "Up one folder")}${k(["Space"], "Select or unselect")}${k(["Ctrl", "A"], "Select everything shown")}
       ${k(["Esc"], "Clear the selection or search")}${k(["/"], "Filter or search")}${k(["F2"], "Rename")}${k(["Delete"], "Move to the Bin")}
@@ -1883,17 +1876,6 @@ $("#f-size").addEventListener("click", async e => {
 });
 
 // On a phone the Files toolbar keeps the search, Folders and Upload; everything else is under More.
-function fmtShortDate(t) {
-  if (!t) return "";
-  const d = new Date(t * 1000),
-    now = new Date();
-  return d.toLocaleDateString(
-    undefined,
-    d.getFullYear() === now.getFullYear()
-      ? { day: "numeric", month: "short" }
-      : { day: "numeric", month: "short", year: "numeric" },
-  );
-}
 const FMore = {
   open() {
     const menu = $("#f-more-menu");

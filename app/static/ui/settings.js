@@ -1,4 +1,4 @@
-// LabKeel dashboard — settings.js (13 of 14; index.html loads them in order).
+// LabKeel dashboard — settings.js (14 of 15; index.html loads them in order).
 // The Settings page: the form and saving, security, the activity log, signing out, and LabKeel updating
 // itself.
 "use strict";
@@ -616,7 +616,7 @@ const SelfUpdate = {
         ? Date.now() / 1000 - last.t < 86400
           ? `<div style="${h ? "margin-top:12px" : ""}">${this.row("good", `Updated ${ago(last.t)}`, `From version ${esc(last.from_version)}${last.by ? `, by ${esc(last.by)}` : ""}.`)}</div>`
           : ""
-        : `<div style="margin-top:12px">${this.row("bad", `The last update failed (${ago(last.t)})`, `${esc(last.detail)} LabKeel kept running the version it had.`)}</div>`;
+        : `<div class="mt-12">${this.row("bad", `The last update failed (${ago(last.t)})`, `${esc(last.detail)} LabKeel kept running the version it had.`)}</div>`;
       if (d.log && (!last.ok || Date.now() / 1000 - last.t < 86400))
         h += `<details><summary>What the update printed</summary><pre class="lk-log">${esc(d.log)}</pre></details>`;
     }

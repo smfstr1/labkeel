@@ -209,7 +209,11 @@ Every Python file starts with a description of what it does, and each function s
 | Where | What's in it |
 | --- | --- |
 | `app/serve.py` | Starts LabKeel. With HTTPS on, one port takes both: encrypted connections go to the app, `http://` gets a redirect. |
-| `app/main.py` | The web app: live CPU, memory and network, storage, drive health (SMART), the file browser's reading side, service checks, the Overview's "needs attention" list, the phone app's icon and manifest. |
+| `app/main.py` | The web app itself: `config.json`, the names you've given things, running commands on the host, the Overview's "needs attention" list, the phone app's icon and manifest. |
+| `app/system.py` | Live CPU, memory, network and temperature, for the Overview. |
+| `app/storage.py` | Filesystems and pools for the Storage page, and drive health (SMART). |
+| `app/browse.py` | The file browser's reading side: folder listings, previews and downloads, and which paths it's allowed to show. |
+| `app/services.py` | The Services page: whether each service is up, its logo and its phone app. |
 | `app/env.py` | The settings from `docker-compose.yml` ([settings.md](settings.md)). |
 | `app/security.py` | Sign-in, sessions, the wrong-password pause, the password-again check for big changes, blocking requests from other websites, security headers. |
 | `app/accounts.py` | Accounts and their password hashes; `python accounts.py` manages them from the command line. |
@@ -234,7 +238,7 @@ Every Python file starts with a description of what it does, and each function s
 | `app/version.py`, `VERSION` | LabKeel's version: change `VERSION` to release. |
 | `app/healthcheck.py` | Docker's health check. |
 | `app/static/` | The pages (`index.html` is the dashboard, plus sign-in, set-up and account pages), the default home-screen icon and the fonts. |
-| `app/static/ui/` | The dashboard's scripts, one per page (`index.html` loads them in order), and its styles (`app.css`). |
+| `app/static/ui/` | The dashboard's scripts: `format.js` (how sizes, speeds and times are written) and `core.js` (what every page shares), then one per page, loaded in order by `index.html`; and its styles (`app.css`). |
 | `tests/` | The tests: `python -m pytest`. They never touch the real machine. |
 
 Everything LabKeel remembers is in `./data`: `settings.json`, `state.json` (schedules and open alerts),

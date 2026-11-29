@@ -1,4 +1,4 @@
-// LabKeel dashboard — dialogs.js (12 of 14; index.html loads them in order).
+// LabKeel dashboard — dialogs.js (13 of 15; index.html loads them in order).
 // Shared dialogs and helpers: banners, Confirm, the password prompt (and passkeys for it), the phone app
 // icon, and apiSend() (which asks for the password again when the server wants it).
 "use strict";
@@ -156,7 +156,7 @@ const Passkeys = {
     const why = !window.PublicKeyCredential ? "This browser can't use passkeys." : d.unavailable;
     const fmt = t => (t ? fmtDate(t) : "never");
     $("#pk-list").innerHTML =
-      (why ? `<p class="tag warn" style="margin:0 0 10px">${esc(why)}</p>` : "") +
+      (why ? `<p class="tag warn m-0 mb-10">${esc(why)}</p>` : "") +
       (d.items.length
         ? d.items
             .map(
@@ -165,7 +165,7 @@ const Passkeys = {
         <span class="toolbar"><button class="btn small" type="button" data-pk="rename" data-id="${esc(k.id)}">Rename…</button><button class="btn small danger" type="button" data-pk="delete" data-id="${esc(k.id)}">Remove…</button></span></div>`,
             )
             .join("")
-        : `<p class="muted" style="margin:0">No passkeys yet.${ok ? " Add one on each phone or computer you sign in from (or once, if your passkeys sync through iCloud Keychain, Google Password Manager or a password manager)." : ""}</p>`);
+        : `<p class="muted m-0">No passkeys yet.${ok ? " Add one on each phone or computer you sign in from (or once, if your passkeys sync through iCloud Keychain, Google Password Manager or a password manager)." : ""}</p>`);
   },
   async add() {
     const name = await Files.askName(

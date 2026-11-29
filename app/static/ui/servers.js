@@ -1,4 +1,4 @@
-// LabKeel dashboard — servers.js (8 of 14; index.html loads them in order).
+// LabKeel dashboard — servers.js (9 of 15; index.html loads them in order).
 // Several servers: the Servers page, one server's page, the switcher behind the host name, adding a server,
 // and the Containers page's "All servers". Other machines report in through LabKeel's agent (app/servers.py).
 "use strict";
@@ -32,7 +32,7 @@ function srvCard(s, own) {
     tag = own ? "This server" : "Agent";
   const foot =
     s.state === "offline"
-      ? `<span>Not reporting${s.last_seen ? ` since ${new Date(s.last_seen * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}</span><span>${s.problems ? `${s.problems} alert${s.problems > 1 ? "s" : ""}` : ""}</span>`
+      ? `<span>Not reporting${s.last_seen ? ` since ${fmtClock(s.last_seen)}` : ""}</span><span>${s.problems ? `${s.problems} alert${s.problems > 1 ? "s" : ""}` : ""}</span>`
       : `<span>${s.running} of ${s.total} containers running</span><span>${[s.power != null ? `${Math.round(s.power)} W` : "", s.problems ? `${s.problems} problem${s.problems > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ")}</span>`;
   const href = own ? "#overview" : `#server:${encodeURIComponent(s.id)}`;
   return `<a class="srv-card ${st}" href="${href}"><div class="srv-head"><span class="sdot ${st}"></span><b>${esc(s.name)}</b><span class="pill-note">${tag}</span></div>
@@ -62,7 +62,7 @@ function renderServers() {
   if (currentView !== "servers") return;
   const problems = others.filter(s => s.problems && s.state !== "waiting");
   $("#srv-problems").innerHTML = problems.length
-    ? `<div class="banner warn" style="margin-bottom:16px"><div>${problems
+    ? `<div class="banner warn mb-16"><div>${problems
         .map(
           s =>
             `<b>${esc(s.name)}</b>: ${s.state === "offline" ? "isn't reporting" : `${s.problems} problem${s.problems > 1 ? "s" : ""}`} · <a href="#server:${encodeURIComponent(s.id)}">see why</a>`,
@@ -72,7 +72,7 @@ function renderServers() {
   const pending = (d.pending || [])
     .map(
       p => `<div class="srv-card offline"><div class="srv-head"><span class="sdot"></span><b>${esc(p.name)}</b><span class="pill-note">Waiting to join</span></div>
-      <div class="srv-sub">Its join code works until ${new Date(p.expires * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.</div>
+      <div class="srv-sub">Its join code works until ${fmtClock(p.expires)}.</div>
       <div class="srv-foot"><span>Start the agent there with the command from Add a server.</span><button class="linkbtn admin-only" type="button" data-code-cancel="${esc(p.name)}">Cancel</button></div></div>`,
     )
     .join("");
@@ -82,7 +82,7 @@ function renderServers() {
     pending +
     (others.length || pending
       ? ""
-      : `<div class="srv-card"><b>Only this server so far</b><p class="muted" style="margin:0;font-size:14px">Add another machine (a NAS, a Raspberry Pi, a second server) to see it here with this one. It runs LabKeel's small agent, which reports in over HTTPS.</p><span><button class="btn primary admin-only" type="button" data-srv-add>Add a server</button></span></div>`);
+      : `<div class="srv-card"><b>Only this server so far</b><p class="muted m-0 fs-14">Add another machine (a NAS, a Raspberry Pi, a second server) to see it here with this one. It runs LabKeel's small agent, which reports in over HTTPS.</p><span><button class="btn primary admin-only" type="button" data-srv-add>Add a server</button></span></div>`);
   // totals, once there's more than one machine
   const all = [d.this, ...others.filter(s => s.state === "online")];
   $("#srv-totals-wrap").hidden = !others.length;
@@ -183,7 +183,7 @@ const ServerV = {
       host = r.host || {};
     $("#sv-title").textContent = d.name;
     $("#sv-sub").innerHTML = [
-      `<span class="sdot ${d.state === "offline" ? "offline" : d.problems.length ? "warn" : "online"}" style="display:inline-block;margin-right:6px"></span>${d.state === "offline" ? `Not reporting since ${d.last_seen ? new Date(d.last_seen * 1000).toLocaleString() : "it joined"}` : `Reporting · ${ago(d.last_seen)}`}`,
+      `<span class="sdot ${d.state === "offline" ? "offline" : d.problems.length ? "warn" : "online"} d-inline-block mr-6"></span>${d.state === "offline" ? `Not reporting since ${d.last_seen ? new Date(d.last_seen * 1000).toLocaleString() : "it joined"}` : `Reporting · ${ago(d.last_seen)}`}`,
       esc([host.os, host.cpu_model, d.ip].filter(Boolean).join(" · ")),
       d.agent_version ? `agent ${esc(d.agent_version)}` : "",
     ]
@@ -214,11 +214,11 @@ const ServerV = {
     const probs = d.problems
       .map(
         p =>
-          `<div class="banner ${p.level === "bad" ? "bad" : "warn"}" style="margin-bottom:8px"><div><b>${esc(p.title)}</b>${p.detail ? ` ${esc(p.detail)}` : ""}</div></div>`,
+          `<div class="banner ${p.level === "bad" ? "bad" : "warn"} mb-8"><div><b>${esc(p.title)}</b>${p.detail ? ` ${esc(p.detail)}` : ""}</div></div>`,
       )
       .join("");
     $("#sv-body").innerHTML = `${probs}${r.error ? `<div class="banner warn"><div>${esc(r.error)}</div></div>` : ""}
-      <div class="vitals" style="--tiles:4">${vit.map(([l, v, sub]) => `<div class="vital"><div class="vital-label"><span>${l}</span></div><div class="vital-value">${v}</div><div class="vital-sub">${sub}</div></div>`).join("")}</div>
+      <div class="vitals tiles-4">${vit.map(([l, v, sub]) => `<div class="vital"><div class="vital-label"><span>${l}</span></div><div class="vital-value">${v}</div><div class="vital-sub">${sub}</div></div>`).join("")}</div>
       <section class="sv-section"><h2 class="sub-h">Containers · ${cs.filter(c => c.state === "running").length} of ${cs.length} running</h2>
       ${cs.length ? `<div class="table-scroll"><table class="srv-table"><thead><tr><th>Name</th><th class="hide-sm">Image</th><th>Status</th><th class="num">CPU</th><th class="num">Memory</th></tr></thead><tbody>${cs.map(c => ctrRow(c)).join("")}</tbody></table></div>` : `<p class="muted">No containers.</p>`}</section>
       <section class="sv-section"><h2 class="sub-h">Storage</h2><div class="list">${
@@ -235,7 +235,7 @@ const ServerV = {
       }</div></section>
       ${filesSection(d, r)}
       ${(r.drives || []).length ? `<section class="sv-section"><h2 class="sub-h">Drive health</h2><div class="list">${r.drives.map(dr => `<div class="li"><span class="dot ${dr.status === "ok" ? "good" : dr.status === "bad" ? "bad" : dr.status === "warn" ? "warn" : ""}"></span><span class="grow"><b>${esc(dr.name)}</b> <span class="faint">${esc(dr.model || "")}</span></span><span class="end">${dr.temp != null ? `${dr.temp}°C · ` : ""}${esc(dr.issues?.[0] || (dr.status === "ok" ? "Healthy" : dr.status || ""))}</span></div>`).join("")}</div></section>` : ""}
-      <p class="faint" style="font-size:13px;margin-top:14px">Joined ${d.joined ? new Date(d.joined * 1000).toLocaleDateString() : ""}. Its containers and settings are shown here, not changed; its files can be, if it allows it.</p>`;
+      <p class="faint fs-13 mt-14">Joined ${d.joined ? new Date(d.joined * 1000).toLocaleDateString() : ""}. Its containers and settings are shown here, not changed; its files can be, if it allows it.</p>`;
     renderSrvMenu();
   },
 };
@@ -250,12 +250,12 @@ function filesSection(d, r) {
     : f.write
       ? "LabKeel can change files in these (LABKEEL_ALLOW_FILE_CHANGES=1 there). Deleting puts things in its own Bin, and every change is logged here and there."
       : "Read only: to change files from here, set LABKEEL_ALLOW_FILE_CHANGES=1 in its agent.local.yml.";
-  return `<section class="sv-section"><h2 class="sub-h">Folders it shares with Files${roots.length ? ` · ${roots.length}` : ""}${roots.length && r.files_connected ? ` <a class="btn small" style="margin-left:8px" href="#files:@${esc(d.id)}/${encodeURIComponent(roots[0].name)}">Open in Files</a>` : ""}</h2>
+  return `<section class="sv-section"><h2 class="sub-h">Folders it shares with Files${roots.length ? ` · ${roots.length}` : ""}${roots.length && r.files_connected ? ` <a class="btn small ml-8" href="#files:@${esc(d.id)}/${encodeURIComponent(roots[0].name)}">Open in Files</a>` : ""}</h2>
     ${
       roots.length
         ? `<div class="list">${roots.map(x => `<div class="li"><span class="grow">${ICON.dir} <b>${esc(x.name)}</b></span><span class="end">${x.writable ? "read and change" : "read only"}</span></div>`).join("")}</div>`
         : `<p class="muted">None yet. Mount folders under /browse in its agent.local.yml (copy agent.local.example.yml there), for example <span class="mono">/mnt/tank/media:/browse/media</span>, then start its agent with it.</p>`
-    }<p class="faint" style="font-size:13px;margin:8px 0 0">${state}</p></section>`;
+    }<p class="faint fs-13 m-0 mt-8">${state}</p></section>`;
 }
 function ctrRow(c, server) {
   const st =
@@ -377,10 +377,7 @@ const AddServer = {
       $("#srv-step1").hidden = true;
       $("#srv-step2").hidden = false;
       $("#srv-cmd").textContent = r.command;
-      $("#srv-until").textContent = new Date(r.expires * 1000).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
+      $("#srv-until").textContent = fmtClock(r.expires);
       $("#srv-wait-name").textContent = r.name;
       $("#srv-ok").hidden = true;
       $("#srv-cancel").textContent = "Close";
@@ -400,7 +397,7 @@ const AddServer = {
         await loadServers();
         const s = S.servers.servers.find(x => x.name === name);
         if (s) {
-          $("#srv-wait").className = "banner info";
+          $("#srv-wait").className = "banner info m-0";
           $("#srv-wait").innerHTML =
             `<div><b>${esc(name)} has joined.</b> <a href="#server:${encodeURIComponent(s.id)}">Open it</a></div>`;
           toast(`${name} has joined`, "good");

@@ -12,7 +12,7 @@ here can get round it. None of it works unless LABKEEL_ALLOW_FILE_CHANGES=1 turn
 
 Sections below: checks shared by everything; creating and editing; resumable uploads; searching;
 renaming, moving and copying; the background jobs that move or copy between drives; the Bin.
-Temporary names used while working (hidden from the file browser by main.WORKING_RE):
+Temporary names used while working (hidden from the file browser by browse.WORKING_RE):
   .dash-upload-<id>.part   a file still being uploaded
   .dash-edit-<id>.tmp      an edited text file being saved
   .dash-moving-<id>        a copy being made by a move or copy job"""

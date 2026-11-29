@@ -1,4 +1,4 @@
-// LabKeel dashboard — clusters.js (9 of 14; index.html loads them in order).
+// LabKeel dashboard — clusters.js (10 of 15; index.html loads them in order).
 // The Clusters page: groups of servers and Docker Swarm, one cluster's page (nodes, services, events,
 // settings) and the dialogs that change them. Looking is open to viewers; changing a Swarm is admin only,
 // off unless LABKEEL_ALLOW_CLUSTER_CHANGES=1, asks for the password and is logged (app/clusters.py).
@@ -106,12 +106,10 @@ function renderClusters() {
           ? "This machine is a worker"
           : "Swarm is off";
   $("#cl-banner").innerHTML =
-    d.swarm.state === "unavailable"
-      ? `<div class="banner warn" style="margin-bottom:16px"><div>${esc(d.swarm.message)}</div></div>`
-      : "";
+    d.swarm.state === "unavailable" ? `<div class="banner warn mb-16"><div>${esc(d.swarm.message)}</div></div>` : "";
   const vit = [
-    ["Healthy", `<span style="color:var(--good)">${t.healthy}</span>`, ""],
-    ["Needs attention", `<span${t.attention ? ' style="color:var(--warn)"' : ""}>${t.attention}</span>`, ""],
+    ["Healthy", `<span class="tc-good">${t.healthy}</span>`, ""],
+    ["Needs attention", `<span${t.attention ? ' class="tc-warn"' : ""}>${t.attention}</span>`, ""],
     ["Machines", `${t.machines}<small> (${t.online} online)</small>`, ""],
     [
       "Swarm services",
@@ -378,7 +376,7 @@ const ClusterV = {
       })
       .join("");
     return `<section class="cl-sec"><h2>Machines</h2>
-      ${d.note ? `<div class="banner ${d.status === "empty" ? "info" : "warn"}" style="margin-bottom:12px"><div>${esc(d.note)}</div></div>` : ""}
+      ${d.note ? `<div class="banner ${d.status === "empty" ? "info" : "warn"} mb-12"><div>${esc(d.note)}</div></div>` : ""}
       ${d.nodes.length ? `<div class="table-scroll"><table class="srv-table"><thead><tr><th>Machine</th><th>State</th><th>Processor</th><th>Memory</th><th class="num">Containers running</th><th class="num">Problems</th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
       </section>`;
   },
@@ -460,7 +458,7 @@ const ClusterV = {
           <div class="li"><span class="grow"><b>Managers listen on</b></span><span class="end mono">${esc(d.address || "–")}</span></div>
         </div>
         <p class="muted small">Machines joining need port 2377 (tcp) to reach a manager, and ports 7946 (tcp and udp) and 4789 (udp) between each other. LabKeel never keeps a join token: it asks Docker each time, after the password.</p>
-        <h2 style="margin-top:22px">Stop using Swarm</h2>
+        <h2 class="mt-22">Stop using Swarm</h2>
         <p class="muted">Leaves the Swarm on this machine. The services stop being managed from here; the other machines carry on until you leave Swarm on them too.</p>
         <div class="toolbar admin-only"><button class="btn danger" type="button" data-cl="leave"${d.changes ? "" : ' disabled title="Changes are off"'}>Leave the Swarm…</button></div></section>`;
     }
@@ -468,7 +466,7 @@ const ClusterV = {
       <section class="cl-sec"><h2>Services</h2>${this.servicesTable(d)}${this.servicesNote()}</section>`;
   },
   servicesNote() {
-    return `<p class="faint small" style="margin:10px 0 0">Apps whose data lives on one machine's ZFS pools, such as Plex, Immich and your file tools, aren't a good fit: they stay as ordinary containers.</p>`;
+    return `<p class="faint small m-0 mt-10">Apps whose data lives on one machine's ZFS pools, such as Plex, Immich and your file tools, aren't a good fit: they stay as ordinary containers.</p>`;
   },
 };
 $("#cv-tabs").addEventListener("click", e => {
@@ -516,9 +514,9 @@ async function clDrain(n) {
     : "";
   Confirm.open({
     title: `Drain ${n.name}?`,
-    body: `<p style="margin:0">Swarm stops running services on this machine and starts them on the others. Use it before updates or a reboot. Undo it any time by making the machine active again.</p>
+    body: `<p class="m-0">Swarm stops running services on this machine and starts them on the others. Use it before updates or a reboot. Undo it any time by making the machine active again.</p>
       <div class="cl-moves"><b>What will move</b>${rows}</div>${stop}
-      <p class="faint small" style="margin:0">Asks for your password. Written to the activity log with your name.</p>`,
+      <p class="faint small m-0">Asks for your password. Written to the activity log with your name.</p>`,
     ok: `Drain ${n.name}`,
     onOk: () =>
       clDo(
@@ -627,7 +625,7 @@ function clAct(what, el) {
   if (what === "delete-group")
     return Confirm.open({
       title: `Delete ${d.name}?`,
-      body: `<p style="margin:0">LabKeel forgets this group. The machines in it aren't touched.</p>`,
+      body: `<p class="m-0">LabKeel forgets this group. The machines in it aren't touched.</p>`,
       ok: "Delete",
       onOk: async () => {
         try {
@@ -656,8 +654,8 @@ function clAct(what, el) {
   if (what === "leave")
     return Confirm.open({
       title: "Leave the Swarm?",
-      body: `<p style="margin:0">This machine stops being part of the Swarm. Services that run here stop, and as a manager it can no longer run the cluster. The other machines carry on until you leave Swarm on them too.</p>
-        <p class="faint small" style="margin:0">Asks for your password. Written to the activity log with your name.</p>`,
+      body: `<p class="m-0">This machine stops being part of the Swarm. Services that run here stop, and as a manager it can no longer run the cluster. The other machines carry on until you leave Swarm on them too.</p>
+        <p class="faint small m-0">Asks for your password. Written to the activity log with your name.</p>`,
       typed: "leave",
       typedLabel: "Type leave to confirm",
       ok: "Leave the Swarm",
@@ -682,14 +680,14 @@ function clAct(what, el) {
   if (what === "remove-node" && n)
     return Confirm.open({
       title: `Remove ${n.name}?`,
-      body: `<p style="margin:0">Takes ${esc(n.name)} out of the Swarm's list. It's down, so nothing is running there. If it comes back, it has to join again.</p>`,
+      body: `<p class="m-0">Takes ${esc(n.name)} out of the Swarm's list. It's down, so nothing is running there. If it comes back, it has to join again.</p>`,
       ok: "Remove",
       onOk: () => clDo(clSwarmUrl(`nodes/${encodeURIComponent(n.id)}/remove`), {}, `Removed ${n.name}`),
     });
   if (what === "restart" && s)
     return Confirm.open({
       title: `Restart ${s.name}?`,
-      body: `<p style="margin:0">Starts each copy again, one after another${s.wanted > 1 ? ", so it stays available while it happens" : ", so it's unavailable for a moment"}.</p>`,
+      body: `<p class="m-0">Starts each copy again, one after another${s.wanted > 1 ? ", so it stays available while it happens" : ", so it's unavailable for a moment"}.</p>`,
       ok: "Restart",
       safe: true,
       onOk: () => clDo(clSwarmUrl(`services/${encodeURIComponent(s.id)}/restart`), {}, `Restarting ${s.name}`),
@@ -698,7 +696,7 @@ function clAct(what, el) {
   if (what === "remove-service" && s)
     return Confirm.open({
       title: `Remove ${s.name}?`,
-      body: `<p style="margin:0">Stops every copy and takes the service out of the Swarm. Any data it kept in volumes stays on the machines.</p>`,
+      body: `<p class="m-0">Stops every copy and takes the service out of the Swarm. Any data it kept in volumes stays on the machines.</p>`,
       typed: s.name,
       ok: "Remove",
       onOk: () => clDo(clSwarmUrl(`services/${encodeURIComponent(s.id)}/remove`), {}, `Removed ${s.name}`),

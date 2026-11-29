@@ -301,7 +301,7 @@ async def api_remote(sid: str, rest: str, request: Request):
     except Unavailable as e:
         return JSONResponse({"error": str(e)}, status_code=e.status)
     # Whatever the other machine says, nothing it sends can run as a page here: everything is sandboxed, and
-    # only a file itself can be anything but JSON (main.api_file_raw has already made scripts plain text).
+    # only a file itself can be anything but JSON (browse.api_file_raw has already made scripts plain text).
     hdrs["content-security-policy"] = "sandbox"
     hdrs["x-content-type-options"] = "nosniff"
     if path != "/api/files/raw":

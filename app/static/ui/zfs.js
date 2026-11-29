@@ -1,4 +1,4 @@
-// LabKeel dashboard — zfs.js (5 of 14; index.html loads them in order).
+// LabKeel dashboard — zfs.js (6 of 15; index.html loads them in order).
 // A pool's own page and everything ZFS: datasets, snapshots, maintenance, choosing drives, making a new
 // pool and importing one.
 "use strict";
@@ -23,22 +23,6 @@ function vdevKind(t) {
     : t.kind === "mirror"
       ? "Mirror"
       : t.kind.replace(/^raidz/, "RAIDZ").replace(/^draid/, "dRAID");
-}
-function fmtRate(b) {
-  return b == null ? "–" : `${fmtBytes(b)}/s`;
-}
-function fmtWhen(t) {
-  const d = typeof t === "number" ? new Date(t * 1000) : new Date(t);
-  return d.toLocaleString(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-function fmtDay(t) {
-  return new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 function zsize(n) {
   // bytes -> how ZFS writes a size (500G), for editing a quota
@@ -273,14 +257,14 @@ const PoolV = {
         : "";
     const upg =
       d.upgradable && d.write
-        ? `<div class="banner" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>This pool can use newer ZFS features.</span><button class="btn small" type="button" data-pv="tab" data-arg="maintenance">See Maintenance</button></div>`
+        ? `<div class="banner d-flex gap-12 ai-center jc-between flex-wrap"><span>This pool can use newer ZFS features.</span><button class="btn small" type="button" data-pv="tab" data-arg="maintenance">See Maintenance</button></div>`
         : "";
     return (
       msg +
       dataErr +
       upg +
       `<div class="pv-top"><article class="pool">
-        <div class="pool-usage" style="margin-top:0"><span class="pool-big">${fmtBytes(used)}<small>used of ${fmtBytes(size)}</small></span><span class="pool-free">${fmtBytes(free)} free · ${Math.round(pct)}%</span></div>
+        <div class="pool-usage mt-0"><span class="pool-big">${fmtBytes(used)}<small>used of ${fmtBytes(size)}</small></span><span class="pool-free">${fmtBytes(free)} free · ${Math.round(pct)}%</span></div>
         <div class="bar pool-bar"><i class="${pctClass(pct)}" style="width:${Math.max(pct, 0.5)}%"></i></div>
         <div class="pool-meta">${meta.map(x => `<span>${esc(x)}</span>`).join("")}</div>
         ${scanProgress(sc)}${expandProgress(d.expand)}
@@ -338,7 +322,7 @@ const PoolV = {
     return `<button type="button" class="vleaf" data-leaf="${esc(m.guid)}" aria-label="${esc(m.name)}, ${esc(st.text)}. Show details">
       <span class="dot ${st.cls}"></span>
       <span class="nm"><b>${esc(m.name)}</b><small title="${esc(sub || m.path || "")}">${esc(sub || m.path || "")}</small></span>
-      <span class="io">${esc(info)}${m.errors ? `<small style="color:var(--warn)">${m.read} read · ${m.write} write · ${m.cksum} checksum errors</small>` : ""}</span>
+      <span class="io">${esc(info)}${m.errors ? `<small class="tc-warn">${m.read} read · ${m.write} write · ${m.cksum} checksum errors</small>` : ""}</span>
       <span class="io">${esc(io)}</span>
       <span class="io st"><span class="pill ${st.cls}">${esc(st.text)}</span></span></button>`;
   },
@@ -375,7 +359,7 @@ const PoolV = {
         <span class="mp" style="--depth:${depth}" title="${esc(x.mountpoint)}">${x.type === "volume" ? "volume (block device)" : x.mounted === "yes" ? esc(x.mountpoint) : "not mounted"}</span></div>`;
       })
       .join("");
-    return `<div class="sec-head"><span class="muted" style="font-size:13.5px;white-space:normal">Datasets are folders with their own settings, limits and snapshots. They all share the pool's free space.</span>
+    return `<div class="sec-head"><span class="muted fs-13-5 ws-normal">Datasets are folders with their own settings, limits and snapshots. They all share the pool's free space.</span>
         ${w ? `<span class="toolbar"><button class="btn small" type="button" data-pv="newds">New dataset…</button></span>` : ""}</div>
       <div class="ptable"><div class="dsrow head"><span>Name</span><span class="r">Used</span><span class="r">Free</span><span class="r c-snap">Snapshots</span><span class="r c-comp">Compression</span><span>Mounted at</span></div>${rows}</div>`;
   },
@@ -401,7 +385,7 @@ const PoolV = {
         <span class="r">${w ? `<button class="btn small" type="button" data-pv="rollback" data-arg="${esc(s.name)}">Roll back…</button>` : ""}</span></div>`,
       )
       .join("");
-    return `<div class="toolbar" style="margin-bottom:14px"><select class="input" id="sn-filter" aria-label="Dataset"><option value="">All datasets</option>
+    return `<div class="toolbar mb-14"><select class="input" id="sn-filter" aria-label="Dataset"><option value="">All datasets</option>
         ${dss.map(x => `<option value="${esc(x.name)}"${x.name === f ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
         ${
           w
@@ -416,13 +400,13 @@ const PoolV = {
           ? `<div class="ptable"><div class="snrow head"><input type="checkbox" data-snall aria-label="Select all"${w ? "" : " disabled"}><span>Snapshot</span><span class="ds">Dataset</span><span class="when">Taken</span><span class="r">Holds</span><span></span></div>${rows}</div>`
           : `<div class="list"><div class="li muted">No snapshots${f ? ` of ${esc(f)}` : ""} yet.</div></div>`
       }
-      <p class="st-note" style="margin-top:12px">A snapshot is a read-only copy of a dataset as it was at that moment. It's instant and only holds what has changed since, so "Holds" is the space deleting it frees. Rolling back returns the dataset to that moment.</p>`;
+      <p class="st-note mt-12">A snapshot is a read-only copy of a dataset as it was at that moment. It's instant and only holds what has changed since, so "Holds" is the space deleting it frees. Rolling back returns the dataset to that moment.</p>`;
   },
   policyHtml(ds) {
     const p = ds.autosnap || {},
       on = Object.keys(SNAP_KINDS).some(k => p[k]),
       w = this.d.write;
-    return `<section class="set" style="margin-bottom:16px" data-policy="${esc(ds.name)}"><div class="set-head"><div><h2>Automatic snapshots of ${esc(ds.name)}</h2>
+    return `<section class="set mb-16" data-policy="${esc(ds.name)}"><div class="set-head"><div><h2>Automatic snapshots of ${esc(ds.name)}</h2>
         <p class="muted set-lede">${on ? "On." : "Off."} Taken every hour, every midnight, every Monday and on the 1st of each month. The oldest beyond the number kept are deleted.</p></div></div>
       <div class="set-body"><div class="policy">${Object.entries(SNAP_KINDS)
         .map(
@@ -446,7 +430,7 @@ const PoolV = {
         .filter(k => p[k])
         .map(k => `${p[k]} ${k}`)
         .join(", ");
-    return `<div class="list" style="margin-bottom:16px">${
+    return `<div class="list mb-16">${
       on.length
         ? on
             .map(
@@ -495,7 +479,7 @@ const PoolV = {
       <section class="set"><div class="set-head"><div><h2>Features</h2></div></div>
         <div class="set-body">${
           d.upgradable
-            ? `<p class="st-note" style="max-width:72ch">This pool was made with an older ZFS and can use newer features${d.features.disabled.length ? ` (${esc(d.features.disabled.slice(0, 6).join(", "))}${d.features.disabled.length > 6 ? "…" : ""})` : ""}, such as widening a RAIDZ group. Once they're on, older versions of ZFS can't open the pool, so only do this if you won't move these drives to an older system.</p>
+            ? `<p class="st-note mw-72ch">This pool was made with an older ZFS and can use newer features${d.features.disabled.length ? ` (${esc(d.features.disabled.slice(0, 6).join(", "))}${d.features.disabled.length > 6 ? "…" : ""})` : ""}, such as widening a RAIDZ group. Once they're on, older versions of ZFS can't open the pool, so only do this if you won't move these drives to an older system.</p>
              ${w ? `<div><button class="btn small" type="button" data-pv="upgrade">Turn on new features…</button></div>` : ""}`
             : `<p class="st-note">Every feature this version of ZFS supports is on.</p>`
         }</div></section>
@@ -532,18 +516,12 @@ const PoolV = {
       return `<p class="st-note">These drives don't use TRIM.</p>`;
     const pct = trims.length ? Math.round(trims.reduce((a, x) => a + (x.percent || 0), 0) / trims.length) : 0;
     const bar =
-      what => `<div class="prog pool-scan" style="margin:0"><div class="prog-top"><span><b>${what}</b> · ${pct}% done</span></div>
+      what => `<div class="prog pool-scan m-0"><div class="prog-top"><span><b>${what}</b> · ${pct}% done</span></div>
       <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="TRIM"><i class="info" style="width:${Math.max(1, pct)}%"></i></div></div>`;
     if (t.running)
-      return (
-        bar("TRIMming") +
-        `<div class="row-acts" style="margin-top:10px">${b("suspend", "Pause")}${b("stop", "Stop")}</div>`
-      );
+      return bar("TRIMming") + `<div class="row-acts mt-10">${b("suspend", "Pause")}${b("stop", "Stop")}</div>`;
     if (t.suspended)
-      return (
-        bar("TRIM paused") +
-        `<div class="row-acts" style="margin-top:10px">${b("start", "Resume")}${b("stop", "Stop")}</div>`
-      );
+      return bar("TRIM paused") + `<div class="row-acts mt-10">${b("start", "Resume")}${b("stop", "Stop")}</div>`;
     return `<p class="st-note">${t.last ? `Last full TRIM finished ${esc(fmtWhen(t.last))}.` : "No full TRIM has been run."}</p><div class="row-acts">${b("start", "TRIM now")}</div>`;
   },
   drivesHtml() {
@@ -609,7 +587,7 @@ const PoolV = {
   historyHtml() {
     if (!this.hist) return `<p class="muted">Loading history…</p>`;
     const rows = this.hist.items.filter(r => this.histAuto || !r.auto);
-    return `<div class="toolbar" style="margin-bottom:12px"><label class="check"><input type="checkbox" data-hauto${this.histAuto ? " checked" : ""}> Include automatic snapshots</label>
+    return `<div class="toolbar mb-12"><label class="check"><input type="checkbox" data-hauto${this.histAuto ? " checked" : ""}> Include automatic snapshots</label>
         <span class="faint small">Every change ZFS has recorded for this pool, newest first (${this.hist.total} in all)</span></div>
       <div class="list">${
         rows
@@ -1102,7 +1080,7 @@ const DsView = {
       <div class="dd-stats">${stats.map(([v, l]) => `<div class="dd-stat"><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join("")}</div>
       <section class="dd-sec"><h3>Used by</h3>${
         x.users?.length
-          ? `<div class="kv">${x.users.map(u => `<span class="ctag" style="margin:0">${esc(u)}</span>`).join("")}</div>`
+          ? `<div class="kv">${x.users.map(u => `<span class="ctag m-0">${esc(u)}</span>`).join("")}</div>`
           : `<p class="dd-note">No running container uses it.</p>`
       }</section>
       <section class="dd-sec" data-dsform><h3>Settings</h3><div class="fields">
@@ -1159,8 +1137,8 @@ const DsView = {
           ],
           x.sync,
         )}</label>
-      </div>${w ? `<div class="row-acts" style="margin-top:12px"><button class="btn small primary" type="button" data-dsact="save">Save settings</button></div>` : ""}
-      <p class="st-note" style="margin-top:8px">New settings apply to data written from now on. ${root ? "" : '"Same as the dataset above" follows whatever its parent uses.'}</p></section>
+      </div>${w ? `<div class="row-acts mt-12"><button class="btn small primary" type="button" data-dsact="save">Save settings</button></div>` : ""}
+      <p class="st-note mt-8">New settings apply to data written from now on. ${root ? "" : '"Same as the dataset above" follows whatever its parent uses.'}</p></section>
       ${x.type === "filesystem" ? PoolV.policyHtml(x) : ""}
       <section class="dd-sec"><h3>More</h3><div class="row-acts">
         <button class="btn small" type="button" data-dsact="snaps">Its snapshots</button>
@@ -1263,7 +1241,7 @@ function pickRow(c, on, typed) {
     <span><b>${esc(c.name)}</b> · ${esc(c.model || "Drive")} · ${fmtBytes(c.size, true, 0)}${c.health === "bad" ? ` <span class="pill bad">Failing</span>` : c.health === "warn" ? ` <span class="pill warn">Warning</span>` : ""}
       <small>Serial <span class="mono">${esc(c.serial)}</span> · ${esc(c.disk.replace("/dev/", ""))} · ${c.rotational ? "hard drive" : "SSD"} · ${c.blank ? "blank" : "not blank"}</small></span>
     <span></span>${warn ? `<span class="warnline">${esc(warn)}</span>` : ""}
-    ${on && !c.blank ? `<span class="confirm-serial"><input class="input mono" data-confirm="${esc(c.serial)}" value="${esc(typed || "")}" placeholder="Type ${esc(c.serial)} to allow erasing it" aria-label="Type the serial number of ${esc(c.name)} to allow erasing it" autocomplete="off" spellcheck="false" style="width:100%"></span>` : ""}</label>`;
+    ${on && !c.blank ? `<span class="confirm-serial"><input class="input mono w-full" data-confirm="${esc(c.serial)}" value="${esc(typed || "")}" placeholder="Type ${esc(c.serial)} to allow erasing it" aria-label="Type the serial number of ${esc(c.name)} to allow erasing it" autocomplete="off" spellcheck="false"></span>` : ""}</label>`;
 }
 
 // Choosing drives from the free ones (for a new pool, a spare, widening a group); ones with data on them need their serial typed
@@ -1465,7 +1443,7 @@ const NewPool = {
     const lays = ["mirror", "mirrors", "raidz1", "raidz2", "raidz3", "stripe"]
       .map(id => {
         const L = layoutInfo(id, sizes);
-        return `<button type="button" class="lay" data-lay="${id}" aria-pressed="${id === this.layout}"${L.ok ? "" : " disabled"}><b>${esc(L.label)}${id === suggestLayout(n) && n ? ` <span class="pill good" style="font-size:11px">Suggested</span>` : ""}</b>
+        return `<button type="button" class="lay" data-lay="${id}" aria-pressed="${id === this.layout}"${L.ok ? "" : " disabled"}><b>${esc(L.label)}${id === suggestLayout(n) && n ? ` <span class="pill good fs-11">Suggested</span>` : ""}</b>
         <span class="big">${L.ok ? `≈ ${fmtBytes(L.usable * 0.96, true, 1)}` : "–"}</span><span>${esc(L.survive)}</span></button>`;
       })
       .join("");
@@ -1476,7 +1454,7 @@ const NewPool = {
           ? `<div class="picks">${this.items.map(c => pickRow(c, this.sel.includes(c.serial), this.confirm[c.serial])).join("")}</div>`
           : `<p class="dd-note">No free drives. Plug in the drives for the new pool, then choose Look again.</p>`
       }
-        <div class="row-acts" style="margin-top:8px"><button class="btn small" type="button" id="np-again">Look again</button></div></section>
+        <div class="row-acts mt-8"><button class="btn small" type="button" id="np-again">Look again</button></div></section>
       <section class="dd-sec"><h3>2. Layout</h3>${n ? `<div class="layouts">${lays}</div>` : `<p class="dd-note">Choose drives first.</p>`}
         ${mixed ? `<p class="st-note">The drives aren't the same size, so each only uses as much as the smallest (${fmtBytes(Math.min(...sizes), true, 0)}).</p>` : ""}
         ${kinds.size > 1 ? `<p class="st-note">This mixes SSDs and hard drives: the pool will run at the speed of the hard drives.</p>` : ""}</section>
@@ -1484,7 +1462,7 @@ const NewPool = {
         <label class="field"><span>Name</span><input class="input" id="np-name" value="${esc(this.name)}" maxlength="50" placeholder="e.g. backup" autocomplete="off" spellcheck="false"></label>
         <label class="field"><span>Compression</span><select class="input" id="np-comp"><option value="lz4"${this.comp === "lz4" ? " selected" : ""}>LZ4 (fast, recommended)</option><option value="zstd"${this.comp === "zstd" ? " selected" : ""}>ZSTD (smaller)</option><option value="off"${this.comp === "off" ? " selected" : ""}>Off</option></select></label>
         <label class="field"><span>Sector size</span><select class="input" id="np-ashift"><option value="12"${this.ashift === "12" ? " selected" : ""}>4 KiB (recommended)</option><option value="13"${this.ashift === "13" ? " selected" : ""}>8 KiB</option><option value="0"${this.ashift === "0" ? " selected" : ""}>Let ZFS decide</option></select></label></div>
-        <label class="check" style="margin-top:10px"><input type="checkbox" id="np-trim"${(this.autotrim ?? (n && ch.every(c => !c.rotational))) ? " checked" : ""}> TRIM SSDs automatically</label>
+        <label class="check mt-10"><input type="checkbox" id="np-trim"${(this.autotrim ?? (n && ch.every(c => !c.rotational))) ? " checked" : ""}> TRIM SSDs automatically</label>
         <p class="st-note">Mounted at <span class="mono" id="np-mp">/${esc(this.name || "name")}</span>. It's imported again by itself after a restart.</p></section>
       ${used.length ? `<div class="banner bad">Everything on ${used.map(c => esc(c.name)).join(", ")} will be erased.</div>` : ""}
       <div class="row-acts"><button class="btn primary" type="button" id="np-ok"${this.ready() ? "" : " disabled"}>Create pool…</button></div>`;
@@ -1580,17 +1558,17 @@ const ImportV = {
       have = new Set(this.data.pools);
     const card = p => {
       const clash = have.has(p.name);
-      return `<div class="imp" data-imp="${esc(p.id)}"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
-          <span><b style="font-size:16px">${esc(p.name)}</b> ${p.destroyed ? `<span class="pill warn">Destroyed</span>` : `<span class="pill ${p.state === "ONLINE" ? "good" : p.can_import ? "warn" : "bad"}">${esc(cap1(p.state || "unknown"))}</span>`}</span>
+      return `<div class="imp" data-imp="${esc(p.id)}"><div class="d-flex jc-between gap-10 flex-wrap ai-center">
+          <span><b class="fs-16">${esc(p.name)}</b> ${p.destroyed ? `<span class="pill warn">Destroyed</span>` : `<span class="pill ${p.state === "ONLINE" ? "good" : p.can_import ? "warn" : "bad"}">${esc(cap1(p.state || "unknown"))}</span>`}</span>
           <span class="faint small mono">id ${esc(p.id)}</span></div>
-        ${p.status ? `<p class="st-note" style="margin:0">${esc(p.status)}</p>` : ""}
-        ${p.destroyed ? `<p class="st-note" style="margin:0">This pool was destroyed, but its drives haven't been reused, so it can still be brought back.</p>` : ""}
+        ${p.status ? `<p class="st-note m-0">${esc(p.status)}</p>` : ""}
+        ${p.destroyed ? `<p class="st-note m-0">This pool was destroyed, but its drives haven't been reused, so it can still be brought back.</p>` : ""}
         <details><summary>Its drives</summary><pre class="raw">${esc(p.config)}</pre></details>
         ${clash ? `<label class="field"><span>There's already a pool called ${esc(p.name)}. Import it as</span><input class="input" data-newname value="${esc(p.name)}2" autocomplete="off"></label>` : ""}
         ${
           p.can_import
             ? `<div><button class="btn primary small" type="button" data-import="${esc(p.id)}">${p.destroyed ? "Recover and import" : "Import"}</button></div>`
-            : `<p class="tag bad" style="margin:0">${esc(p.action || "It can't be imported as it is: drives are missing.")}</p>`
+            : `<p class="tag bad m-0">${esc(p.action || "It can't be imported as it is: drives are missing.")}</p>`
         }</div>`;
     };
     body.innerHTML =
@@ -1616,8 +1594,8 @@ const ImportV = {
       }
       this.data.items = this.data.items.filter(x => x.id !== id);
       this
-        .render(`<div class="banner"><b>Imported ${esc(r.name)}.</b> Left unmounted:<ul style="margin:6px 0 0;padding-left:18px">${skipped.map(s => `<li><span class="mono">${esc(s.name)}</span>: ${esc(s.why)}</li>`).join("")}</ul>
-        <p style="margin:8px 0 0"><a href="#pool:${esc(encodeURIComponent(r.name))}">Open the pool</a></p></div>`);
+        .render(`<div class="banner"><b>Imported ${esc(r.name)}.</b> Left unmounted:<ul class="m-0 mt-6 pl-18">${skipped.map(s => `<li><span class="mono">${esc(s.name)}</span>: ${esc(s.why)}</li>`).join("")}</ul>
+        <p class="m-0 mt-8"><a href="#pool:${esc(encodeURIComponent(r.name))}">Open the pool</a></p></div>`);
     };
     if (p.needs_force || p.destroyed)
       return Confirm.open({

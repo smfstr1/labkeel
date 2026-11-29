@@ -1,4 +1,4 @@
-// LabKeel dashboard — core.js (1 of 14; index.html loads them in order).
+// LabKeel dashboard — core.js (2 of 15; index.html loads them in order).
 // The basics everything else uses: $ and esc, api(), number and date formatting, the page state (S), the
 // theme, routing between pages (#overview, #files:...), polling and the loaders that fetch each kind of data.
 //
@@ -48,58 +48,7 @@ async function api(path, opts) {
   return ct.includes("json") ? r.json() : r.text();
 }
 
-/* ---------- formatting ---------- */
-function fmtBytes(n, si = true, digits = 1) {
-  if (n == null || isNaN(n)) return "–";
-  const k = si ? 1000 : 1024,
-    u = ["B", "KB", "MB", "GB", "TB", "PB"];
-  let i = 0;
-  n = Number(n);
-  while (Math.abs(n) >= k && i < u.length - 1) {
-    n /= k;
-    i++;
-  }
-  return `${n.toFixed(i === 0 ? 0 : n >= 100 ? 0 : digits)} ${u[i]}`;
-}
-// "12.3 GB" -> ["12.3", "GB"], for showing the number and its unit in different sizes
-function splitUnit(s) {
-  const i = s.lastIndexOf(" ");
-  return [s.slice(0, i), s.slice(i + 1)];
-}
-function fmtBits(bytesPerSec) {
-  let b = (bytesPerSec || 0) * 8;
-  const u = ["b/s", "kb/s", "Mb/s", "Gb/s"];
-  let i = 0;
-  while (b >= 1000 && i < u.length - 1) {
-    b /= 1000;
-    i++;
-  }
-  return `${b.toFixed(b >= 100 || i === 0 ? 0 : 1)} ${u[i]}`;
-}
-function fmtDur(s) {
-  if (s == null) return "–";
-  s = Math.floor(s);
-  const d = Math.floor(s / 86400),
-    h = Math.floor((s % 86400) / 3600),
-    m = Math.floor((s % 3600) / 60);
-  if (d) return `${d}d ${h}h`;
-  if (h) return `${h}h ${m}m`;
-  if (m) return `${m}m`;
-  return `${s}s`;
-}
-function fmtHours(h) {
-  if (h == null) return "–";
-  return h > 24 * 365 ? `${(h / 8766).toFixed(1)} yrs` : h > 48 ? `${Math.round(h / 24)} days` : `${h} h`;
-}
-const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-function fmtDate(t) {
-  return t ? dateFmt.format(new Date(t * 1000)) : "–";
-}
-function ago(t) {
-  if (!t) return "never";
-  const s = Date.now() / 1000 - t;
-  return s < 60 ? "just now" : `${fmtDur(s)} ago`;
-}
+/* ---------- small helpers (how things are written is in format.js) ---------- */
 function pctClass(p) {
   return p >= 90 ? "bad" : p >= 80 ? "warn" : "";
 }

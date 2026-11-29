@@ -1,4 +1,4 @@
-// LabKeel dashboard — storage.js (4 of 14; index.html loads them in order).
+// LabKeel dashboard — storage.js (5 of 15; index.html loads them in order).
 // The Storage page: drives and pools as tiles, drive care (self-tests, cases), replacing a drive, and a
 // drive's own drawer.
 "use strict";
@@ -56,8 +56,8 @@ function hideDrive(key) {
   const name = driveName(x);
   Confirm.open({
     title: `Remove ${name} from the dashboard?`,
-    body: `<p style="margin:0">LabKeel stops showing this drive, checking its health and alerting about it. <b>Nothing on the drive is touched</b>, and it stays connected to the machine.</p>
-      <p style="margin:0">It comes back by itself if it's mounted or added to a pool. You can also show it again from the foot of the drives on this page.</p>`,
+    body: `<p class="m-0">LabKeel stops showing this drive, checking its health and alerting about it. <b>Nothing on the drive is touched</b>, and it stays connected to the machine.</p>
+      <p class="m-0">It comes back by itself if it's mounted or added to a pool. You can also show it again from the foot of the drives on this page.</p>`,
     ok: "Remove from dashboard",
     onOk: async () => {
       try {
@@ -182,7 +182,7 @@ function tileHtml(x, showUse, z) {
       .map(([v, l, c]) => `<span class="${c}"><b title="${esc(v)}">${esc(v)}</b><small>${esc(l)}</small></span>`)
       .join("")}</span>
     ${z && z.errors ? `<span class="dt-zfs">ZFS counted ${z.read} read, ${z.write} write, ${z.cksum} checksum errors</span>` : ""}
-    ${z && z.replace_role === "new" ? `<span class="dt-zfs" style="color:var(--cpu)">New drive: the pool is rebuilding onto it</span>` : ""}
+    ${z && z.replace_role === "new" ? `<span class="dt-zfs tc-cpu">New drive: the pool is rebuilding onto it</span>` : ""}
     ${use}</button>`;
 }
 // A pool member that's there, but has no health reading yet (just fitted, or smartctl couldn't read it).
@@ -206,16 +206,6 @@ function ghostTile(m) {
       <span>${m.last_disk || m.was ? `Was ${esc((m.last_disk || m.was).replace("/dev/", ""))}. ` : ""}The server can't see it.</span>
       <b>${m.replace_role === "old" ? "Rebuilding ›" : "Replace it ›"}</b></span></button>`;
 }
-function fmtEta(t) {
-  const m = /^(?:(\d+) days? )?(\d+):(\d\d):\d\d$/.exec(t || "");
-  if (!m) return t || "";
-  const mins = (+m[1] || 0) * 1440 + +m[2] * 60 + +m[3];
-  return mins >= 1440
-    ? `${Math.floor(mins / 1440)} d ${Math.round((mins % 1440) / 60)} h`
-    : mins >= 60
-      ? `${Math.floor(mins / 60)} h ${mins % 60} min`
-      : `${Math.max(1, mins)} min`;
-}
 // scrubs and rebuilds: a progress bar while one runs, and a line about the latest one
 function scanProgress(sc) {
   if (!sc || !["running", "paused"].includes(sc.state)) return "";
@@ -232,16 +222,13 @@ function scanProgress(sc) {
 }
 function scanText(sc) {
   if (!sc) return null;
-  const day = t => new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   if (sc.state === "never") return "Never scrubbed";
   if (sc.state === "canceled") return "Last scrub was stopped before it finished";
   if (sc.state === "finished" && sc.finished) {
-    const errs = sc.errors
-      ? `<b style="color:var(--bad)">${sc.errors} error${sc.errors === 1 ? "" : "s"}</b>`
-      : "no errors";
+    const errs = sc.errors ? `<b class="tc-bad">${sc.errors} error${sc.errors === 1 ? "" : "s"}</b>` : "no errors";
     return sc.kind === "resilver"
-      ? `Last rebuild ${esc(day(sc.finished))}, ${errs}`
-      : `Last scrub ${esc(day(sc.finished))}, ${errs}`;
+      ? `Last rebuild ${esc(fmtDay(sc.finished))}, ${errs}`
+      : `Last scrub ${esc(fmtDay(sc.finished))}, ${errs}`;
   }
   return null;
 }
@@ -274,7 +261,7 @@ function scrubText(scan) {
           month: "short",
           year: when.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
         });
-    return `Last scrub ${esc(date)}, ${n ? `<b style="color:var(--bad)">${n} error${n === 1 ? "" : "s"}</b>` : "no errors"}`;
+    return `Last scrub ${esc(date)}, ${n ? `<b class="tc-bad">${n} error${n === 1 ? "" : "s"}</b>` : "no errors"}`;
   }
   if (/scrub in progress/.test(scan)) {
     m = scan.match(/([\d.]+)% done/);
@@ -282,7 +269,7 @@ function scrubText(scan) {
   }
   if (/resilver in progress/.test(scan)) {
     m = scan.match(/([\d.]+)% done/);
-    return `<b style="color:var(--warn)">Rebuilding a drive${m ? `, ${m[1]}% done` : ""}</b>`;
+    return `<b class="tc-warn">Rebuilding a drive${m ? `, ${m[1]}% done` : ""}</b>`;
   }
   if (/none requested/.test(scan)) return "Never scrubbed";
   return esc(scan.length > 90 ? scan.slice(0, 90) + "…" : scan);
@@ -305,7 +292,7 @@ function poolPanel(p, tiles, count, dp) {
   ].filter(Boolean);
   const folded = S.poolFolded.has(p.name);
   return `<article class="pool ${hc === "good" ? "" : hc}${folded ? " folded" : ""}" aria-label="Pool ${esc(p.name)}">
-    <div class="pool-head"><div class="pool-title"><button class="pool-fold" data-fold="${esc(p.name)}" aria-expanded="${!folded}" aria-label="${folded ? "Show" : "Hide"} ${esc(p.name)}'s details" title="${folded ? "Show details" : "Hide details"}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>${dp ? `<a class="pool-name" style="text-decoration:none" href="#pool:${esc(encodeURIComponent(p.name))}">${esc(p.name)}</a>` : `<span class="pool-name">${esc(p.name)}</span>`}<span class="pool-kind">${esc(kind)}</span>
+    <div class="pool-head"><div class="pool-title"><button class="pool-fold" data-fold="${esc(p.name)}" aria-expanded="${!folded}" aria-label="${folded ? "Show" : "Hide"} ${esc(p.name)}'s details" title="${folded ? "Show details" : "Hide details"}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>${dp ? `<a class="pool-name td-none" href="#pool:${esc(encodeURIComponent(p.name))}">${esc(p.name)}</a>` : `<span class="pool-name">${esc(p.name)}</span>`}<span class="pool-kind">${esc(kind)}</span>
       <span class="pill ${hc}">${esc(p.health.charAt(0) + p.health.slice(1).toLowerCase())}</span><span class="pool-brief">${fmtBytes(u.used)} of ${fmtBytes(u.size)} · ${Math.round(u.pct)}%</span></div>${poolActions(dp)}</div>
     <div class="pool-usage"><span class="pool-big">${fmtBytes(u.used)}<small>used of ${fmtBytes(u.size)}</small></span>
       <span class="pool-free">${fmtBytes(u.free)} free · ${Math.round(u.pct)}%</span></div>
@@ -871,7 +858,6 @@ function openDrive(key) {
   const row = (k, v, cls = "") => (v == null || v === "" ? "" : `<dt>${k}</dt><dd class="${cls}">${v}</dd>`);
   const sec = (title, body) => (body.trim() ? `<section class="dd-sec"><h3>${title}</h3>${body}</section>` : "");
   const list = rows => (rows.trim() ? `<dl class="dd-list">${rows}</dl>` : "");
-  const n = v => (v == null ? null : Number(v).toLocaleString());
   const zeroGood = v => (v == null ? null : v ? "warn" : "");
 
   let lead;
@@ -887,7 +873,7 @@ function openDrive(key) {
     [x.standby || x.temp == null ? "–" : `${x.temp}°C`, "Temperature", !x.standby && driveHot(x) ? "hot" : ""],
     wear != null
       ? [`${wear}%`, "Endurance used", wearCls(x, wear)]
-      : [bad != null ? n(bad) : "–", "Bad sectors", bad ? "hot" : ""],
+      : [bad != null ? fmtNum(bad) : "–", "Bad sectors", bad ? "hot" : ""],
     [x.power_on_hours != null ? fmtHours(x.power_on_hours) : "–", "Powered on", ""],
     [x.written ? fmtBytes(x.written) : "–", "Data written", ""],
   ];
@@ -918,22 +904,22 @@ function openDrive(key) {
           ? `${x.spare}%${x.spare_threshold != null ? ` <span class="muted">(alert at ${x.spare_threshold}%)</span>` : ""}`
           : null,
       ) +
-      row("Media errors", n(x.media_errors), x.media_errors ? "bad" : "") +
+      row("Media errors", fmtNum(x.media_errors), x.media_errors ? "bad" : "") +
       row(
         "Critical warnings",
         x.critical_warning == null ? null : x.critical_warning ? `Flag ${x.critical_warning}` : "None",
         x.critical_warning ? "bad" : "",
       ) +
-      row("Unsafe shutdowns", n(x.unsafe_shutdowns))
+      row("Unsafe shutdowns", fmtNum(x.unsafe_shutdowns))
     : row(
         "Self-check (SMART)",
         x.passed == null ? null : x.passed ? "Passed" : "Failed",
         x.passed === false ? "bad" : "",
       ) +
-      row("Reallocated sectors", n(x.reallocated), zeroGood(x.reallocated)) +
-      row("Pending sectors", n(x.pending), zeroGood(x.pending)) +
-      row("Uncorrectable sectors", n(x.uncorrectable), x.uncorrectable ? "bad" : "") +
-      row("Cable (CRC) errors", n(x.crc_errors), zeroGood(x.crc_errors)) +
+      row("Reallocated sectors", fmtNum(x.reallocated), zeroGood(x.reallocated)) +
+      row("Pending sectors", fmtNum(x.pending), zeroGood(x.pending)) +
+      row("Uncorrectable sectors", fmtNum(x.uncorrectable), x.uncorrectable ? "bad" : "") +
+      row("Cable (CRC) errors", fmtNum(x.crc_errors), zeroGood(x.crc_errors)) +
       (x.life_left != null ? row("Life left", `${x.life_left}%`) : "");
   const usage =
     row("Data written", x.written ? fmtBytes(x.written) : null) +
@@ -941,10 +927,10 @@ function openDrive(key) {
     row(
       "Powered on",
       x.power_on_hours != null
-        ? `${n(x.power_on_hours)} hours <span class="muted">(${fmtHours(x.power_on_hours)})</span>`
+        ? `${fmtNum(x.power_on_hours)} hours <span class="muted">(${fmtHours(x.power_on_hours)})</span>`
         : null,
     ) +
-    row("Power cycles", n(x.power_cycles));
+    row("Power cycles", fmtNum(x.power_cycles));
   const identity =
     row("Model", x.model ? esc(x.model) : null) +
     row("Serial number", x.serial ? `<span class="mono">${esc(x.serial)}</span>` : null) +
@@ -991,7 +977,7 @@ function openDrive(key) {
   const tstatus = t?.running
     ? `<p class="dd-note">A self-test is running${t.percent != null ? `: ${t.percent}% done` : ""}. The drive keeps working meanwhile.</p>`
     : t?.last
-      ? `<p class="dd-note ${t.last.passed ? "good" : ""}">Last test: ${esc(t.last.type || "self-test")}, ${esc((t.last.result || "").replace(/^./, c => c.toLowerCase()))}${t.last.hours != null ? ` (${n(t.last.hours)} hours into its life)` : ""}.</p>`
+      ? `<p class="dd-note ${t.last.passed ? "good" : ""}">Last test: ${esc(t.last.type || "self-test")}, ${esc((t.last.result || "").replace(/^./, c => c.toLowerCase()))}${t.last.hours != null ? ` (${fmtNum(t.last.hours)} hours into its life)` : ""}.</p>`
       : `<p class="dd-note">No self-test recorded${x.standby ? " (it's asleep; a test wakes it)" : ""}.</p>`;
   const testSec = x.device
     ? sec(
@@ -1171,11 +1157,11 @@ const CacheLimit = {
       title: "Memory cache limit",
       ok: "Set limit",
       safe: true,
-      body: `<p style="margin:0">The cache holds <b>${fmtBytes(d.size, false)}</b> now and may grow to <b>${fmtBytes(d.limit, false, 0)}</b>${d.auto ? " (ZFS chose that itself)" : ""}.</p>
+      body: `<p class="m-0">The cache holds <b>${fmtBytes(d.size, false)}</b> now and may grow to <b>${fmtBytes(d.limit, false, 0)}</b>${d.auto ? " (ZFS chose that itself)" : ""}.</p>
         <label class="field"><span>Limit</span><select class="input" id="cl-mode"><option value="set">A size I choose</option><option value="auto"${d.auto ? " selected" : ""}>Automatic: let ZFS decide</option></select></label>
         <label class="field" id="cl-size-wrap"><span>Size in GB (${lo} to ${hi})</span><input class="input" id="cl-size" type="number" inputmode="decimal" min="${lo}" max="${hi}" step="1" value="${gb(d.limit)}"></label>
-        <p class="st-note" style="margin:0">A smaller cache frees memory, and files you open often (photos, databases) are read from the drives more. Playing films isn't affected. It applies straight away, shrinks over a minute or so, and is kept after a restart.</p>
-        ${d.saved != null && d.saved !== d.limit && !d.auto ? `<p class="st-note" style="margin:0">After a restart it's currently set to return to ${fmtBytes(d.saved, false, 0)}. Setting a limit here fixes that.</p>` : ""}`,
+        <p class="st-note m-0">A smaller cache frees memory, and files you open often (photos, databases) are read from the drives more. Playing films isn't affected. It applies straight away, shrinks over a minute or so, and is kept after a restart.</p>
+        ${d.saved != null && d.saved !== d.limit && !d.auto ? `<p class="st-note m-0">After a restart it's currently set to return to ${fmtBytes(d.saved, false, 0)}. Setting a limit here fixes that.</p>` : ""}`,
       onOk: async () => {
         const auto = $("#cl-mode").value === "auto",
           size = parseFloat($("#cl-size").value);

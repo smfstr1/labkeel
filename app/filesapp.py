@@ -2,7 +2,7 @@
 LabKeel's file browser, run from inside this process: by an agent, for the LabKeel it reports to (agent.py,
 remote.py), and by LabKeel itself, for its own side of a copy to or from another machine (crosscopy.py).
 
-It's the very same code the Files page uses (main.py and fileops.py), with the same checks on every path, but
+It's the very same code the Files page uses (browse.py and fileops.py), with the same checks on every path, but
 only the file routes (FILE_ROUTES) and no browser session: the LabKeel that sent the request has already
 checked who's asking and, where it's needed, their password. The request says so in its ASGI scope
 ("labkeel.forwarded"), which only code in this process can set; nothing arriving over the network can.
@@ -45,8 +45,8 @@ def app():
     if _app is None:
         main = sys.modules["main"]
         a = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
-        # the file routes live in main.py and fileops.py (an included router isn't copied into main.app.routes)
-        candidates = [*main.app.routes, *sys.modules["fileops"].router.routes]
+        # the file routes live in browse.py and fileops.py (an included router isn't copied into main.app.routes)
+        candidates = [*sys.modules["browse"].router.routes, *sys.modules["fileops"].router.routes]
         a.router.routes = [r for r in candidates if isinstance(r, APIRoute)
                            and any((m, r.path) in FILE_ROUTES for m in r.methods)]
         missing = FILE_ROUTES - {(m, r.path) for r in a.router.routes for m in r.methods}

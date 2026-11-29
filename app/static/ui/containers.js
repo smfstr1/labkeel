@@ -1,4 +1,4 @@
-// LabKeel dashboard — containers.js (3 of 14; index.html loads them in order).
+// LabKeel dashboard — containers.js (4 of 15; index.html loads them in order).
 // The Containers page: the list grouped by app, its Filter menu, update badges, bulk and whole-app actions,
 // the side drawer, a container's logs, start/stop/restart/remove, and toast messages.
 "use strict";
@@ -240,7 +240,7 @@ function renderContainers() {
       const memPct = st.mem_limit ? (st.mem / st.mem_limit) * 100 : 0;
       html += `<div class="crow item${!run || cs !== "good" ? " alt" : ""}" style="--i:${Math.min(n++, 24)}" tabindex="0" role="button" data-cid="${esc(c.id)}" aria-label="Show logs for ${esc(dname(c))}">
         <div class="cname"><input type="checkbox" class="csel" data-sel="${esc(c.id)}" aria-label="Select ${esc(dname(c))}"${CSel.has(c.id) ? " checked" : ""}><div class="cn"><b><span class="dot cdot ${cs}"></span>${esc(dname(c))}${cUpdate(c)?.status === "update" ? `<em class="upd" title="${esc(cUpdate(c).detail || "A newer image is out")}">Update</em>` : ""}</b><span>${c.display ? `${esc(c.name)} · ` : ""}${esc(c.image)}</span></div></div>
-        <div class="c-status"><span class="tag ${cState(c)}"><span class="dot ${cState(c)}"></span>${esc(cStateText(c))}</span>${c.restarts ? `<div class="faint" style="font-size:12px">${c.restarts} restarts</div>` : ""}</div>
+        <div class="c-status"><span class="tag ${cState(c)}"><span class="dot ${cState(c)}"></span>${esc(cStateText(c))}</span>${c.restarts ? `<div class="faint fs-12">${c.restarts} restarts</div>` : ""}</div>
         <div class="c-up muted">${run ? fmtDur(c.uptime) : "–"}</div>
         <div class="metric c-cpu">${run ? `${(st.cpu ?? 0).toFixed(1)}%<span class="mlabel"> CPU</span><div class="bar"><i class="cpu" style="width:${Math.min(100, st.cpu || 0)}%"></i></div>` : `<span class="faint">–</span>`}</div>
         <div class="metric c-mem">${run ? `${fmtBytes(st.mem, false)}<div class="bar"><i style="width:${Math.min(100, memPct)}%"></i></div>` : `<span class="faint">–</span>`}</div>

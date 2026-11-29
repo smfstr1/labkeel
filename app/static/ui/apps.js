@@ -1,4 +1,4 @@
-// LabKeel dashboard — apps.js (7 of 14; index.html loads them in order).
+// LabKeel dashboard — apps.js (8 of 15; index.html loads them in order).
 // The Apps page: a catalogue of popular apps, the dialog that adds one (with the compose file it will write),
 // its progress, and the apps added here. The server side is app/apps.py.
 "use strict";
@@ -47,7 +47,7 @@ const Apps = {
           st = ctr ? (ctr.state === "running" ? "Running" : `Container ${ctr.state}`) : "Not running",
           upd = ctr && cUpdate(ctr)?.status === "update";
         return `<div class="li app-row">${this.icon(a.name, "svc-mini")}<span class="grow"><b>${esc(a.name)}</b>
-          <span class="${upd ? "tag warn" : "muted"}" style="margin-left:6px">${esc(st)}${upd ? " · update available" : ""} · added ${fmtShortDate(a.added)}</span></span>
+          <span class="${upd ? "tag warn" : "muted"} ml-6">${esc(st)}${upd ? " · update available" : ""} · added ${fmtShortDate(a.added)}</span></span>
           <button class="btn" type="button" data-app-files="${esc(slug)}">Details</button>
           ${upd && ctr ? `<button class="btn" type="button" data-app-update="${esc(ctr.id)}">Update</button>` : ""}
           ${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener" data-app-open="${esc(slug)}">Open</a>` : ""}</div>`;
@@ -101,8 +101,8 @@ const Apps = {
     const url = a && this.link(a);
     const next = j.state === "done" && !removing ? this.data?.catalogue.find(c => c.id === a?.app)?.next : null;
     return `<div class="app-job${j.state === "failed" ? " bad" : ""}"><div class="app-top">${this.icon(name)}<div><div class="app-name">${head}</div>
-      ${j.by ? `<div class="app-cat">Started by ${esc(j.by)} · ${hhmm(j.started)}</div>` : ""}</div></div>
-      <ol class="steps">${steps}</ol>${next ? `<p class="muted" style="margin:0">${esc(next)}</p>` : ""}
+      ${j.by ? `<div class="app-cat">Started by ${esc(j.by)} · ${fmtClock(j.started)}</div>` : ""}</div></div>
+      <ol class="steps">${steps}</ol>${next ? `<p class="muted m-0">${esc(next)}</p>` : ""}
       ${j.state !== "running" ? `<div class="toolbar">${url && j.state === "done" ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Open ${esc(name)}</a>` : ""}<button class="btn" type="button" data-app-dismiss="${esc(slug)}">Done</button></div>` : ""}</div>`;
   },
   async follow(slug) {
@@ -224,8 +224,8 @@ const Apps = {
         <label class="check"><input type="checkbox" name="storage.new"> Make a dataset for it, so it has its own snapshots and size limit</label>
         <div class="fields" id="app-store-new">
           <label class="field"><span>Dataset name</span><input class="input" name="storage.name" maxlength="40" spellcheck="false" value="${esc(slugify(name))}"></label>
-          <label class="field"><span>Size limit (optional)</span><span class="row"><input class="input" name="storage.amount" type="number" min="1" step="any" placeholder="No limit" style="width:120px">
-            <select class="input" name="storage.unit" aria-label="Unit" style="width:auto"><option value="G">GB</option><option value="T">TB</option><option value="M">MB</option></select></span></label>
+          <label class="field"><span>Size limit (optional)</span><span class="row"><input class="input w-120" name="storage.amount" type="number" min="1" step="any" placeholder="No limit">
+            <select class="input w-auto" name="storage.unit" aria-label="Unit"><option value="G">GB</option><option value="T">TB</option><option value="M">MB</option></select></span></label>
           <label class="check full"><input type="checkbox" name="storage.reserve"> Also set that much aside now, so nothing else can use it</label>
         </div>
       </div>
@@ -308,10 +308,7 @@ const Apps = {
       const p = await apiSend("/api/apps/preview", { app: id, values: Apps.values() });
       $("#app-dir").textContent = p.dir;
       $("#app-preview").innerHTML = Object.entries(p.files)
-        .map(
-          ([n, t]) =>
-            `<div class="app-help" style="margin-top:8px">${esc(n)}</div><pre class="code-box">${esc(t)}</pre>`,
-        )
+        .map(([n, t]) => `<div class="app-help mt-8">${esc(n)}</div><pre class="code-box">${esc(t)}</pre>`)
         .join("");
       // what needs seeing goes above the (folded) compose file
       $("#app-notes").innerHTML =
@@ -387,9 +384,6 @@ const Apps = {
   },
 };
 
-function hhmm(t) {
-  return t ? new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
-}
 function slugify(s) {
   return (s || "")
     .toLowerCase()
