@@ -43,10 +43,6 @@ Keep it off the open internet, and only make admin accounts for people you'd tru
 control of the server. See [SECURITY.md](SECURITY.md) for how it's protected.
 
 ## Screenshots
-[![A two-minute tour of LabKeel, from install to settings](images/tour.png)](images/labkeel-tour.mp4)
-**Watch the tour**: two minutes, from install to settings
->
-
 ![The Overview page with live CPU, memory, network and power, and a day of history](images/main.png)
 **Dashboard**: monitor live activity
 >
