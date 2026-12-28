@@ -15,10 +15,13 @@
 
 - **"Loose files" has clearer names:** "Other files" beside the folders, or "Files not in a dataset" before they've been measured.
 - **Dataset names have more room** in the Datasets tab.
+- **A new front page on GitHub:** what's new in recent versions, up-to-date screenshots of the Overview, Storage and Servers
+  pages and of LabKeel on a phone, a dark picture if you use GitHub's dark theme, and the less-used pages folded away.
 
 ### Fixed
 
 - **A pool's buttons vanished** (Take a snapshot, Check for errors and ⋯) after switching from one pool to another.
+- **The install command failed with "Permission denied"** on a copy from GitHub. The instructions now say `sh install.sh`.
 
 ### Security
 

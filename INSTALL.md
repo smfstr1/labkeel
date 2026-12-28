@@ -273,10 +273,10 @@ cd labkeel
 ### The quick way
 
 ```sh
-./install.sh
+sh install.sh
 ```
 
-(`sudo ./install.sh` if you haven't joined the `docker` group.) It checks Docker is ready, makes your own
+(`sudo sh install.sh` if you haven't joined the `docker` group.) It checks Docker is ready, makes your own
 `docker-compose.yml` and `config/config.json` from the examples (never replacing ones you already have), asks
 one question, starts LabKeel, and prints where to finish setting up:
 
@@ -482,11 +482,11 @@ Since Docker now comes from Docker's own repository, that keeps you on the lates
 | What's happening | What to do |
 | --- | --- |
 | It keeps restarting, and the log says "address already in use" | Something else is using port 8787. Add `- LABKEEL_PORT=8788` under `environment:`. |
-| `install.sh` says Docker isn't answering | Run it as `sudo ./install.sh`, or join the `docker` group (step 1). |
+| `install.sh` says Docker isn't answering | Run it as `sudo sh install.sh`, or join the `docker` group (step 1). |
 | Browser says the connection isn't private | Expected without a trusted certificate. Continue once, or turn on Tailscale HTTPS (step 1). |
 | "Emulate Docker CLI using podman", or "Error while fetching server API version" | That's Podman or an old Compose, not Docker. Install Docker as in [step 1](#1-get-the-essentials). |
 | "This connection isn't encrypted" | LabKeel only signs people in over HTTPS. Use the `https://` address, remove `LABKEEL_HTTPS=off`, or behind a reverse proxy set `LABKEEL_TRUSTED_PROXY`. |
-| Lost the set-up code | Run `./install.sh` or `docker logs labkeel` again, or `docker compose restart` for a fresh one. |
+| Lost the set-up code | Run `sh install.sh` or `docker logs labkeel` again, or `docker compose restart` for a fresh one. |
 | Forgot your password | `docker exec -it labkeel python accounts.py passwd <your name>` |
 | "Too many wrong passwords" | Wait 15 minutes, or `docker compose restart`. |
 | Drive health is empty | Normal inside a virtual machine: VMs don't share their drives' health with guests. |

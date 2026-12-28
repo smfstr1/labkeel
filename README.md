@@ -9,17 +9,48 @@
   drive health, files and service checks in one page.
 </p>
 
+<p align="center">
+  <b>Latest version: 0.5.7-alpha</b><br>
+  <a href="#whats-new">What's new</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#documentation">Documentation</a> ·
+  <a href="SECURITY.md">Security</a>
+</p>
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/overview-dark.png">
+  <img src="images/main.png" alt="The Overview page with live CPU, memory, network and containers, and a day of power use">
+</picture>
+</p>
+
 > [!IMPORTANT]
 > LabKeel is in early stages of development, and isn't ready for
 > general use yet. Expect breaking changes until version 1.0.
 
+## What's new
+
+The last few versions rebuilt the Storage and Files pages, and made power use work itself out.
+
+- **Storage** (0.5.6 and 0.5.7): pools open to show their drives, with a red triangle on one that has failed and an
+  amber one on a drive that needs attention. See which folders fill a pool, give pools and folders your own names, and
+  replace a drive step by step.
+- **Files** (0.5.5): a menu on every file, Undo after deleting, photo thumbnails, a preview beside the list and pinned
+  folders, on phones and tablets too.
+- **Power** (0.5.4): LabKeel finds the hardware itself, drives included, so there's nothing to add up. Figures from
+  sensors and estimates are shown apart.
+
+**Updating from 0.5.4 or earlier?** Rebuild LabKeel's image (**Install update** in Settings does it for you), and update the
+agent on your other machines to see their photo thumbnails. Everything that changed is in the [changelog](CHANGELOG.md).
+
 ## What it does, out the box
 
-- **Overview**: CPU, memory, network, temperatures, GPU and power, with history
+- **Overview**: CPU, memory, network, temperatures, GPU and power, with history. Power use is worked out from your hardware
 - **Containers**: see, start, stop and restart Docker containers, and read their logs
-- **Storage**: ZFS pools, datasets and snapshots, plus disk space for every filesystem
-- **Drive health**: SMART readings, self-tests and warnings before a drive fails
-- **Files**: browse, upload, edit, move and delete files, with a Bin you can restore from
+- **Storage**: ZFS pools, datasets and snapshots, what's filling them, and disk space for every filesystem
+- **Drive health**: SMART readings, self-tests, warnings before a drive fails, and a step-by-step guide to replacing one
+- **Files**: browse, preview, upload, edit, move and delete files, with Undo and a Bin you can restore from
 - **Services**: links to everything you run, each with a live up/down check
 - **Apps**: add Jellyfin, Immich, Home Assistant and more in a couple of clicks, as ordinary Docker Compose
 - **Clusters**: name machines you look after together, and see (and, if you turn it on, run) a Docker Swarm across them
@@ -43,76 +74,63 @@ Keep it off the open internet, and only make admin accounts for people you'd tru
 control of the server. See [SECURITY.md](SECURITY.md) for how it's protected.
 
 ## Screenshots
-![The Overview page with live CPU, memory, network and power, and a day of history](images/main.png)
-**Dashboard**: monitor live activity
->
 
-![Containers grouped by compose project, with an Update badge on the ones with a newer image](images/containers.png)
-**Containers**: grouped by project, with update checks
+![The Storage page: two pools and their drives in a list, with the folders and datasets filling the chosen pool beside it](images/storage.png)
+**Storage**: every pool and drive, what's filling them, and a warning before a drive fails
 
->
-
-![A container's logs, with a newer image ready to install](images/container-logs.png)
-**Logs**: live and searchable, with one-click updates
-
->
-
-![The Storage page: pools and their drives in a list, with the chosen pool's space beside it](images/storage.png)
-**Storage**: pools and drive health, with a warning before a drive fails
-
->
+![The first step of replacing a failed drive, with its serial number in large type](images/storage-replace.png)
+**Replace a drive**: step by step, starting with finding the right one
 
 ![A folder of photos on the Files page, with one shown in the preview beside them](images/files.png)
 **Files**: thumbnails, previews, and a Bin with Undo
 
->
-
-![The Files page with this server's folders and a NAS's folders in one tree](images/files-machines.png)
-**Files on every machine**: your NAS's folders beside this server's
-
->
-
-![Two panes side by side, this server's films on the left and the NAS's on the right](images/files-two-panes.png)
-**Two panes**: copy and move between machines, every file checked
-
->
+![Containers grouped by compose project, with an Update badge on the ones with a newer image](images/containers.png)
+**Containers**: grouped by project, with update checks
 
 ![The Servers page with this server, a NAS and a Raspberry Pi, and totals across all three](images/servers.png)
 **Servers**: every machine at a glance
 
->
-
 ![The Apps catalogue: Jellyfin, Plex, Immich, Home Assistant and more](images/apps.png)
 **Apps**: add one in a couple of clicks
 
->
+<p align="center">
+  <img src="images/phone.png" alt="The Overview on a phone" width="31%">
+  <img src="images/phone-storage.png" alt="The Storage page on a phone, with one pool open" width="31%">
+  <img src="images/phone-files.png" alt="A folder of photos on a phone, with thumbnails" width="31%">
+</p>
+
+**On a phone**: the same pages, laid out for a small screen
+
+<details>
+<summary><b>More screenshots</b>: files on every machine, two panes, logs, services, set-up, settings and the activity log</summary>
+
+![The Files page with this server's folders and a NAS's folders in one tree](images/files-machines.png)
+**Files on every machine**: your NAS's folders beside this server's
+
+![Two panes side by side, this server's films on the left and the NAS's on the right](images/files-two-panes.png)
+**Two panes**: copy and move between machines, every file checked
+
+![A container's logs, with a newer image ready to install](images/container-logs.png)
+**Logs**: live and searchable, with one-click updates
 
 ![Service tiles with live up/down checks](images/services.png)
 **Services**: every app, with a live check
 
->
-
 ![The set-up page listing a ZFS pool, a software RAID mirror and the boot drive](images/setup.png)
 **Set-up**: finds your drives, pools, RAID arrays and services
-
->
 
 ![Settings, Configuration files, showing LabKeel's compose file as a form](images/config-files.png)
 **Configuration files**: change settings as a form or as text
 
->
-
 ![Settings showing a LabKeel update ready to install](images/labkeel-update.png)
 **Updates itself** from Settings
-
->
 
 ![The activity log, naming who did what](images/activity.png)
 **Activity log**: who did what, and when
 
-<p align="center"><img src="images/phone.png" alt="LabKeel on a phone" width="300"></p>
+</details>
 
-The screenshots show a demo machine with sample containers, files and history.
+The screenshots show a demo machine with made-up containers, files and history.
 
 ## Install
 
@@ -120,10 +138,10 @@ You'll need a Linux machine with Docker. The short version:
 
 ```sh
 git clone https://github.com/smfstr1/labkeel.git && cd labkeel
-./install.sh
+sh install.sh
 ```
 
-It makes your own `docker-compose.yml` and `config.json`, starts LabKeel, and prints the address to open
+If Docker says you aren't allowed, use `sudo sh install.sh`. It makes your own `docker-compose.yml` and `config.json`, starts LabKeel, and prints the address to open
 with a one-time set-up code. Open it on any device on your network, create your account, and the set-up
 page shows what it found and lets you choose what LabKeel may do. The server needs no screen of its own.
 

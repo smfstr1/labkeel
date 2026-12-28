@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs LabKeel from this folder and starts it, then says where to finish setting up in a browser.
 #
-#   git clone https://github.com/smfstr1/labkeel.git && cd labkeel && sudo ./install.sh
+#   git clone https://github.com/smfstr1/labkeel.git && cd labkeel && sudo sh install.sh
 #
 # It makes your own docker-compose.yml and config/config.json from the examples (any you already have are kept),
 # starts LabKeel with Docker Compose, and shows the set-up page's addresses and its one-time code. Everything
@@ -16,7 +16,7 @@ fail() {
 
 command -v docker >/dev/null 2>&1 || fail "Docker isn't installed. INSTALL.md, step 1, shows how for your system."
 docker compose version >/dev/null 2>&1 || fail "Docker Compose isn't installed. INSTALL.md, step 1, shows how."
-docker info >/dev/null 2>&1 || fail "Docker isn't answering. Is it running, and are you allowed to use it? Try: sudo ./install.sh"
+docker info >/dev/null 2>&1 || fail "Docker isn't answering. Is it running, and are you allowed to use it? Try: sudo sh install.sh"
 
 if [ ! -f docker-compose.yml ]; then
 	cp docker-compose.example.yml docker-compose.yml
