@@ -11,8 +11,8 @@ containers from the hub is planned, and will be off by default like LabKeel's ot
 
 ## Adding a machine
 
-1. On your main LabKeel, choose the arrow beside the machine's name (top left), then **Add a server**. Once
-   you have more than one machine, the **Servers** page has the same button. Give it a name, and check the
+1. On your main LabKeel, open **Servers**, choose **+**, then **A server**. The arrow beside the machine's
+   name (top left) has **Add a server** too. Give it a name, and check the
    address the other machine will reach LabKeel on: its Tailscale name works well. LabKeel asks for your
    password again.
 2. It shows a command with a one-time **join code**. The code works once, for 15 minutes.
@@ -51,9 +51,9 @@ The agent needs no open port on the other machine: it only connects out, to the 
 
 ## What you see
 
-- **Servers**: a card for each machine with its CPU, memory and disk, how many containers are running, its
-  power draw where it can be read, and anything wrong. Totals across them all appear once there's more than
-  one.
+- **Servers**: a map of your machines, how they're connected and the [clusters](clusters.md) round them. Each machine
+  shows its CPU and memory, or the figures you choose, and anything wrong. Select one for its details. If one stops
+  reporting, the page says so at the top, and **Get it back** has steps to follow.
 - **A machine's page**: its figures, every container, filesystems, ZFS pools and drive health.
 - **Containers → All servers**: every container on every machine in one list.
 - **Alerts**: **Settings → Alerts → Another server you've added stops reporting, or has a problem** sends an
@@ -63,6 +63,25 @@ The agent needs no open port on the other machine: it only connects out, to the 
 
 A machine shows as offline after a minute without a report. Viewers can see the Servers page; only admins can
 add, rename or remove machines.
+
+## Making the map your own
+
+**Settings → Servers map** (admins only). The preview changes as you choose, and nothing is kept until you select
+**Save**. Everyone who signs in sees the same map.
+
+- **Look**: Simple, Names only, Dials, Detailed or Whole network. Each is a starting point you can change.
+- **Arrangement**: drag a machine in the preview, or select it and use the arrow keys. **Computer** and **Phone** keep
+  separate arrangements. **Tidy up the arrangement** goes back to LabKeel's own.
+- **Figures**: which each machine shows, as text, bars or dials, and how big the cards are.
+- **Lines and clusters**: how machines are joined up, and how each cluster is outlined and coloured. Green, amber and
+  red are left out, as they show health.
+- **Also on the map**: the internet, a router, a network switch and a battery backup. These are only pictures, and
+  LabKeel doesn't check them.
+- **Symbols**: a picture for each machine, and whether to show it. A hidden machine still appears while it has a
+  problem, and this server can't be hidden.
+
+Moving a machine changes nothing on it. If you drag one into a Swarm's outline, LabKeel asks whether you want it to
+join.
 
 ## Files on your other machines
 

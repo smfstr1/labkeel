@@ -485,7 +485,7 @@ async def api_agent_join(request: Request):
         c = d["codes"].get(_hash(raw)) if len(raw) == 9 else None
         if not c or c["expires"] <= now:
             S()._failed(who, entry, "agent")
-            raise HTTPException(403, "That join code isn't right, or has run out. Make a new one in LabKeel: the arrow beside the machine's name, then Add a server.")
+            raise HTTPException(403, "That join code isn't right, or has run out. Make a new one in LabKeel: Servers, + and then A server.")
         d["codes"].pop(_hash(raw))
         sid, token = secrets.token_hex(6), secrets.token_urlsafe(32)
         rep = _clean_report(body.get("report") or {})

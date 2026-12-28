@@ -12,9 +12,10 @@ LabKeel is one container that shows your server at a glance and lets you look af
   With other machines joined, each is a group in the tree with its own folders, and **Two panes** puts any two folders side by side, on any machines, to copy and move between them ([servers.md](servers.md#files-on-your-other-machines)).
 - **Services**: links to everything you run, each with a live up/down check (HTTP, TCP, or a Minecraft Bedrock ping that shows players online), as logos, a list or detailed cards
 - **Apps** (admins): a catalogue of popular self-hosted apps, or your own compose file. LabKeel writes the compose file into the app's own folder, starts it, waits until it answers and adds it to Services. Off until `LABKEEL_ALLOW_APP_INSTALLS=1` ([apps.md](apps.md)).
+- **Overview graphs** (Settings → Overview graphs, or **Graphs** on the Overview): draw each tile as a line, columns, a level bar, a modern gauge, a rev counter, a VU meter or just the number, with its own colour, dial face and red zone. The history charts can be filled, plain lines or columns. Your choice is kept with your account, so it follows you to every device, and viewers can make their own. **Start everyone with mine** (admins) sets what people see until they choose. The red zone is only how a dial looks: alerts are set in Settings → Alerts.
 - **Appearance** (Settings → Appearance): choose one of fifteen themes, an accent colour, how wide pages are (they fill the screen unless you hold them to a width), the lettering, menu icons and whether things move, and arrange the menu. Both are yours alone and are kept in the browser you're using, so viewers can set them too, and your phone can differ from your computer.
-- **Clusters**: machines looked after together. A **group of servers** is just a name for machines LabKeel already knows, shown side by side. **Docker Swarm** shows a Swarm's nodes, services and whether its managers can still agree, and with `LABKEEL_ALLOW_CLUSTER_CHANGES=1` lets admins drain a machine, scale and restart services and join machines ([clusters.md](clusters.md)). Kubernetes is planned for later.
-- **Servers**: your other machines (a NAS, a Raspberry Pi, a second server), each running LabKeel's small agent and reporting here over HTTPS, with their figures, containers, storage and drive health. The arrow beside the machine's name switches between them, and **Containers → All servers** lists every container on every machine. Their shared folders are on the **Files** page; their containers and settings are shown, not changed ([servers.md](servers.md)).
+- **Clusters** (on the Servers page): machines looked after together. A **group of servers** is just a name for machines LabKeel already knows. **Docker Swarm** shows a Swarm's nodes, services and whether its managers can still agree, and with `LABKEEL_ALLOW_CLUSTER_CHANGES=1` lets admins drain a machine, scale and restart services and join machines ([clusters.md](clusters.md)). Kubernetes is planned for later.
+- **Servers**: a map of this machine and your others (a NAS, a Raspberry Pi, a second server), how they're connected, and the clusters they belong to. Select a machine for its details, or a cluster's name to open it. **+** adds a server or a cluster. Choose symbols, figures, colours and the arrangement in **Settings → Servers map** (admins, [servers.md](servers.md#making-the-map-your-own)). Each other machine runs LabKeel's small agent and reports here over HTTPS, with its figures, containers, storage and drive health. The arrow beside the machine's name switches between them, and **Containers → All servers** lists every container on every machine. Their shared folders are on the **Files** page; their containers and settings are shown, not changed ([servers.md](servers.md)).
 - **Set-up** (admins): opens once you've made the first account, and any time from **Settings → General → Look again**. Four steps: what's on this machine (Docker, ZFS, software RAID, drives, graphics card, HTTPS), your drives and pools, the services it can see running (tick the ones to add to Services), and what LabKeel may change. Looking changes nothing. The switches on the last step rewrite `docker-compose.yml` and restart LabKeel, after showing you exactly what will change and asking for your password. For an hour after you make the first account, that's all; after that, you also need a one-time code that LabKeel prints in its log (`docker logs labkeel`) when you ask for one, unless `LABKEEL_ALLOW_CONFIG_CHANGES=1`.
 - **Settings**: alerts, restart schedules, update checks, drive care, accounts, configuration files and LabKeel's own updates, each on its own page
 
@@ -98,7 +99,7 @@ Ubuntu's `zfsutils-linux` package already scrubs every pool on the second Sunday
 
 ## Settings
 
-Settings is split into pages: General, Security and sign-in, Alerts, Containers, Drives, Restarts and power, Configuration files, Activity log and Appearance.
+Settings is split into pages: General, Security and sign-in, Alerts, Containers, Drives, Overview graphs, Servers map, Restarts and power, Configuration files, Activity log and Appearance.
 
 - **Restart schedule:** daily, weekly, or on the first chosen weekday of each month, in the server's own time zone. It can hold the restart while someone is on Minecraft (any service with a `bedrock` check) or watching Plex (needs your Plex token). It keeps checking for the time you choose, then skips or restarts anyway. It can also restart only when Ubuntu says updates need it. It won't restart within 20 minutes of booting, and if the dashboard was off at the scheduled time, that restart is skipped rather than run late.
 - **Dashboard:** how often the live figures update: every 0.3, 0.4, 0.5, 1, 2 (default) or 5 seconds. The server only reads them that fast while a dashboard page is open, so a fast setting costs nothing when nobody's looking.
@@ -252,6 +253,9 @@ Every Python file starts with a description of what it does, and each function s
 | `app/configfiles.py` | Settings → Configuration files: compose files and `config.json`, checked before saving, the old ones kept, and applied. |
 | `install.sh` | Makes your own `docker-compose.yml` and `config.json` from the examples, starts LabKeel, and shows where to finish setting up. |
 | `app/servers.py` | The Servers page: join codes, the agents' reports, and alerts about other machines. |
+| `app/servermap.py` | How the map on the Servers page looks: symbols, figures, colours and places. |
+| `app/graphs.py` | How the Overview's graphs look, for each person. |
+| `app/clusters.py` | Groups of servers and Docker Swarm. |
 | `app/remote.py` | Files on other machines: requests handed to their agents, which answer them with `filesapp.py`. |
 | `app/filesapp.py` | LabKeel's own file routes, run from inside (by an agent, or for this machine's side of a copy). |
 | `app/crosscopy.py` | Copying and moving between machines, checked file by file. |
@@ -270,7 +274,7 @@ Everything LabKeel remembers is in `./data`: `settings.json`, `state.json` (sche
 `labkeel.db` (the activity log and update checks), `overrides.json` (names you've given things),
 `drivecare.json`, `zfs.json`, `trash.json`, `moves.json`, `uploads.json`, `passkeys.json`, `revoked.json`,
 `apps.json` (apps added from the Apps page), `servers.json` (your other machines, with their tokens hashed),
-`xfers.json` (recent copies between machines),
+`map.json` (how the Servers map looks), `xfers.json` (recent copies between machines),
 `pins.json` (each account's pinned folders), `thumbs/` (small copies of pictures),
 `session.key`, `history.db` (the charts), your home-screen icon and `tls/`.
 

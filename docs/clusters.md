@@ -1,7 +1,7 @@
 # Clusters
 
-The **Clusters** page is for machines you look after together. There are two kinds, and each works without the
-other. Kubernetes isn't here yet: the page shows it as "later".
+A cluster is a set of machines you look after together. Each is an outline on the **Servers** map, and its name
+opens its own page. There are two kinds, and each works without the other. Kubernetes isn't here yet.
 
 | | Group of servers | Docker Swarm |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ other. Kubernetes isn't here yet: the page shows it as "later".
 
 ## A group of servers
 
-**New cluster → Group of servers**, give it a name, and tick the machines. That's all it does: it lets you see
+On **Servers**, choose **+**, then **A group**. Give it a name, and tick the machines. That's all it does: it lets you see
 them together, with the same checks as the alerts (a machine that stopped reporting, a container that keeps
 restarting, a full disk, a pool that isn't online). Deleting a group, or removing a server from LabKeel, leaves
 the machines as they are.
@@ -21,10 +21,10 @@ the machines as they are.
 ## Docker Swarm
 
 A Swarm needs Docker on every machine and LabKeel running on a **manager**. LabKeel shows the Swarm that the
-Docker on its own machine belongs to. If this machine is only a worker, the page says so and shows no cluster:
+Docker on its own machine belongs to. If this machine is only a worker, LabKeel says so and shows no cluster:
 open LabKeel on a manager.
 
-The page shows:
+A Swarm's page shows:
 
 - **Nodes**: each machine's role (manager or worker, and which manager leads), whether it is ready, down or
   drained, its load (when it also runs LabKeel's agent, matched by name), and how many tasks it has.
@@ -47,7 +47,7 @@ Changing a Swarm is off until you turn it on. In LabKeel's `docker-compose.yml`:
 
 then `docker compose up -d`. Everything on the page still works for looking. With it on, admins can:
 
-- **Start a Swarm** on this machine (New cluster → Docker Swarm). If the machine has more than one address,
+- **Start a Swarm** on this machine (**Servers → + → Docker Swarm**). If the machine has more than one address,
   Docker asks which one other machines should use: type it under Address.
 - **Join a machine**: shows the `docker swarm join` command to run there, as a worker or a manager.
 - **Drain a machine** before updates or a reboot (and make it active again). LabKeel first shows what will move

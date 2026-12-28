@@ -1,4 +1,4 @@
-// LabKeel dashboard — overview.js (3 of 18; index.html loads them in order).
+// LabKeel dashboard — overview.js (3 of 20; index.html loads them in order).
 // The Overview page: the live tiles, sparklines, attention list, busiest programs, GPUs, power, and the
 // history charts (drawn as SVG).
 "use strict";
@@ -14,7 +14,7 @@ function renderAll() {
   renderServices();
   renderAttention();
   renderServers();
-  renderClusters();
+  ServerMap.render();
 }
 
 setInterval(() => {
@@ -31,10 +31,12 @@ setInterval(() => {
 
 /* ---------- system / overview ---------- */
 function drawSparks() {
+  Graphs.paint(); // gauges, columns and the rest, for tiles that aren't a plain line
   if (currentView !== "overview" || !S.hist.length) return;
-  const cpu = hexOf(cssVar("--cpu")),
-    mem = hexOf(cssVar("--mem")),
-    rx = hexOf(cssVar("--rx")),
+  const own = id => hexOf(cssVar(Graphs.colour(id))), // the tile's colour in Settings → Overview graphs
+    cpu = own("cpu"),
+    mem = own("mem"),
+    rx = own("net"),
     tx = hexOf(cssVar("--tx"));
   const ts = S.hist.map(h => h.t);
   spark($("#sp-cpu"), [{ values: S.hist.map(h => h.cpu), color: cpu, fill: true }], 100, ts);
@@ -48,6 +50,14 @@ function drawSparks() {
     null,
     ts,
   );
+  // the server keeps the last few minutes of power too, so the line survives a reload
+  const ph = S.hist.filter(h => h.pw != null);
+  spark(
+    $("#sp-pw"),
+    [{ values: ph.map(h => h.pw), color: own("power"), fill: true }],
+    null,
+    ph.map(h => h.t),
+  );
   const gc = $("#sp-gpu");
   if (gc) {
     const gh = S.hist.filter(h => h.gpu && h.gpu.length),
@@ -56,7 +66,7 @@ function drawSparks() {
       gc,
       Array.from({ length: n }, (_, i) => ({
         values: gh.map(h => h.gpu[i] ?? 0),
-        color: hexOf(cssVar(i ? "--s2" : "--s1")),
+        color: i ? hexOf(cssVar("--s2")) : own("gpu"),
         fill: n === 1,
       })),
       100,
@@ -69,6 +79,7 @@ window.addEventListener("resize", () => requestAnimationFrame(drawSparks));
 function renderSystem() {
   const d = S.sys;
   if (!d || !d.cpu) return;
+  GraphSettings.refresh();
   const h = d.host || {};
   $("#host-name").textContent = h.hostname || "server";
   document.title = `${h.hostname || "LabKeel"} · ${Math.round(d.cpu.percent)}% CPU`;
@@ -84,6 +95,7 @@ function renderSystem() {
   $("#ov-mem").innerHTML = `${mv}<small>${mu}</small>`;
   $("#ov-mem-pct").textContent = `${Math.round(m.percent)}%`;
   $("#ov-mem-sub").textContent =
+    (Graphs.isDial("mem") ? `${mv} ${mu} ` : "") + // a dial shows the percentage in place of the amount
     `of ${fmtBytes(m.total, false, 0)}` +
     (m.zfs_cache ? ` · ${fmtBytes(m.zfs_cache, false, 0)} ZFS cache` : "") +
     (m.swap_total ? ` · swap ${fmtBytes(m.swap_used, false)}` : "");
@@ -183,7 +195,7 @@ function renderOverviewContainers() {
 
 function renderOverviewStorage() {
   const d = S.storage;
-  if (!d || currentView !== "overview") return;
+  if (!d) return;
   const rows = [];
   for (const p of d.pools) {
     const u = poolUsage(p);
@@ -191,22 +203,26 @@ function renderOverviewStorage() {
   }
   for (const f of d.filesystems.filter(f => f.type !== "zfs" && f.size > 5e9))
     rows.push({ name: f.mount, sub: f.type, used: f.used, size: f.size, pct: f.percent });
-  renderStorageTile(rows);
+  S.biggest = [...rows].sort((a, b) => b.size - a.size)[0] || null; // for the tile, here and in Settings
+  GraphSettings.refresh();
+  if (currentView !== "overview") return;
+  renderStorageTile(S.biggest);
   $("#ov-storage").innerHTML = rows.length
     ? rows.map(usageRow).join("")
     : `<div class="li muted">No storage data yet.</div>`;
 }
 // The Storage tile: the biggest pool (or, without ZFS, the biggest filesystem)
-function renderStorageTile(rows) {
-  const r = [...rows].sort((a, b) => b.size - a.size)[0];
+function renderStorageTile(r) {
   if (!r) return;
   const [v, u] = fmtBytes(r.used, false).split(" ");
   $("#ov-st").innerHTML = `${esc(v)}<small>${esc(u || "")}</small>`;
-  $("#ov-st-sub").textContent = `used of ${fmtBytes(r.size, false)} · ${r.name}`;
+  $("#ov-st-sub").textContent =
+    `${Graphs.isDial("storage") ? `${v} ${u || ""} ` : ""}used of ${fmtBytes(r.size, false)} · ${r.name}`;
   $("#ov-st-pct").textContent = `${Math.round(r.pct)}%`;
   const bar = $("#ov-st-bar");
   bar.style.width = Math.min(100, r.pct) + "%";
   bar.className = pctClass(r.pct);
+  Graphs.paint();
 }
 function poolUsage(p) {
   // usable space when zfs list was available, raw zpool figures otherwise
@@ -806,6 +822,28 @@ const Charts = {
   },
 };
 
+// The style in Settings → Overview graphs for one chart's lines. "usual" leaves them as they come; columns are the average
+// of a longer stretch each, so there's room for them.
+function styledChart(el, o) {
+  const how = S.graphs?.look.history || "usual";
+  if (how === "filled" || how === "line") o.series = o.series.map(s => ({ ...s, area: how === "filled" && !s.thin }));
+  if (how === "columns") {
+    const every = Math.max(1, Math.ceil((o.end - o.start) / o.step / (el.clientWidth < 420 ? 30 : 48))),
+      step = o.step * every;
+    const group = points => {
+      const out = new Map();
+      for (const [t, avg, peak] of points) {
+        const at = o.start + Math.floor((t - o.start) / step) * step,
+          g = out.get(at) || [0, 0, 0];
+        out.set(at, [g[0] + avg, g[1] + 1, Math.max(g[2], peak)]);
+      }
+      return [...out].sort((a, b) => a[0] - b[0]).map(([t, [sum, n, peak]]) => [t, sum / n, peak]);
+    };
+    o = { ...o, step, series: o.series.map(s => ({ ...s, points: group(s.points), area: false, bars: !s.thin })) };
+  }
+  drawChart(el, o);
+}
+
 function renderHistory() {
   if (!window.historyReady) return;
   const d = Charts.data;
@@ -847,10 +885,10 @@ function renderHistory() {
     sensed = d.series.p_meas || [];
   const lines = [{ name: "Total", color: cssVar("--s1"), area: true, points: total }];
   if (sensed.some((q, i) => total[i] && total[i][1] - q[1] > 0.5))
-    lines.push({ name: "Sensors", color: cssVar("--muted"), points: sensed }); // a neutral line stands out in every theme
+    lines.push({ name: "Sensors", color: cssVar("--muted"), thin: true, points: sensed }); // a neutral line stands out in every theme
   $("#pw-legend").innerHTML =
     lines.length > 1 ? lines.map(x => `<span><i style="background:${x.color}"></i>${esc(x.name)}</span>`).join("") : "";
-  drawChart($("#ch-power"), {
+  styledChart($("#ch-power"), {
     range: d.range,
     start: d.start,
     end: d.end,
@@ -889,7 +927,7 @@ function renderHistory() {
           : "",
       )
       .join("") || `<span>No readings in ${RL} yet.</span>`;
-  drawChart($("#ch-second"), {
+  styledChart($("#ch-second"), {
     range: d.range,
     start: d.start,
     end: d.end,
@@ -1027,9 +1065,30 @@ function drawChart(el, o) {
     msg.textContent = "No readings in this period yet";
     return;
   }
-  const ends = [];
+  const ends = [],
+    barred = o.series.filter(s => s.bars);
   for (const s of o.series) {
     if (!s.points.length) continue;
+    if (s.bars) {
+      // columns, side by side when there's more than one series, with a little space between
+      const room = (o.step / (o.end - o.start)) * iw,
+        w = Math.max(1, Math.min(24, (room - 2) / barred.length - (barred.length > 1 ? 1 : 0))),
+        first = -(barred.length * (w + 1) - 1) / 2 + barred.indexOf(s) * (w + 1);
+      for (const q of s.points) {
+        const h = top + ih - y(q[1]),
+          r = Math.min(3, w / 2, h),
+          bx = Math.max(left, x(q[0] + o.step / 2) + first);
+        svgEl(
+          "path",
+          {
+            d: `M${bx.toFixed(1)},${top + ih}v${-(h - r)}q0,${-r} ${r},${-r}h${w - 2 * r}q${r},0 ${r},${r}v${h - r}z`,
+            fill: s.color,
+          },
+          svg,
+        );
+      }
+      continue; // no line, and no name at the end: the legend has it
+    }
     // break the line where the server was off (gaps longer than 1.5 steps)
     const segs = [];
     let cur = [];
@@ -1228,14 +1287,6 @@ function renderPowerTile(p) {
     .slice(0, 2)
     .map(x => `${x.name} ${fmtW(x.w)}`)
     .join(" · ");
-  // the server keeps the last few minutes, like the other cards, so the line survives a reload
-  const ph = S.hist.filter(h => h.pw != null);
-  spark(
-    $("#sp-pw"),
-    [{ values: ph.map(h => h.pw), color: hexOf(cssVar("--s1")), fill: true }],
-    null,
-    ph.map(h => h.t),
-  );
 }
 
 // Which tiles the Overview shows, in which order, and what the second history chart shows. Chosen by an
@@ -1329,3 +1380,4 @@ $("#td-form").addEventListener("submit", e => {
   if (!tiles.length) return toast("Pick at least one tile", "bad");
   Tiles.save(tiles, $("#td-chart").value);
 });
+$("#td-graphs").addEventListener("click", () => $("#tiles-dlg").close());

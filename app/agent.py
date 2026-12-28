@@ -471,7 +471,7 @@ def _code_id(code):
 def join(state):
     if not (HUB and CODE):
         raise Refused("Not joined yet: start the agent with LABKEEL_HUB and LABKEEL_JOIN_CODE from your LabKeel "
-                      "(the arrow beside the machine's name, then Add a server).")
+                      "(Servers, + and then A server).")
     state.update(hub=HUB, hub_key=HUB_KEY or None)
     got = post(state, "/api/agent/join", {"code": CODE, "report": report()})
     state.update(id=got["id"], token=got["token"], name=got.get("name"), joined_with=_code_id(CODE))

@@ -1,4 +1,4 @@
-// LabKeel dashboard — setup.js (16 of 18; index.html loads them in order).
+// LabKeel dashboard — setup.js (18 of 20; index.html loads them in order).
 // The set-up page (#setup): what LabKeel found on this machine, in four steps. It opens straight after the first
 // account is made, and from Settings → General. Looking changes nothing; only the Services step (when you go on
 // from it) and the switches (after you review them) do.

@@ -28,6 +28,8 @@ apps.py        the Apps page: adding popular apps (or your own compose file) in 
 discover.py    the set-up page: what's on this machine (pools, RAID, drives) and services to add.
 configfiles.py Settings → Configuration files: compose files and config.json, checked, kept and applied.
 servers.py     other machines, each running LabKeel's agent (agent.py) and reporting in to this one.
+servermap.py   how the map on the Servers page looks: symbols, figures, colours and places (data/map.json).
+graphs.py      how the Overview's graphs look, for each person: gauges, lines, colours (data/graphs.json).
 remote.py      their files, for the Files page: requests handed to their agents, which run filesapp.py.
 filesapp.py    LabKeel's own file routes, run from inside (by an agent, or for this machine's side of a copy).
 crosscopy.py   copying and moving files and folders between machines, checked file by file.
@@ -53,7 +55,7 @@ is open and slow right down when nobody is looking.
 Everything the dashboard remembers is in the data folder (LABKEEL_DATA_DIR, /data in the container):
 settings.json, state.json, labkeel.db (activity log and update checks, see db.py), overrides.json (names you've given things),
 drivecare.json, zfs.json, trash.json, moves.json, uploads.json, passkeys.json, revoked.json,
-pins.json, thumbs/ (small copies of pictures), session.key, history.db (charts), app-icon.png and tls/ (certificates).
+pins.json, map.json, thumbs/ (small copies of pictures), session.key, history.db (charts), app-icon.png and tls/ (certificates).
 """
 import asyncio
 import gzip
@@ -439,6 +441,7 @@ def api_meta(request: Request):
             "user": {"name": u["name"], "role": u["role"], "via": u.get("via"), "source": u.get("source")} if u else None,
             "file_writable": {r: _writable(root / r, root) for r in roots},
             "layout": {k: upkeep.load_settings()["display"].get(k) for k in ("tiles", "chart")},
+            "graphs": graphs.view(u["id"]) if u else None,
             "data_not_kept": data_not_kept()}
 
 
@@ -632,6 +635,10 @@ import servers  # noqa: E402  (other machines, each reporting in through LabKeel
 app.include_router(servers.router)
 import clusters  # noqa: E402  (groups of servers, and Docker Swarm)
 app.include_router(clusters.router)
+import servermap  # noqa: E402  (how the Servers page's map looks)
+app.include_router(servermap.router)
+import graphs  # noqa: E402  (how the Overview's graphs look, for each person)
+app.include_router(graphs.router)
 import remote  # noqa: E402  (their files, through their agents)
 app.include_router(remote.router)
 import crosscopy  # noqa: E402  (copying and moving between machines)

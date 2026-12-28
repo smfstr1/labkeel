@@ -1,5 +1,5 @@
-// LabKeel dashboard — clusters.js (10 of 18; index.html loads them in order).
-// The Clusters page: groups of servers and Docker Swarm, one cluster's page (nodes, services, events,
+// LabKeel dashboard — clusters.js (11 of 20; index.html loads them in order).
+// Groups of servers and Docker Swarm (drawn on the Servers page by map.js): one cluster's page (nodes, services, events,
 // settings) and the dialogs that change them. Looking is open to viewers; changing a Swarm is admin only,
 // off unless LABKEEL_ALLOW_CLUSTER_CHANGES=1, asks for the password and is logged (app/clusters.py).
 "use strict";
@@ -7,7 +7,7 @@
 S.clusters = null;
 async function loadClusters() {
   S.clusters = await api("/api/clusters");
-  renderClusters();
+  ServerMap.render();
 }
 
 const CL_STATUS = {
@@ -37,100 +37,6 @@ function clNodeState(n) {
 }
 function clRole(n) {
   return n.role === "manager" ? (n.leader ? "Manager · leader" : "Manager") : "Worker";
-}
-
-/* ---------- the Clusters page ---------- */
-function clCard(c) {
-  const hot = c.status === "attention" || c.status === "down";
-  const kind = c.kind === "swarm" ? "Docker Swarm" : "Group of servers";
-  let rows = "",
-    foot = "";
-  if (c.kind === "group") {
-    rows = c.nodes
-      .map(
-        n =>
-          `<div class="cl-node"><div><b>${esc(n.name)}</b><div class="faint small">${
-            n.state === "online"
-              ? clPlural(n.total || 0, "container") + (n.agent ? " · agent" : "")
-              : n.state === "waiting"
-                ? "Waiting for its first report"
-                : "Not reporting"
-          }</div></div>${n.state === "online" ? clMeter("Processor", n.cpu) + clMeter("Memory", n.memory) : `<span class="cl-st ${n.state === "offline" ? "bad" : ""}">${n.state === "offline" ? "Offline" : "Waiting"}</span>`}</div>`,
-      )
-      .join("");
-    const left = c.nodes.length
-      ? `${clPlural(c.containers.total, "container")}${c.problems ? `, ${clPlural(c.problems, "problem")}` : ""}`
-      : "No machines yet";
-    foot = `<span>${left}</span>`;
-  } else {
-    rows = c.nodes
-      .map(n => {
-        const [k, t] = clNodeState(n);
-        return `<div class="cl-node swarm"><div><b>${esc(n.name)}</b> <span class="faint small">${clRole(n).toLowerCase()}</span></div><span class="cl-st ${k}">${t}</span></div>`;
-      })
-      .join("");
-    const t = c.totals;
-    foot = t
-      ? `<span>${t.services ? `${clPlural(t.services, "service")}${t.full < t.services ? `, ${t.services - t.full} below ${t.services - t.full === 1 ? "its" : "their"} wanted copies` : ""}` : "No services yet"}</span>`
-      : "<span></span>";
-  }
-  const open = c.kind === "group" || c.nodes.length;
-  return `<section class="cl-card ${hot ? "warn" : ""}">
-    <div class="cl-head"><div><h2>${esc(c.name)}</h2><span class="pill-note">${kind}</span></div>${clPill(c.status)}</div>
-    ${c.note ? `<div class="cl-note-in" role="note">${esc(c.note)}</div>` : ""}
-    ${rows ? `<div class="cl-nodes">${rows}</div>` : ""}
-    <div class="cl-foot">${foot}${open ? `<a class="cl-open" href="#cluster:${esc(c.id)}" aria-label="Open ${esc(c.name)}">Open</a>` : ""}</div>
-  </section>`;
-}
-
-function renderClusters() {
-  const d = S.clusters;
-  if (!d) return;
-  const n = d.clusters.length,
-    t = d.tiles;
-  $("#nav-clusters").textContent = n ? (t.attention ? t.attention : n) : "";
-  $("#nav-clusters").classList.toggle("alert", t.attention > 0);
-  $("#nav-clusters").title = t.attention
-    ? `${clPlural(t.attention, "cluster")} need${t.attention === 1 ? "s" : ""} attention`
-    : "";
-  if (currentView !== "clusters") return;
-  $("#cl-sub").textContent = n
-    ? `${clPlural(n, "cluster")} across ${clPlural(t.machines, "machine")}.`
-    : "Machines you look after together, and Docker Swarm for running services across them.";
-  const swarmWord =
-    d.swarm.state === "manager"
-      ? ""
-      : d.swarm.state === "unavailable"
-        ? "LabKeel can't reach Docker"
-        : d.swarm.state === "worker"
-          ? "This machine is a worker"
-          : "Swarm is off";
-  $("#cl-banner").innerHTML =
-    d.swarm.state === "unavailable" ? `<div class="banner warn mb-16"><div>${esc(d.swarm.message)}</div></div>` : "";
-  const vit = [
-    ["Healthy", `<span class="tc-good">${t.healthy}</span>`, ""],
-    ["Needs attention", `<span${t.attention ? ' class="tc-warn"' : ""}>${t.attention}</span>`, ""],
-    ["Machines", `${t.machines}<small> (${t.online} online)</small>`, ""],
-    [
-      "Swarm services",
-      t.services ? `${t.services.full}<small> of ${t.services.services} fully running</small>` : "–",
-      swarmWord,
-    ],
-  ];
-  $("#cl-tiles").innerHTML = vit
-    .map(
-      ([l, v, sub]) =>
-        `<div class="vital"><div class="vital-label"><span>${l}</span></div><div class="vital-value">${v}</div><div class="vital-sub">${esc(sub)}</div></div>`,
-    )
-    .join("");
-  const swarmOn = d.clusters.some(c => c.kind === "swarm");
-  $("#cl-grid").innerHTML =
-    d.clusters.map(clCard).join("") +
-    `<section class="cl-card add admin-only"><h2>Add a cluster</h2>
-      <p class="muted">Start with a group. Turn on Swarm when you want work to move between machines.</p>
-      <div class="toolbar"><button class="btn" type="button" data-cl="new" data-kind="group">Group of servers</button>
-      <button class="btn" type="button" data-cl="new" data-kind="swarm"${swarmOn ? ' disabled title="Swarm is already on for this machine"' : ""}>Docker Swarm</button>
-      <button class="btn" type="button" disabled title="Not in this release">Kubernetes: later</button></div></section>`;
 }
 
 /* ---------- the dialog every form here uses ---------- */
@@ -281,6 +187,7 @@ const ClusterV = {
   async load(fresh) {
     clearTimeout(this.timer);
     const id = this.id;
+    if (!id) return; // a change made from the Servers page, with no cluster open
     try {
       const d = await api(`/api/clusters/${encodeURIComponent(id)}${fresh ? "?fresh=true" : ""}`);
       if (this.id !== id) return;
@@ -293,7 +200,7 @@ const ClusterV = {
       $("#cv-tools").innerHTML = "";
       $("#cv-note").innerHTML = "";
       $("#cv-body").innerHTML =
-        `<div class="banner warn"><div>${esc(e.message)} <a href="#clusters">All clusters</a></div></div>`;
+        `<div class="banner warn"><div>${esc(e.message)} <a href="#servers">All servers</a></div></div>`;
     }
     if (currentView === "cluster" && this.id === id) this.timer = setTimeout(() => this.load(), 10000);
   },
@@ -631,7 +538,7 @@ function clAct(what, el) {
         try {
           await apiSend(`/api/clusters/groups/${encodeURIComponent(d.id)}/delete`, {});
           toast(`Deleted ${d.name}`, "good");
-          location.hash = "#clusters";
+          location.hash = "#servers";
           loadClusters().catch(() => {});
         } catch (e) {
           if (!e.cancelled) toast(e.message, "bad");
@@ -663,7 +570,7 @@ function clAct(what, el) {
         try {
           await apiSend(clSwarmUrl("leave"), {});
           toast("Left the Swarm", "good");
-          location.hash = "#clusters";
+          location.hash = "#servers";
           loadClusters().catch(() => {});
         } catch (e) {
           if (!e.cancelled) toast(e.message, "bad");
@@ -708,4 +615,3 @@ document.addEventListener("click", e => {
   e.preventDefault();
   clAct(b.dataset.cl, b);
 });
-$("#cl-new").addEventListener("click", () => clNew("group"));

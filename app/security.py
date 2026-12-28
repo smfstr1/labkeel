@@ -602,9 +602,11 @@ def confirm_password(request: Request, password):
 # settings, the activity log, or anything that lists drives that could be wiped.
 VIEWER_GET = re.compile(r"^/api/(system|meta|containers|updates|storage|drives|services|attention|gpu|history|health|security|"
                         r"drivecare|login-info|account|passkeys|services/logo/[a-z0-9._-]+|zfs/pool/[^/]+(/(datasets|snapshots|history))?|"
-                        r"servers|servers/[0-9a-f]{12}|clusters|clusters/(swarm|[0-9a-f]{12})|network/nic/[A-Za-z0-9_.:@-]{1,32})$")
+                        r"servers|servers/[0-9a-f]{12}|clusters|clusters/(swarm|[0-9a-f]{12})|map|graphs|network/nic/[A-Za-z0-9_.:@-]{1,32})$")
 VIEWER_POST = {"/api/logout", "/api/account/password", "/api/passkeys/register/options", "/api/passkeys/register/verify",
-               "/api/passkeys/rename", "/api/passkeys/delete", "/api/passkeys/confirm/options", "/api/passkeys/confirm"}
+               "/api/passkeys/rename", "/api/passkeys/delete", "/api/passkeys/confirm/options", "/api/passkeys/confirm",
+               "/api/graphs/reset"}
+VIEWER_PUT = {"/api/graphs"}  # how the Overview's graphs look, for that account alone
 
 
 def viewer_allowed(method, path):
@@ -612,7 +614,7 @@ def viewer_allowed(method, path):
         return method in ("GET", "HEAD")  # pages, icons, fonts: the page itself hides what a viewer can't use
     if method in ("GET", "HEAD"):
         return bool(VIEWER_GET.match(path))
-    return method == "POST" and path in VIEWER_POST
+    return (method == "POST" and path in VIEWER_POST) or (method == "PUT" and path in VIEWER_PUT)
 
 
 # --------------------------------------------------------------------------- middleware
@@ -1029,6 +1031,7 @@ def remove_user(request: Request, body: dict = Body(...)):
     if pk:
         pk.forget_user(u["id"])
     sys.modules["thumbs"].forget_user(u["id"])  # the folders they'd pinned
+    sys.modules["graphs"].forget_user(u["id"])  # and how their graphs looked
     return {"ok": True}
 
 

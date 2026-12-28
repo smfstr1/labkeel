@@ -1,4 +1,4 @@
-// LabKeel dashboard — core.js (2 of 18; index.html loads them in order).
+// LabKeel dashboard — core.js (2 of 20; index.html loads them in order).
 // The basics everything else uses: $ and esc, api(), number and date formatting, the page state (S), the
 // theme, routing between pages (#overview, #files:...), polling and the loaders that fetch each kind of data.
 //
@@ -64,7 +64,7 @@ function spark(canvas, seriesList, max, times) {
     w = canvas.clientWidth,
     h = canvas.clientHeight;
   if (!w || !h) return;
-  if (canvas.width !== Math.round(w * dpr)) {
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
   }
@@ -159,6 +159,8 @@ const S = {
   drives: null,
   services: null,
   meta: null,
+  graphs: null, // how the Overview draws its tiles, for whoever is signed in
+  biggest: null, // the pool or disk the Storage tile shows
   lastOk: 0,
 };
 const views = [
@@ -172,7 +174,6 @@ const views = [
   "apps",
   "servers",
   "server",
-  "clusters",
   "cluster",
   "setup",
 ];
@@ -352,9 +353,66 @@ const NavPrefs = {
       nav.appendChild(a);
       a.classList.toggle("nav-off", hidden.includes(v));
     }
+    nav.appendChild($("#nav-more"));
+    // a phone's bar has room for six: any more, and the sixth is More, which opens the rest
+    const viewer = document.body.classList.contains("viewer"),
+      seen = $$(".nav a[data-view]").filter(
+        a =>
+          !a.classList.contains("nav-off") &&
+          !(viewer && (a.dataset.view === "files" || a.classList.contains("admin-only"))),
+      ),
+      over = seen.length > 6 ? seen.slice(5) : [];
+    $$(".nav a[data-view]").forEach(a => a.classList.toggle("nav-over", over.includes(a)));
+    $("#nav-more").hidden = !over.length;
+    nav.style.setProperty("--tabs", over.length ? 6 : seen.length);
+    this.mark();
+  },
+  // More stands for the pages in it: lit when one is open, with a dot when one has something to say
+  mark() {
+    const over = $$(".nav a.nav-over"),
+      b = $("#nav-more"),
+      says = over.map(a => $(".count", a)).filter(c => c.classList.contains("alert") || /[a-z]/i.test(c.textContent));
+    if (over.some(a => a.getAttribute("aria-current") === "page")) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+    const dot = $("#nav-more-dot"),
+      text = says.length ? "!" : "";
+    if (dot.textContent !== text) dot.textContent = text;
+    dot.classList.toggle(
+      "alert",
+      says.some(c => c.classList.contains("alert")),
+    );
+  },
+  toggle(open = $("#nav-more-menu").hidden) {
+    if (open)
+      $("#nav-more-menu").innerHTML = $$(".nav a.nav-over")
+        .map(
+          a =>
+            `<a role="menuitem" href="${a.getAttribute("href")}"${a.getAttribute("aria-current") ? ' aria-current="page"' : ""}>${$(".nav-ic", a).outerHTML}<span>${esc($(".nav-lbl", a).textContent)}</span><small>${esc($(".count", a).textContent)}</small></a>`,
+        )
+        .join("");
+    $("#nav-more-menu").hidden = !open;
+    $("#nav-more").setAttribute("aria-expanded", String(open));
+    if (open) $("#nav-more-menu a")?.focus();
   },
 };
 NavPrefs.apply();
+$("#nav-more").addEventListener("click", e => {
+  e.stopPropagation();
+  NavPrefs.toggle();
+});
+document.addEventListener("click", () => {
+  if (!$("#nav-more-menu").hidden) NavPrefs.toggle(false);
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !$("#nav-more-menu").hidden) {
+    NavPrefs.toggle(false);
+    $("#nav-more").focus();
+  }
+});
+{
+  const seen = new MutationObserver(() => NavPrefs.mark());
+  $$(".nav a .count").forEach(c => seen.observe(c, { childList: true, attributes: true, attributeFilter: ["class"] }));
+}
 
 // Touch screens: note when the on-screen keyboard is up (a text box has focus), so the tab bar can step aside
 const TYPING =
@@ -376,6 +434,11 @@ function route() {
     location.replace("#overview");
     return;
   }
+  if (v === "clusters") {
+    // its own page until 0.5.8: old links and bookmarks go to the map
+    location.replace("#servers");
+    return;
+  }
   const page = v => (v === "pool" ? "storage" : v), // a pool is part of the Storage page
     before = page(currentView);
   currentView = views.includes(v) ? v : "overview";
@@ -385,17 +448,15 @@ function route() {
     if (before === "files") Files.leave();
   }
   for (const n of views) if (n !== "pool") $("#view-" + n).classList.toggle("hidden", n !== page(currentView));
-  // a pool is under Storage, one server's page under Servers, one cluster's under Clusters
+  // a pool is under Storage; one server's page and one cluster's are under Servers
   const navView =
     currentView === "pool"
       ? "storage"
-      : currentView === "server"
+      : currentView === "server" || currentView === "cluster"
         ? "servers"
-        : currentView === "cluster"
-          ? "clusters"
-          : currentView === "setup"
-            ? "settings"
-            : currentView;
+        : currentView === "setup"
+          ? "settings"
+          : currentView;
   $$(".nav a").forEach(a =>
     a.dataset.view === navView ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"),
   );
@@ -412,10 +473,17 @@ function route() {
   else Replace.stop();
   if (currentView === "apps") Apps.load();
   if (currentView === "setup") Setup.open();
+  NavPrefs.mark();
   if (currentView === "servers" || currentView === "containers") Polls.servers?.now();
+  if (currentView === "servers") {
+    Polls.clusters?.now();
+    ServerMap.load()
+      .then(() => ServerMap.render())
+      .catch(() => {});
+    requestAnimationFrame(() => ServerMap.render());
+  }
   if (currentView === "server") ServerV.open(arg || "");
   else ServerV.stop();
-  if (currentView === "clusters") Polls.clusters?.now();
   if (currentView === "cluster") ClusterV.open(arg || "");
   else ClusterV.stop();
   // arriving on a page whose figures were being fetched slowly: bring them up to date, and quicken the pace

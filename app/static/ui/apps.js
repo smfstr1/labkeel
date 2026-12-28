@@ -1,4 +1,4 @@
-// LabKeel dashboard — apps.js (8 of 18; index.html loads them in order).
+// LabKeel dashboard — apps.js (9 of 20; index.html loads them in order).
 // The Apps page: a catalogue of popular apps, the dialog that adds one (with the compose file it will write),
 // its progress, and the apps added here. The server side is app/apps.py.
 "use strict";

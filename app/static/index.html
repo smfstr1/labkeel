@@ -24,16 +24,17 @@
       <div class="host-sub" id="host-sub"></div>
     </div>
     <nav class="nav" aria-label="Sections">
-      <a href="#servers" data-view="servers" class="nav-desk" id="nav-servers-link" hidden><svg class="nav-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="14" height="5" rx="1.5"/><rect x="3" y="12" width="14" height="5" rx="1.5"/><circle cx="6" cy="5.5" r=".7" fill="currentColor"/><circle cx="6" cy="14.5" r=".7" fill="currentColor"/></svg><span class="nav-lbl">Servers</span> <span class="count" id="nav-servers"></span></a>
-      <a href="#clusters" data-view="clusters" class="nav-desk"><svg class="nav-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="4.5" r="2"/><circle cx="4.5" cy="15" r="2"/><circle cx="15.5" cy="15" r="2"/><path d="M9 6.3 5.6 13.2M11 6.3l3.4 6.9M6.5 15h7"/></svg><span class="nav-lbl">Clusters</span> <span class="count" id="nav-clusters"></span></a>
       <a href="#overview" data-view="overview"><svg class="nav-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg><span class="nav-lbl">Overview</span></a>
+      <a href="#servers" data-view="servers" id="nav-servers-link"><svg class="nav-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="14" height="5" rx="1.5"/><rect x="3" y="12" width="14" height="5" rx="1.5"/><circle cx="6" cy="5.5" r=".7" fill="currentColor"/><circle cx="6" cy="14.5" r=".7" fill="currentColor"/></svg><span class="nav-lbl">Servers</span> <span class="count" id="nav-servers"></span></a>
       <a href="#containers" data-view="containers"><svg class="nav-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M10 2.5 17 6v8l-7 3.5L3 14V6z"/><path d="M3 6l7 3.5L17 6M10 9.5v8"/></svg><span class="nav-lbl">Containers</span> <span class="count" id="nav-containers"></span></a>
       <a href="#storage" data-view="storage"><svg class="nav-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="M2.5 11.5h15"/><circle cx="14" cy="13.8" r=".6" fill="currentColor"/></svg><span class="nav-lbl">Storage</span> <span class="count" id="nav-storage"></span></a>
       <a href="#files" data-view="files"><svg class="nav-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2.5 5.5A1.5 1.5 0 0 1 4 4h3.6l1.6 1.8H16a1.5 1.5 0 0 1 1.5 1.5v7.2A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z"/></svg><span class="nav-lbl">Files</span> <span class="count" id="nav-files"></span></a>
       <a href="#services" data-view="services"><svg class="nav-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M2.5 10h15M10 2.5c2.2 2.3 2.2 12.7 0 15M10 2.5c-2.2 2.3-2.2 12.7 0 15"/></svg><span class="nav-lbl">Services</span> <span class="count" id="nav-services"></span></a>
-      <a href="#apps" data-view="apps" class="nav-desk admin-only"><svg class="nav-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><path d="M14 11v6M11 14h6"/></svg><span class="nav-lbl">Apps</span> <span class="count" id="nav-apps"></span></a>
+      <a href="#apps" data-view="apps" class="admin-only"><svg class="nav-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><path d="M14 11v6M11 14h6"/></svg><span class="nav-lbl">Apps</span> <span class="count" id="nav-apps"></span></a>
       <a href="#settings" data-view="settings"><svg class="nav-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h8M15 5.5h2M3 10h2M9 10h8M3 14.5h6M13 14.5h4"/><circle cx="13" cy="5.5" r="2"/><circle cx="7" cy="10" r="2"/><circle cx="11" cy="14.5" r="2"/></svg><span class="nav-lbl">Settings</span> <span class="count" id="nav-settings"></span></a>
+      <button type="button" class="nav-more" id="nav-more" aria-haspopup="menu" aria-expanded="false" aria-controls="nav-more-menu" hidden><svg class="nav-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4.5 10h.01M10 10h.01M15.5 10h.01"/></svg><span class="nav-lbl">More</span> <span class="count" id="nav-more-dot"></span></button>
     </nav>
+    <div class="nav-menu" id="nav-more-menu" role="menu" hidden></div>
     <div class="rail-foot">
       <span id="uptime"></span>
       <a class="linkbtn hidden" id="account-link" href="/account">Account</a>
@@ -57,7 +58,7 @@
 
     <!-- OVERVIEW -->
     <div class="view" id="view-overview">
-      <div class="view-head"><h1>Overview</h1><span class="toolbar"><span class="muted" id="ov-cpu-model"></span><button class="btn admin-only" type="button" id="tiles-edit">Customise</button></span></div>
+      <div class="view-head"><h1>Overview</h1><span class="toolbar"><span class="muted" id="ov-cpu-model"></span><a class="btn" href="#settings:graphs">Graphs</a><button class="btn admin-only" type="button" id="tiles-edit">Customise</button></span></div>
       <div id="ov-attn" role="region" aria-label="Needs attention"></div>
       <div class="vitals">
         <div class="vital click" data-tile="cpu" data-open="cpu" tabindex="0" role="button" aria-label="CPU. Show what's using it">
@@ -317,6 +318,8 @@
         <a href="#settings:alerts" data-page="alerts">Alerts</a>
         <a href="#settings:containers" data-page="containers">Containers</a>
         <a href="#settings:storage" data-page="storage">Drives</a>
+        <a href="#settings:graphs" data-page="graphs">Overview graphs</a>
+        <a href="#settings:map" data-page="map">Servers map</a>
         <a href="#settings:server" data-page="server">Restarts and power</a>
         <a href="#settings:config" data-page="config">Configuration files</a>
         <a href="#settings:activity" data-page="activity">Activity log</a>
@@ -335,8 +338,52 @@
       <section class="set" aria-labelledby="nv-h" data-page="appearance" hidden>
         <div class="set-head"><div><h2 id="nv-h">Menu</h2><p class="muted set-lede">Put the pages in the order you use them, and hide the ones you don't. A hidden page still opens from a link or its address. Kept in this browser.</p></div>
           <button class="btn" type="button" id="nv-reset">Back to the usual order</button></div>
-        <div class="set-body"><ol class="nv-list" id="nv-list"></ol><p class="st-note">Some pages only appear when there's something to show (Servers), or for admins (Files, Apps). Settings can't be hidden.</p></div>
+        <div class="set-body"><ol class="nv-list" id="nv-list"></ol><p class="st-note">Files and Apps only appear for admins. On a phone, the first five are along the bottom and the rest are under More. Settings can't be hidden.</p></div>
       </section>
+      <section class="set" aria-labelledby="gs-h" data-page="graphs" hidden>
+        <div class="set-head"><div><h2 id="gs-h">Your graphs</h2><p class="muted set-lede">How the Overview draws your server's readings, live. They're yours alone, on every device you sign in to. Select a tile to change it.</p></div>
+          <button class="btn" type="button" id="gs-reset">Back to the usual</button></div>
+        <div class="set-body"><div class="vitals" id="gs-preview"><p class="muted">Loading…</p></div></div>
+      </section>
+      <section class="set" aria-labelledby="gs-th" data-page="graphs" hidden>
+        <div class="set-head"><div><h2 id="gs-th">Change one</h2><p class="muted set-lede">Pick a tile here or above, then its style.</p></div></div>
+        <div class="set-body"><div class="ms-chips" id="gs-on" role="radiogroup" aria-label="Tile to change"></div>
+          <div class="ms-syms gs-styles" id="gs-styles" role="radiogroup" aria-label="Style"></div><div class="ap-rows" id="gs-rows"></div></div>
+      </section>
+      <section class="set" aria-labelledby="gs-sh" data-page="graphs" hidden>
+        <div class="set-head"><div><h2 id="gs-sh">Change them all</h2><p class="muted set-lede">Every tile at once. You can still change any of them afterwards.</p></div></div>
+        <div class="set-body"><div class="ms-looks" id="gs-sets" role="radiogroup" aria-labelledby="gs-sh"></div></div>
+      </section>
+      <section class="set" aria-labelledby="gs-hh" data-page="graphs" hidden>
+        <div class="set-head"><div><h2 id="gs-hh">History charts</h2><p class="muted set-lede">The two charts under the tiles.</p></div></div>
+        <div class="set-body"><div class="seg" id="gs-hist" role="radiogroup" aria-labelledby="gs-hh"><button type="button" role="radio" data-gs="history" data-v="usual">Usual</button><button type="button" role="radio" data-gs="history" data-v="filled">Filled</button><button type="button" role="radio" data-gs="history" data-v="line">Line</button><button type="button" role="radio" data-gs="history" data-v="columns">Columns</button></div></div>
+      </section>
+      <section class="set admin-only" aria-labelledby="gs-eh" data-page="graphs" hidden>
+        <div class="set-head"><div><h2 id="gs-eh">What everyone starts with</h2><p class="muted set-lede">Show your saved graphs to people who haven't chosen their own. Anyone who has keeps theirs.</p></div>
+          <button class="btn" type="button" id="gs-start">Start everyone with mine</button></div>
+      </section>
+      <div data-page="graphs" hidden><div class="savebar" id="gs-savebar" hidden><span>You have unsaved changes to your graphs</span>
+        <span class="toolbar"><button class="btn" type="button" id="gs-discard">Discard</button><button class="btn primary" type="button" id="gs-save">Save changes</button></span></div></div>
+      <section class="set" aria-labelledby="ms-h" data-page="map" hidden>
+        <div class="set-head"><div><h2 id="ms-h">Your map</h2><p class="muted set-lede">How the Servers page looks, for everyone who signs in. Drag a machine to move it, or select it to change its symbol.</p></div>
+          <div class="seg" role="group" aria-label="Arrangement to change" id="ms-device"><button type="button" data-v="wide">Computer</button><button type="button" data-v="phone">Phone</button></div></div>
+        <div class="set-body"><div class="ms-frame" id="ms-frame"><div class="map editing" id="ms-preview"><p class="muted">Loading…</p></div></div>
+          <div class="toolbar"><button class="btn" type="button" id="ms-tidy">Tidy up the arrangement</button><button class="btn" type="button" id="ms-reset">Back to the usual</button></div></div>
+      </section>
+      <section class="set" aria-labelledby="ms-lh" data-page="map" hidden>
+        <div class="set-head"><div><h2 id="ms-lh">Look</h2><p class="muted set-lede">Start from one of these, then change anything you like.</p></div></div>
+        <div class="set-body"><div class="ms-looks" id="ms-looks" role="radiogroup" aria-labelledby="ms-lh"></div><div class="ap-rows" id="ms-rows"></div></div>
+      </section>
+      <section class="set" aria-labelledby="ms-sh" data-page="map" hidden>
+        <div class="set-head"><div><h2 id="ms-sh">Symbols</h2><p class="muted set-lede">The picture for each machine, and whether it's on the map. A hidden machine still appears if it has a problem.</p></div></div>
+        <div class="set-body"><ul class="ms-machines" id="ms-machines"></ul></div>
+      </section>
+      <section class="set" aria-labelledby="ms-ch" data-page="map" id="ms-clusters-wrap" hidden>
+        <div class="set-head"><div><h2 id="ms-ch">Cluster colours</h2><p class="muted set-lede">Green, amber and red aren't offered, because they show a machine's health.</p></div></div>
+        <div class="set-body"><div class="ap-rows" id="ms-clusters"></div></div>
+      </section>
+      <div data-page="map" hidden><div class="savebar" id="ms-savebar" hidden><span>You have unsaved changes to the map</span>
+        <span class="toolbar"><button class="btn" type="button" id="ms-discard">Discard</button><button class="btn primary" type="button" id="ms-save">Save changes</button></span></div></div>
       <section class="set" aria-labelledby="lk-h" data-page="general">
         <div class="set-head"><div><h2 id="lk-h">LabKeel</h2><p class="muted set-lede" id="lk-lede">This dashboard's own version, and updates for it.</p></div>
           <span class="toolbar"><button class="btn" type="button" id="lk-check">Check for an update</button>
@@ -582,13 +629,16 @@
       <div class="apps-grid" id="apps-grid"><div class="muted">Loading…</div></div>
     </div>
 
-    <!-- SERVERS -->
+    <!-- SERVERS: a map of every machine and the clusters they're in (map.js) -->
     <div class="view hidden" id="view-servers">
-      <div class="view-head"><h1>Servers</h1><div class="toolbar"><button class="btn primary admin-only" type="button" id="srv-add">Add a server</button></div></div>
-      <p class="view-sub">Every machine LabKeel looks after. Other machines run LabKeel's small agent and report in here. Their containers and settings are shown, not changed; their files are on the Files page.</p>
-      <div id="srv-problems"></div>
-      <div class="srv-grid" id="srv-grid"><div class="muted">Loading…</div></div>
-      <section id="srv-totals-wrap" hidden><h2 class="sub-h">Across all servers</h2><div class="vitals srv-totals" id="srv-totals"></div></section>
+      <div class="view-head"><h1>Servers</h1><div class="toolbar"><a class="btn admin-only" href="#settings:map">Customise</a>
+        <div class="cmenu-wrap admin-only"><button class="btn primary f-sq" type="button" id="map-add" data-ic="plus" aria-haspopup="menu" aria-expanded="false" aria-controls="map-add-menu" aria-label="Add a server or cluster" title="Add a server or cluster"></button><div class="cmenu map-add-menu" id="map-add-menu" role="menu" hidden></div></div></div></div>
+      <div class="sp-bans" id="map-banner"></div>
+      <div class="map-clusters" id="map-clusters"></div>
+      <div class="map-wrap"><div class="map" id="map"><p class="muted">Loading…</p></div></div>
+      <p class="map-first muted" id="map-first" hidden>Only this server so far. <button class="linkbtn admin-only" type="button" data-srv-add>Add a NAS, a Raspberry Pi or another PC</button> to see how they fit together.</p>
+      <div class="map-wait" id="map-wait"></div>
+      <p class="map-sum muted" id="map-sum"></p>
     </div>
 
     <!-- ONE SERVER (an agent's) -->
@@ -598,18 +648,9 @@
       <div id="sv-body"></div>
     </div>
 
-    <!-- CLUSTERS -->
-    <div class="view hidden" id="view-clusters">
-      <div class="view-head"><h1>Clusters</h1><div class="toolbar"><button class="btn primary admin-only" type="button" id="cl-new">New cluster</button></div></div>
-      <p class="view-sub" id="cl-sub">Machines you look after together, and Docker Swarm for running services across them.</p>
-      <div id="cl-banner"></div>
-      <div class="vitals cl-tiles" id="cl-tiles"></div>
-      <div class="cl-grid" id="cl-grid"><div class="muted">Loading…</div></div>
-    </div>
-
     <!-- ONE CLUSTER -->
     <div class="view hidden" id="view-cluster">
-      <p class="cl-back"><a href="#clusters">← Clusters</a></p>
+      <p class="cl-back"><a href="#servers">← Servers</a></p>
       <div class="view-head"><div class="pv-head"><h1 id="cv-title">Cluster</h1><span id="cv-pill"></span><span class="muted" id="cv-kind"></span></div>
         <div class="toolbar admin-only" id="cv-tools"></div></div>
       <div id="cv-note"></div>
@@ -649,7 +690,7 @@
 <dialog id="tiles-dlg" class="dlg" aria-labelledby="td-title">
   <form id="td-form" method="dialog">
     <h2 id="td-title">Customise the Overview</h2>
-    <p class="muted fs-14 m-0">Choose the tiles along the top and their order. This changes it for everyone who signs in.</p>
+    <p class="muted fs-14 m-0">Choose the tiles along the top and their order. This changes it for everyone who signs in. How each one is drawn is in <a href="#settings:graphs" id="td-graphs">Settings → Overview graphs</a>.</p>
     <ol class="tile-pick" id="td-list"></ol>
     <label class="field"><span>Second history chart</span>
       <select class="input" id="td-chart"><option value="auto">GPU if there is one, otherwise CPU and memory</option><option value="gpu">GPU</option><option value="cpumem">CPU and memory</option></select></label>
@@ -760,6 +801,7 @@
 <script src="/ui/format.js"></script>
 <script src="/ui/core.js"></script>
 <script src="/ui/overview.js"></script>
+<script src="/ui/graphs.js"></script>
 <script src="/ui/containers.js"></script>
 <script src="/ui/storage.js"></script>
 <script src="/ui/zfs.js"></script>
@@ -767,6 +809,7 @@
 <script src="/ui/apps.js"></script>
 <script src="/ui/servers.js"></script>
 <script src="/ui/clusters.js"></script>
+<script src="/ui/map.js"></script>
 <script src="/ui/files.js"></script>
 <script src="/ui/panes.js"></script>
 <script src="/ui/fileview.js"></script>

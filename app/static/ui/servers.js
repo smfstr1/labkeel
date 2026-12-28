@@ -1,11 +1,12 @@
-// LabKeel dashboard — servers.js (9 of 18; index.html loads them in order).
-// Several servers: the Servers page, one server's page, the switcher behind the host name, adding a server,
+// LabKeel dashboard — servers.js (10 of 20; index.html loads them in order).
+// Several servers: one server's page (the Servers page itself is map.js), the switcher behind the host name, adding a server,
 // and the Containers page's "All servers". Other machines report in through LabKeel's agent (app/servers.py).
 "use strict";
 
 S.servers = null;
 async function loadServers() {
   const all = currentView === "containers" && $("#c-scope").value === "all";
+  if (!S.map) ServerMap.load().catch(() => {});
   S.servers = await api("/api/servers" + (all ? "?containers=1" : ""));
   renderServers();
 }
@@ -18,101 +19,16 @@ function srvState(s) {
 function pct(v) {
   return v == null ? "–" : `${Math.round(v)}%`;
 }
-function meter(label, v) {
-  return `<div class="meter">${label}<b>${pct(v)}</b><div class="bar"><i class="${v >= 85 ? "hot" : ""}" style="width:${Math.max(0, Math.min(100, v || 0))}%"></i></div></div>`;
-}
-function srvSub(s) {
-  const parts = [s.os, s.cpu_model];
-  if (s.state === "offline") parts.push(s.last_seen ? `last heard from ${ago(s.last_seen)}` : "never reported");
-  else if (s.uptime) parts.push(`up ${fmtDur(s.uptime)}`);
-  return parts.filter(Boolean).join(" · ");
-}
-function srvCard(s, own) {
-  const st = srvState(s),
-    tag = own ? "This server" : "Agent";
-  const foot =
-    s.state === "offline"
-      ? `<span>Not reporting${s.last_seen ? ` since ${fmtClock(s.last_seen)}` : ""}</span><span>${s.problems ? `${s.problems} alert${s.problems > 1 ? "s" : ""}` : ""}</span>`
-      : `<span>${s.running} of ${s.total} containers running</span><span>${[s.power != null ? `${Math.round(s.power)} W` : "", s.problems ? `${s.problems} problem${s.problems > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ")}</span>`;
-  const href = own ? "#overview" : `#server:${encodeURIComponent(s.id)}`;
-  return `<a class="srv-card ${st}" href="${href}"><div class="srv-head"><span class="sdot ${st}"></span><b>${esc(s.name)}</b><span class="pill-note">${tag}</span></div>
-    <div class="srv-sub">${esc(srvSub(s)) || "&nbsp;"}</div>
-    <div class="meters">${meter("CPU", s.cpu)}${meter("Memory", s.memory)}${meter(s.disk_mount === "/" || !s.disk_mount ? "Disk" : esc(s.disk_mount), s.disk)}</div>
-    <div class="srv-foot">${foot}</div></a>`;
-}
 
 function renderServers() {
   const d = S.servers;
   if (!d) return;
   const others = d.servers || [],
     admin = !document.body.classList.contains("viewer");
-  // the tab (desktop) and the switcher appear once there's another machine (or, for admins, a way to add one)
-  $("#nav-servers-link").hidden = !others.length;
-  const off = others.filter(s => s.state === "offline").length,
-    probs = others.reduce((n, s) => n + (s.problems || 0), 0);
-  $("#nav-servers").textContent = off
-    ? `${off} offline`
-    : probs
-      ? `${probs} alert${probs > 1 ? "s" : ""}`
-      : others.length + 1;
-  $("#nav-servers").classList.toggle("alert", !!off);
   $("#host-switch").hidden = !others.length && !admin;
   renderSrvMenu();
   if (currentView === "containers") renderAllContainers();
-  if (currentView !== "servers") return;
-  const problems = others.filter(s => s.problems && s.state !== "waiting");
-  $("#srv-problems").innerHTML = problems.length
-    ? `<div class="banner warn mb-16"><div>${problems
-        .map(
-          s =>
-            `<b>${esc(s.name)}</b>: ${s.state === "offline" ? "isn't reporting" : `${s.problems} problem${s.problems > 1 ? "s" : ""}`} · <a href="#server:${encodeURIComponent(s.id)}">see why</a>`,
-        )
-        .join("<br>")}</div></div>`
-    : "";
-  const pending = (d.pending || [])
-    .map(
-      p => `<div class="srv-card offline"><div class="srv-head"><span class="sdot"></span><b>${esc(p.name)}</b><span class="pill-note">Waiting to join</span></div>
-      <div class="srv-sub">Its join code works until ${fmtClock(p.expires)}.</div>
-      <div class="srv-foot"><span>Start the agent there with the command from Add a server.</span><button class="linkbtn admin-only" type="button" data-code-cancel="${esc(p.name)}">Cancel</button></div></div>`,
-    )
-    .join("");
-  $("#srv-grid").innerHTML =
-    srvCard(d.this, true) +
-    others.map(s => srvCard(s, false)).join("") +
-    pending +
-    (others.length || pending
-      ? ""
-      : `<div class="srv-card"><b>Only this server so far</b><p class="muted m-0 fs-14">Add another machine (a NAS, a Raspberry Pi, a second server) to see it here with this one. It runs LabKeel's small agent, which reports in over HTTPS.</p><span><button class="btn primary admin-only" type="button" data-srv-add>Add a server</button></span></div>`);
-  // totals, once there's more than one machine
-  const all = [d.this, ...others.filter(s => s.state === "online")];
-  $("#srv-totals-wrap").hidden = !others.length;
-  if (others.length) {
-    const sum = k => all.reduce((n, s) => n + (s[k] || 0), 0);
-    const power = all.some(s => s.power != null) ? sum("power") : null;
-    $("#srv-totals").innerHTML = [
-      [
-        "Containers",
-        `${sum("running")}<small> / ${sum("total")}</small>`,
-        sum("running") === sum("total") ? "all running" : `${sum("total") - sum("running")} not running`,
-      ],
-      ["Storage", `${fmtBytes(sum("storage_used"))}`, `used of ${fmtBytes(sum("storage_size"))}`],
-      [
-        "Power",
-        power != null ? `${Math.round(power)}<small> W</small>` : "–",
-        power != null ? "the machines that measure it" : "not measured",
-      ],
-      [
-        "Servers",
-        `${all.length}<small> / ${others.length + 1}</small>`,
-        off ? `${off} not reporting` : "all reporting",
-      ],
-    ]
-      .map(
-        ([l, v, sub]) =>
-          `<div class="vital"><div class="vital-label"><span>${l}</span></div><div class="vital-value">${v}</div><div class="vital-sub">${sub}</div></div>`,
-      )
-      .join("");
-  }
+  ServerMap.render();
 }
 
 // ---------- the switcher behind the host name
@@ -125,7 +41,7 @@ function renderSrvMenu() {
   $("#srv-menu").innerHTML =
     row(d.this, "#overview", true) +
     (d.servers || []).map(s => row(s, `#server:${encodeURIComponent(s.id)}`)).join("") +
-    `<hr>${d.servers?.length ? `<a role="menuitem" href="#servers">All servers</a>` : ""}<a role="menuitem" href="#clusters">Clusters</a><a role="menuitem" href="#servers" class="admin-only" data-srv-add>Add a server…</a>`;
+    `<hr><a role="menuitem" href="#servers">All servers and clusters</a><a role="menuitem" href="#servers" class="admin-only" data-srv-add>Add a server…</a>`;
 }
 function toggleSrvMenu(open = $("#srv-menu").hidden) {
   $("#srv-menu").hidden = !open;
@@ -410,7 +326,7 @@ const AddServer = {
   },
 };
 document.addEventListener("click", e => {
-  if (e.target.closest("[data-srv-add]") || e.target.closest("#srv-add")) {
+  if (e.target.closest("[data-srv-add]")) {
     e.preventDefault();
     AddServer.open();
   }

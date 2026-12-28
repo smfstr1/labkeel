@@ -1,4 +1,4 @@
-// LabKeel dashboard — main.js (18 of 18; index.html loads them in order).
+// LabKeel dashboard — main.js (20 of 20; index.html loads them in order).
 // Start-up: load what the first page needs, then keep everything fresh on timers. Loaded last.
 "use strict";
 
@@ -9,6 +9,7 @@ applyTheme();
   route();
   try {
     S.meta = await api("/api/meta");
+    S.graphs = S.meta.graphs;
     Tiles.apply();
     $("#signout-btn").classList.toggle("hidden", !S.meta.auth);
     $("#account-link").classList.toggle("hidden", !S.meta.auth);
@@ -19,6 +20,7 @@ applyTheme();
     if (S.meta.user && S.meta.user.role !== "admin") {
       // a viewer: status pages only (the server enforces this too)
       document.body.classList.add("viewer");
+      NavPrefs.apply();
       if (["files", "settings", "setup"].includes(currentView)) location.hash = "#overview";
     }
     if (S.meta.data_not_kept)
@@ -40,7 +42,7 @@ applyTheme();
   poll(loadServices, 30000);
   poll(loadStorage, 30000);
   Polls.servers = poll(loadServers, () => (["servers", "containers"].includes(currentView) ? 10000 : 30000));
-  Polls.clusters = poll(loadClusters, () => (["clusters", "cluster"].includes(currentView) ? 10000 : 60000));
+  Polls.clusters = poll(loadClusters, () => (["servers", "cluster"].includes(currentView) ? 10000 : 60000));
   poll(loadDrives, 60000);
   if (S.meta?.user?.role === "admin" || (S.meta && !S.meta.auth)) poll(() => SelfUpdate.load(), 600000);
 })();

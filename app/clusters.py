@@ -1,5 +1,5 @@
 """
-The Clusters page: machines looked after together, and Docker Swarm for running services across them.
+Clusters on the Servers page: machines looked after together, and Docker Swarm for running services across them.
 
 Two kinds of cluster, and each can be used without the other:
 
