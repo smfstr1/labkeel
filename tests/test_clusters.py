@@ -1,4 +1,4 @@
-"""The Clusters page (clusters.py): groups of servers, and Docker Swarm shown and changed through a stand-in Docker
+"""Clusters (clusters.py): groups of servers, and Docker Swarm shown and changed through a stand-in Docker
 (a real Swarm isn't started by the tests: it would take over the machine's Docker)."""
 import time
 from types import SimpleNamespace

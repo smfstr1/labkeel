@@ -41,10 +41,10 @@ def test_the_page_has_what_the_script_fills():
     assert "nav-off" in CSS and '"settings"' in CORE
 
 
-def test_viewers_reach_settings_for_appearance_only():
+def test_viewers_reach_settings_for_their_own_look_only():
     assert '["files", "apps", "setup"].includes(v)' in CORE             # Settings is no longer turned away
     assert 'body.viewer .nav a[data-view="settings"]' not in CSS
-    assert 'if (document.body.classList.contains("viewer")) return this.page("appearance")' in (UI / "ui" / "settings.js").read_text()
+    assert 'if (document.body.classList.contains("viewer")) return this.page(page === "graphs" ? page : "appearance")' in (UI / "ui" / "settings.js").read_text()
 
 
 def test_the_files_page_offers_everything_from_a_button_or_a_menu():

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Latest version: 0.5.7-alpha</b><br>
+  <b>Latest version: 0.5.9-alpha</b><br>
   <a href="#whats-new">What's new</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#install">Install</a> ·
@@ -31,8 +31,13 @@
 
 ## What's new
 
-The last few versions rebuilt the Storage and Files pages, and made power use work itself out.
+The last few versions added gauges to the Overview, rebuilt the Servers, Storage and Files pages, and made power use work
+itself out.
 
+- **Overview** (0.5.9): draw each reading as a line, columns, a level bar, a modern gauge, a rev counter, a VU meter or just
+  the number. Everyone chooses their own in **Settings → Overview graphs**.
+- **Servers** (0.5.8): a map of your machines and clusters, in place of two separate pages. Choose the symbols, figures,
+  colours and arrangement in **Settings → Servers map**.
 - **Storage** (0.5.6 and 0.5.7): pools open to show their drives, with a red triangle on one that has failed and an
   amber one on a drive that needs attention. See which folders fill a pool, give pools and folders your own names, and
   replace a drive step by step.
@@ -87,8 +92,8 @@ control of the server. See [SECURITY.md](SECURITY.md) for how it's protected.
 ![Containers grouped by compose project, with an Update badge on the ones with a newer image](images/containers.png)
 **Containers**: grouped by project, with update checks
 
-![The Servers page with this server, a NAS and a Raspberry Pi, and totals across all three](images/servers.png)
-**Servers**: every machine at a glance
+![The Servers page: a map of four machines joined by lines, with outlines round a group and a Docker Swarm](images/servers.png)
+**Servers**: a map of your machines and clusters, which you can rearrange and restyle
 
 ![The Apps catalogue: Jellyfin, Plex, Immich, Home Assistant and more](images/apps.png)
 **Apps**: add one in a couple of clicks

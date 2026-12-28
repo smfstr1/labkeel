@@ -31,7 +31,7 @@ def test_unsafe_links_are_dropped():
 def test_owncloud_opens_its_own_app():
     oc = main.app_links({"name": "ownCloud"})
     assert oc == {"ios": "owncloud://", "android": "owncloud://", "android_package": "com.owncloud.android"}
-    assert main.app_links({"name": "OwnCloud - Sam"}) == oc
+    assert main.app_links({"name": "OwnCloud - Home"}) == oc
     assert main.app_links({"name": "Files", "logo": "owncloud"}) == oc
 
 

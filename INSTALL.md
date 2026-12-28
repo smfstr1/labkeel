@@ -431,8 +431,8 @@ Windows Hello or a phone instead of typing a password.
 
 ## 8. Bring in your other machines (optional)
 
-Got a NAS, a Raspberry Pi or a second server? Choose the arrow beside your machine's name (top left), then
-**Add a server**, and LabKeel gives you one command to run on the other machine. It installs LabKeel's small
+Got a NAS, a Raspberry Pi or a second server? Open **Servers**, choose **+** and then
+**A server**, and LabKeel gives you one command to run on the other machine. It installs LabKeel's small
 agent, which reports back here over HTTPS, and the machine joins your fleet within seconds.
 
 To see its files on the Files page too, copy `agent.local.example.yml` to `agent.local.yml` in the

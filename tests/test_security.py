@@ -72,6 +72,7 @@ def test_signed_out_can_reach_only_public_routes(method, path):
 
 
 WRITES = [(m, p) for m, p in ROUTES if m != "GET" and p not in security.VIEWER_POST
+          and not (m == "PUT" and p in security.VIEWER_PUT)   # their own graphs: test_graphs.py
           and p not in security.PUBLIC and p not in security.SETUP_PATHS and not security.AGENT_PATHS.fullmatch(p)]
 
 

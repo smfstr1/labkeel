@@ -1,5 +1,79 @@
 # Changelog
 
+## 0.5.9-alpha
+
+### Added
+
+- **Choose how the Overview draws your readings**, in **Settings → Overview graphs**, or with **Graphs** at the top of the
+  Overview. A live preview shows each change, and nothing is kept until you select Save.
+  - **Seven styles**: the line there's always been, columns, a level bar, a modern gauge, a classic rev counter, a VU meter
+    like the front of an old hi-fi, or just the number. Give each tile its own, or change them all at once.
+  - **Colours** for each tile, and a **black or cream face** for the rev counter and VU meter.
+  - **Red zone**: where a dial turns red, from 70% to 95%, or none.
+  - **Highest mark**: a small marker at the highest reading of the last five minutes.
+  - **Line underneath**: the last five minutes as a small line, along with the gauge.
+  - **History charts** as a filled line, a plain line or columns.
+- **Your graphs are yours.** They're kept with your account, so they're the same on every device you sign in to, and viewers
+  can choose their own. Admins can set the graphs that everyone else starts with.
+
+### Changed
+
+- Nobody's Overview looks different until they choose something.
+- Network and power dials pick their own full scale, going up when a reading needs it and back down when it's quiet.
+- Viewers see two pages in Settings: Overview graphs and Appearance.
+- `labkeel-demo.html` has the new graphs to try.
+
+### Fixed
+
+- Small line graphs could be drawn twice, one over the other, after their height changed.
+
+### Security
+
+- Viewers can save their own graphs and nothing else new. The server accepts only styles, colours and numbers from its own
+  lists, and removing an account removes its graphs too.
+- Green, amber and red aren't offered as graph colours, because they show health. A dial's red zone is only how it looks:
+  alerts keep their own limits.
+
+## 0.5.8-alpha
+
+### Added
+
+- **A map of your servers.** The Servers page now draws every machine, how they're connected, and an outline round each
+  cluster, so you can see which machines belong to which. Select a machine for its details, or a cluster's name to open it.
+- **Settings → Servers map**, where you make the map your own. Every change shows in a preview, and nothing is kept until
+  you select Save.
+  - **Looks** to start from: Simple, Names only, Dials, Detailed and Whole network.
+  - **Symbols**: 14 pictures to choose from for each machine, such as a rack, a mini PC, a small board or a camera.
+  - **Figures**: CPU, memory, storage, power and containers, as text, bars or dials.
+  - **Card size, lines and cluster outlines**, and a colour for each cluster.
+  - **Internet, router, network switch and battery backup** can be drawn on the map. They're only pictures, and the map says
+    LabKeel doesn't check them.
+  - **Your own arrangement**: drag machines where you want them, or use the arrow keys. Phones keep a separate arrangement.
+  - **Hide a machine** you don't need to see.
+- **Get it back**: when a machine stops reporting, the Servers page says so at the top, with steps to follow.
+- **A + menu on the Servers page** to add a server, make a group of servers, start a Swarm, or add a machine or service to one.
+- **More** at the end of a phone's bottom bar, for the pages that don't fit along it.
+- **A demo you can open in any browser.** `labkeel-demo.html` is one file with nothing to install. It runs LabKeel's real
+  pages on made-up data, with a list that goes straight to each of 47 features, including replacing a failed drive and a
+  machine going quiet. Reload it to start again.
+
+### Changed
+
+- **Servers and Clusters are one page.** They showed the same machines twice. Links to the old Clusters page open Servers, and
+  each cluster still has its own page for nodes, services and events.
+- Servers is always in the menu, even with one machine, and is in the bottom bar on phones. Services, Apps and Settings are
+  now under More there.
+
+### Security
+
+- Everyone who signs in sees the same map, but only admins can change it, and each change is in the activity log. LabKeel only
+  accepts symbols, colours and figures from its own lists.
+- A hidden machine comes back while it has a problem, and clusters can't use the green, amber or red that show health, so the
+  map can't hide or disguise a fault.
+- The demo can't send anything anywhere: the file itself tells the browser to block every connection.
+- Dragging a machine into a Swarm's outline asks first, then for your password. Moving machines on the map changes nothing
+  on them.
+
 ## 0.5.7-alpha
 
 ### Added
