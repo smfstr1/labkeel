@@ -9,7 +9,7 @@
   drive health, files and service checks in one page.
 </p>
 
-<h3 align="center"><a href="https://smfstr1.github.io/labkeel/labkeel-demo.html">▶ Try the live demo</a></h3>
+<h3 align="center"><a href="https://smfstr1.github.io/labkeel/docs/labkeel-demo.html">▶ Try the live demo</a></h3>
 
 <p align="center">
   LabKeel's real pages with made-up data, on a computer, tablet or phone. There's nothing to install or sign in to,<br>
