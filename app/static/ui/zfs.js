@@ -1,6 +1,6 @@
 // LabKeel dashboard — zfs.js (6 of 18; index.html loads them in order).
-// A pool's own page and everything ZFS: datasets, snapshots, maintenance, choosing drives, making a new
-// pool and importing one.
+// A pool's side of the Storage page and everything ZFS: datasets, snapshots, upkeep, choosing drives, and making,
+// importing and disbanding pools.
 "use strict";
 
 /* ---------- pools: one pool's page ---------- */
@@ -82,7 +82,7 @@ function expandProgress(ex) {
     <div class="bar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="Widening"><i class="info" style="width:${Math.max(1, pct)}%"></i></div></div>`;
 }
 
-const PV_TABS = ["overview", "datasets", "snapshots", "maintenance", "history"];
+const PV_TABS = ["overview", "drives", "datasets", "snapshots", "maintenance", "history"];
 const PoolV = {
   name: null,
   tab: "overview",
@@ -108,7 +108,6 @@ const PoolV = {
     this.name = name;
     this.tab = PV_TABS.includes(tab) ? tab : "overview";
     $$("#pv-tabs [data-tab]").forEach(b => b.setAttribute("aria-pressed", b.dataset.tab === this.tab));
-    $("#pv-title").textContent = name || "Pool";
     this.renderHead();
     this.renderTab();
     if (!S.dc) loadDriveCare(true).catch(() => {});
@@ -128,6 +127,23 @@ const PoolV = {
   async loadSnaps() {
     this.snaps = await api(this.url("/snapshots"));
   },
+  // the sizes of the folders kept straight in the pool (admins only: they show what people keep)
+  async loadFolders(again) {
+    if (document.body.classList.contains("viewer")) return;
+    const name = this.name,
+      url = this.url("/folders");
+    let f;
+    try {
+      f = await (again ? apiSend(url, {}) : api(url));
+    } catch (e) {
+      if (again) toast(e.message, "bad");
+      return; // the page says how much there is without them
+    }
+    const was = S.folders?.[name];
+    (S.folders ??= {})[name] = f;
+    if (f.items.length && !was?.items.length) delete segSeen[name]; // colours go to the folders, now they're known
+    SP.render();
+  },
   async loadHist() {
     this.hist = await api(this.url("/history"));
   },
@@ -141,38 +157,88 @@ const PoolV = {
       if (name !== this.name) return;
       this.d = d;
       this.err = null;
-      if (full || (["datasets", "snapshots"].includes(this.tab) && !this.ds)) await this.loadDs();
+      if (full || !this.ds) await this.loadDs();
       if (this.tab === "snapshots" && (full || !this.snaps)) await this.loadSnaps();
       if (this.tab === "history" && (full || !this.hist)) await this.loadHist();
+      if (this.tab === "overview" && (full || S.folders?.[name]?.running)) await this.loadFolders();
     } catch (e) {
       if (e.message === "Signed out") return;
       this.err = e.message;
     }
     if (name !== this.name || currentView !== "pool") return;
     this.renderHead();
-    if (full || this.tab === "overview") this.renderTab();
+    if (full || ["overview", "drives"].includes(this.tab)) this.renderTab();
     else this.live();
     this.timer = setTimeout(() => this.refresh(false), document.hidden ? 15000 : 4000);
   },
   renderHead() {
-    const d = this.d;
+    const d = this.d,
+      p = SP.pools().find(x => x.name === this.name),
+      shown = poolShown(this.name);
+    if (document.body.classList.contains("viewer")) $("#pv-title").textContent = shown || "Pool";
+    else
+      $("#pv-title").innerHTML = `<button type="button" class="sp-name" data-pv="rename" title="Rename">${esc(shown || "Pool")}${ICON_PEN}</button>`;
+    const ban = p ? poolBanners(p) : "";
+    if ($("#pv-ban")._html !== ban) $("#pv-ban").innerHTML = $("#pv-ban")._html = ban;
     if (!d) {
-      $("#pv-pill").innerHTML = "";
-      $("#pv-kind").textContent = "";
-      $("#pv-tools").innerHTML = "";
+      for (const id of ["#pv-pill", "#pv-kind", "#pv-tools", "#pv-space"]) $(id).innerHTML = "";
+      $("#pv-tools")._html = ""; // or the next pool's buttons, the same as the last one's, wouldn't be drawn
       return;
     }
-    const cls = d.health === "ONLINE" ? "good" : d.health === "DEGRADED" ? "warn" : "bad";
-    $("#pv-pill").innerHTML = `<span class="pill ${cls}">${esc(cap1(d.health))}</span>`;
+    const cls = p?.cls || (d.health === "ONLINE" ? "good" : d.health === "DEGRADED" ? "warn" : "bad");
+    $("#pv-pill").innerHTML =
+      `<span class="pill ${cls}">${d.health !== "ONLINE" ? esc(cap1(d.health)) : cls === "good" ? "Healthy" : cls === "bad" ? "Needs action" : "Needs attention"}</span>`;
     const data = d.tree.filter(t => t.section === "data"),
       kinds = [...new Set(data.map(vdevKind))];
     const n = d.members.filter(m => m.section === "data" && m.replace_role !== "new").length;
     $("#pv-kind").textContent = [
       kinds.length === 1 ? (data.length > 1 ? `${data.length} × ${kinds[0]}` : kinds[0]) : "Mixed layout",
       `${n} drive${n === 1 ? "" : "s"}`,
-    ].join(" · ");
-    const tools = d.write ? `<button class="btn small" type="button" data-pv="snapshot">Take a snapshot…</button>` : "";
-    if ($("#pv-tools").innerHTML !== tools) $("#pv-tools").innerHTML = tools;
+      shown !== this.name ? `ZFS name ${this.name}` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const busy = d.scan && ["running", "paused"].includes(d.scan.state);
+    const tools =
+      (d.write ? `<button class="btn" type="button" data-pv="snapshot">Take a snapshot…</button>` : "") +
+      (busy ? "" : `<button class="btn admin-only" type="button" data-pv="scrub" data-arg="start">Check for errors</button>`) +
+      `<button class="btn f-sq admin-only" type="button" data-pv="menu" aria-haspopup="menu" aria-label="More for this pool" title="More">${ic("dots")}</button>`;
+    if ($("#pv-tools")._html !== tools) $("#pv-tools").innerHTML = $("#pv-tools")._html = tools;
+    const u = d.usage || {},
+      used = u.used ?? u.alloc,
+      size = u.usable ?? u.size,
+      pct = Math.round(u.percent ?? u.cap ?? 0);
+    $("#pv-space").innerHTML =
+      `<div class="pv-free"><b class="${pct >= 80 ? "tc-warn" : ""}">${fmtBytes(u.avail ?? u.free)}</b> free<span class="muted">${fmtBytes(used)} of ${fmtBytes(size)} · ${pct}% full</span></div>
+      ${size ? segBar(this.name, this.groups(), used, size, `${pct}% full`, true) : ""}${scanProgress(d.scan)}${expandProgress(d.expand)}`;
+  },
+  // what fills the pool: each top-level dataset, then snapshots and whatever is left over
+  groups() {
+    if (!this.ds) return poolGroups(this.name);
+    const by = {},
+      names = {};
+    let snaps = 0;
+    for (const x of this.ds.items) {
+      const key = x.name.split("/")[1] || "",
+        held = x.usedbysnapshots || 0;
+      snaps += held;
+      if (x.name.split("/").length <= 2) names[key] = x.display;
+      if (!key) by[""] = x.refer || 0;
+      else {
+        by[key] ??= 0;
+        if (x.name.split("/").length === 2) by[key] += x.used || 0;
+        by[key] -= held;
+      }
+    }
+    poolGroups(this.name).forEach(g => segColour(this.name, g.key)); // the same colours as in the list
+    return Object.entries(by)
+      .flatMap(([key, used]) =>
+        key
+          ? [{ key, name: names[key] || key, real: `${this.name}/${key}`, used: Math.max(0, used) }]
+          : looseGroups(this.name, Math.max(0, used), names[""]),
+      )
+      .concat(snaps ? [{ key: "\0snaps", name: "Snapshots", used: snaps }] : [])
+      .sort((a, b) => b.used - a.used);
   },
   renderTab() {
     const el = $("#pv-body");
@@ -182,7 +248,7 @@ const PoolV = {
         : `<p class="muted">Loading…</p>`;
       return;
     }
-    el.innerHTML = (this.err ? `<div class="banner">${esc(this.err)}</div>` : "") + this[this.tab + "Html"]();
+    el.innerHTML = (this.err ? `<div class="banner">${esc(this.err)}</div>` : "") + (this.tab === "drives" ? this.drivesTabHtml() : this[this.tab + "Html"]());
   },
   live() {
     // between full redraws: only the parts that move, so forms being filled in aren't wiped
@@ -196,29 +262,49 @@ const PoolV = {
     location.hash = `#pool:${encodeURIComponent(this.name)}${tab === "overview" ? "" : "/" + tab}`;
   },
 
-  // ---- overview
+  // ---- what's using it
   overviewHtml() {
     const d = this.d,
-      u = d.usage || {};
-    const used = u.used ?? u.alloc,
-      size = u.usable ?? u.size,
-      free = u.avail ?? u.free,
-      pct = u.percent ?? u.cap ?? 0;
+      u = d.usage || {},
+      all = this.groups().filter(g => g.used >= 1e6),
+      top = Math.max(1, ...all.map(g => g.used)),
+      cr = u.compressratio;
+    const rows = all
+      .map(g => {
+        const snap = g.key === "\0snaps",
+          key = `${this.name}${g.key ? `/${g.key}` : ""}`;
+        return `<div class="use-row"><div class="t"><span class="sw" style="background:var(${segColour(this.name, g.key)})"></span>${
+          snap
+            ? `<b>${esc(g.name)}</b>`
+            : `<b title="${esc(g.folder ? `Folder: ${g.real}` : g.real)}">${esc(g.name)}</b><button class="use-pen admin-only" type="button" data-pv="nameds" data-arg="${esc(key)}" aria-label="Rename ${esc(g.name)}" title="Rename">${ICON_PEN}</button>`
+        }<span class="muted">${fmtBytes(g.used)}</span>${
+          snap ? `<button class="btn small" type="button" data-pv="tab" data-arg="snapshots">${d.write ? "Tidy up…" : "See them"}</button>` : ""
+        }</div><div class="bar"><i style="width:${Math.max((g.used / top) * 100, 0.5)}%;background:var(${segColour(this.name, g.key)})"></i></div></div>`;
+      })
+      .join("");
+    const meta = [
+      cr ? (cr > 1.005 ? `Compression saves ${Math.round((1 - 1 / cr) * 100)}%` : "Compression isn't saving space") : null,
+      u.frag != null ? `${u.frag}% fragmented` : null,
+      u.usable ? `${fmtBytes(u.size)} raw, including protection` : null,
+    ].filter(Boolean);
+    const f = S.folders?.[this.name];
+    const note = f?.running
+      ? `<p class="st-note mt-12"><span class="spin" aria-hidden="true"></span> Adding up its folders. With a lot of files this can take a while, and you can leave the page.</p>`
+      : f?.error
+        ? `<p class="st-note mt-12">${esc(f.error)} <button class="linkbtn" type="button" data-pv="folders">Try again</button></p>`
+        : f?.items.length
+          ? `<p class="st-note mt-12">Folder sizes from ${esc(ago(f.measured))}. <button class="linkbtn" type="button" data-pv="folders">Measure again</button></p>`
+          : "";
+    return `${rows || `<p class="muted">Nothing in it yet.</p>`}${note}<div class="pool-meta mt-14">${meta.map(x => `<span>${esc(x)}</span>`).join("")}</div>`;
+  },
+
+  // ---- its drives
+  drivesTabHtml() {
+    const d = this.d;
     const live = d.members.filter(m => m.io && m.section !== "spares");
     const rd = live.reduce((a, m) => a + m.io.read, 0),
       wr = live.reduce((a, m) => a + m.io.write, 0);
-    const sc = d.scan || {},
-      cr = u.compressratio;
-    const meta = [
-      cr
-        ? cr > 1.005
-          ? `Compression saves ${Math.round((1 - 1 / cr) * 100)}% (${cr.toFixed(2)}×)`
-          : "Compression isn't saving space"
-        : null,
-      u.snap_used ? `Snapshots hold ${fmtBytes(u.snap_used)}` : null,
-      u.frag != null ? `${u.frag}% fragmented` : null,
-      u.usable ? `${fmtBytes(u.size)} raw, including parity` : null,
-    ].filter(Boolean);
+    const sc = d.scan || {};
     const lastScrub =
       sc.state === "running"
         ? sc.kind === "resilver"
@@ -244,33 +330,22 @@ const PoolV = {
     const stats = [
       [live.length ? fmtRate(rd) : "–", "Reading now"],
       [live.length ? fmtRate(wr) : "–", "Writing now"],
-      [lastScrub, "Last scrub"],
+      [lastScrub, "Last checked"],
       [trim, "TRIM"],
     ];
     const msg =
       d.status_msg && d.health !== "ONLINE"
         ? `<div class="banner ${d.health === "DEGRADED" ? "" : "bad"}"><b>${esc(d.status_msg)}</b>${d.action ? `<br>${esc(d.action)}` : ""}</div>`
         : "";
-    const dataErr =
-      d.data_errors && d.data_errors !== "No known data errors"
-        ? `<div class="banner bad">ZFS found damaged data: ${esc(d.data_errors)}. Restore those files from a backup, then run a scrub.</div>`
-        : "";
     const upg =
       d.upgradable && d.write
-        ? `<div class="banner d-flex gap-12 ai-center jc-between flex-wrap"><span>This pool can use newer ZFS features.</span><button class="btn small" type="button" data-pv="tab" data-arg="maintenance">See Maintenance</button></div>`
+        ? `<div class="banner d-flex gap-12 ai-center jc-between flex-wrap"><span>This pool can use newer ZFS features.</span><button class="btn small" type="button" data-pv="tab" data-arg="maintenance">See Upkeep</button></div>`
         : "";
     return (
       msg +
-      dataErr +
       upg +
-      `<div class="pv-top"><article class="pool">
-        <div class="pool-usage mt-0"><span class="pool-big">${fmtBytes(used)}<small>used of ${fmtBytes(size)}</small></span><span class="pool-free">${fmtBytes(free)} free · ${Math.round(pct)}%</span></div>
-        <div class="bar pool-bar"><i class="${pctClass(pct)}" style="width:${Math.max(pct, 0.5)}%"></i></div>
-        <div class="pool-meta">${meta.map(x => `<span>${esc(x)}</span>`).join("")}</div>
-        ${scanProgress(sc)}${expandProgress(d.expand)}
-      </article>
-      <div class="dd-stats">${stats.map(([v, l]) => `<div class="dd-stat"><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join("")}</div></div>
-      ${this.layoutHtml()}
+      `${this.layoutHtml()}
+      <div class="dd-stats mt-22">${stats.map(([v, l]) => `<div class="dd-stat"><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join("")}</div>
       <details${S.pvRawOpen ? " open" : ""} data-pv-raw><summary>Full pool status</summary><pre class="raw">${esc(d.status_text)}</pre></details>`
     );
   },
@@ -328,10 +403,7 @@ const PoolV = {
   },
   openLeaf(guid) {
     const m = this.d?.members.find(x => x.guid === guid);
-    if (!m) return;
-    if (m.serial && !m.missing && (S.drives?.items || []).some(x => x.serial === m.serial)) return openDrive(m.serial);
-    if (m.section === "data" || m.replace_role) return Replace.open(guid);
-    toast("The dashboard has no health reading for this drive yet");
+    if (m) SP.pick("drive", m.serial && !m.missing && (S.drives?.items || []).some(x => x.serial === m.serial) ? m.serial : guid);
   },
 
   // ---- datasets
@@ -352,7 +424,7 @@ const PoolV = {
             : "",
         ].join("");
         return `<div class="dsrow item" role="button" tabindex="0" data-ds="${esc(x.name)}" aria-label="${esc(x.name)}. Show settings">
-        <span class="dsn" style="--depth:${depth}"><b title="${esc(x.name)}">${esc(label)}</b>${tags ? `<span class="dstags">${tags}</span>` : ""}</span>
+        <span class="dsn" style="--depth:${depth}"><b title="${esc(x.name)}">${esc((depth && x.display) || label)}</b>${tags ? `<span class="dstags">${tags}</span>` : ""}</span>
         <span class="r">${fmtBytes(x.used)}</span><span class="r">${fmtBytes(x.avail)}</span>
         <span class="r c-snap">${x.snapshots ? `${x.snapshots} · ${fmtBytes(x.usedbysnapshots)}` : "–"}</span>
         <span class="r c-comp">${x.compressratio ? `${x.compressratio.toFixed(2)}×` : "–"} <span class="faint">${esc(x.compression || "")}</span></span>
@@ -490,7 +562,7 @@ const PoolV = {
             <span class="st-note">Unmounts the pool so its drives can be moved to another machine. Import it again from Storage.</span>`
             : ""
         }</div>
-          <div class="row-acts">${w ? `<button class="btn small danger" type="button" data-pv="destroy">Destroy…</button><span class="st-note">Deletes the pool and everything on it.</span>` : ""}</div></div></section>`;
+          <div class="row-acts">${w ? `<button class="btn small danger" type="button" data-pv="destroy">Disband…</button><span class="st-note">Deletes the pool and everything in it, and frees its drives.</span>` : ""}</div></div></section>`;
   },
   scrubStatus() {
     const sc = this.d.scan || {},
@@ -576,7 +648,7 @@ const PoolV = {
       data.some(t => t.kind.startsWith("raidz")) && !(rx === "enabled" || rx === "active")
         ? `<p class="st-note">${rx === "disabled" ? "Widening a RAIDZ group needs the pool's newer features (see Features below)." : "Widening a RAIDZ group needs OpenZFS 2.3 or later."}</p>`
         : "";
-    return `<section class="set"><div class="set-head"><div><h2>Drives</h2><p class="muted set-lede">Grow the pool, or give it a stand-by drive. To swap out a failing drive, select it on the Overview tab and choose Replace.</p></div></div>
+    return `<section class="set"><div class="set-head"><div><h2>Drives</h2><p class="muted set-lede">Grow the pool, or give it a stand-by drive. To swap out a failing drive, select it in the list and choose Replace.</p></div></div>
       <div class="set-body"><div class="row-acts">${acts.join("")}</div>${rxNote}
         ${busy ? `<p class="st-note">Some changes wait until the rebuild or widening that's running has finished.</p>` : ""}
         ${rows.length ? `<div class="list">${rows.join("")}</div>` : ""}
@@ -607,7 +679,6 @@ const PoolV = {
       if (!e.cancelled) alertBanner(e.message);
       return null;
     } finally {
-      S.dc = null;
       loadDriveCare(true).catch(() => {});
       loadStorage().catch(() => {});
     }
@@ -639,7 +710,7 @@ const PoolV = {
         await this.post(
           `/api/pools/${P}/scrub`,
           { action: arg },
-          { start: "Scrub started. It runs in the background.", pause: "Scrub paused" }[arg],
+          { start: "Checking for errors. It runs in the background.", pause: "Scrub paused" }[arg],
         );
         return again();
       case "trim":
@@ -778,28 +849,55 @@ const PoolV = {
         });
       case "export":
         return Confirm.open({
-          title: `Export ${pool}?`,
+          title: `Export ${poolShown(pool)}?`,
           ok: "Export",
           typed: pool,
           typedLabel: `Type ${pool} to confirm`,
           body: `<p>The pool is unmounted and disappears from this server until it's imported again. Its data stays on the drives.</p>`,
           onOk: async () => {
             const r = await this.post(`${base}/export`, { confirm: Confirm.value }, `Exported ${pool}`);
-            if (r) location.hash = "#storage";
+            if (!r) return;
+            SP.forget(pool);
+            location.hash = "#storage";
           },
         });
       case "destroy":
-        return Confirm.open({
-          title: `Destroy ${pool}?`,
-          ok: "Destroy pool",
-          typed: pool,
-          typedLabel: `Type ${pool} to confirm`,
-          body: `<p class="tag bad">Everything on the pool is deleted, including all its datasets and snapshots. This can't be undone.</p>`,
-          onOk: async () => {
-            const r = await this.post(`${base}/destroy`, { confirm: Confirm.value }, `Destroyed ${pool}`);
-            if (r) location.hash = "#storage";
-          },
+        return Disband.open(pool);
+      case "rename":
+        if (document.body.classList.contains("viewer")) return;
+        return Rename.open("pools", pool, poolShown(pool), async () => {
+          await loadStorage();
+          this.renderHead();
         });
+      case "folders":
+        await this.loadFolders(true);
+        this.renderTab();
+        return this.refresh(false);
+      case "nameds": {
+        if (document.body.classList.contains("viewer")) return;
+        const g = this.groups().find(x => `${this.name}${x.key ? `/${x.key}` : ""}` === arg);
+        const ds = this.ds?.items.find(x => x.name === arg);
+        const real = arg.includes("//") ? arg.split("//")[1] : arg;
+        return Rename.open("datasets", arg, g?.name || ds?.display || real.split("/").pop(), async () => {
+          await Promise.allSettled([this.loadDs(), this.loadFolders(), loadStorage()]);
+          this.renderHead();
+          this.renderTab();
+        }, real);
+      }
+      case "menu":
+        return PopMenu.open(
+          "More for this pool",
+          "",
+          [
+            { i: "edit", t: "Rename…", run: () => this.act("rename") },
+            (d?.members || []).some(m => m.errors) && { i: "tick", t: "Clear error counts…", run: () => poolAction(pool, "clear") },
+            d?.write && { i: "plus", t: "Add drives…", run: () => (location.hash = "#storage:add") },
+            d?.write && null,
+            d?.write && { i: "up", t: "Export…", n: "To move the drives", run: () => this.act("export") },
+            d?.write && { i: "bin", t: "Disband…", bad: true, run: () => this.act("destroy") },
+          ].filter(x => x !== undefined),
+          el,
+        );
       case "autotrim": {
         const r = await this.post(
           `${base}/props`,
@@ -1153,9 +1251,17 @@ const DsView = {
         ${x.origin && x.origin !== "-" ? `<dt>Cloned from</dt><dd class="mono">${esc(x.origin)}</dd>` : ""}</dl>
     </div>`;
     this.x = x;
-    Drawer.open(name, x.type === "volume" ? "Volume" : "Dataset", "", body, () => {
+    const own = !root && x.display;
+    Drawer.open(own || name, `${x.type === "volume" ? "Volume" : "Dataset"}${own ? ` ${name}` : ""}`, root ? "" : `<button class="btn admin-only" type="button" id="ds-rename">${ICON_PEN} Rename</button>`, body, () => {
       this.x = null;
     });
+    $("#ds-rename")?.addEventListener("click", () =>
+      Rename.open("datasets", name, own || name.split("/").pop(), async () => {
+        await Promise.allSettled([PoolV.loadDs(), loadStorage()]);
+        PoolV.renderTab();
+        if (this.x) this.open(name);
+      }),
+    );
   },
   async act(e, x) {
     const b = e.target.closest("[data-dsact], [data-pv]");
@@ -1300,7 +1406,7 @@ const Picker = {
 };
 $("#drawer-body").addEventListener("change", e => {
   const t = e.target,
-    P = $("#pk-body") ? Picker : $("#np-body") ? NewPool : null;
+    P = $("#pk-body") ? Picker : null;
   if (!P || t.dataset.pick == null) return;
   P.sel = t.checked
     ? [...P.sel.filter(s => s !== t.dataset.pick), t.dataset.pick]
@@ -1310,12 +1416,11 @@ $("#drawer-body").addEventListener("change", e => {
 });
 $("#drawer-body").addEventListener("input", e => {
   const t = e.target,
-    P = $("#pk-body") ? Picker : $("#np-body") ? NewPool : null;
+    P = $("#pk-body") ? Picker : null;
   if (!P) return;
   if (t.dataset.confirm != null) P.confirm[t.dataset.confirm] = t.value.trim();
   if (t.id === "pk-typed") Picker.typed = t.value.trim();
-  if (P === NewPool) NewPool.input(t);
-  const ok = $("#pk-ok") || $("#np-ok");
+  const ok = $("#pk-ok");
   if (ok) ok.disabled = !P.ready();
 });
 $("#drawer-body").addEventListener("click", async e => {
@@ -1332,7 +1437,7 @@ $("#drawer-body").addEventListener("click", async e => {
   }
 });
 
-// Making a new pool from free drives.
+// What each layout gives for drives of these sizes.
 function layoutInfo(id, sizes) {
   const n = sizes.length,
     m = n ? Math.min(...sizes) : 0,
@@ -1365,21 +1470,15 @@ function layoutInfo(id, sizes) {
 function suggestLayout(n) {
   return n <= 1 ? "stripe" : n === 2 ? "mirror" : n <= 5 ? "raidz1" : "raidz2";
 }
-// Making a new pool: pick drives and a layout, then name it
+// Making a new pool, step by step: Drives, Protection, Name
 const NewPool = {
-  items: [],
-  sel: [],
-  confirm: {},
-  layout: null,
-  picked: false,
-  name: "",
-  comp: "lz4",
-  ashift: "12",
-  autotrim: null,
-  async open() {
+  STEPS: ["Drives", "Protection", "Name"],
+  start(serial) {
     Object.assign(this, {
-      items: [],
-      sel: [],
+      items: null,
+      err: null,
+      step: 1,
+      sel: serial ? [serial] : [],
       confirm: {},
       layout: null,
       picked: false,
@@ -1387,144 +1486,287 @@ const NewPool = {
       comp: "lz4",
       ashift: "12",
       autotrim: null,
+      more: false,
+      busy: false,
     });
-    Drawer.open(
-      "New pool",
-      "",
-      "",
-      `<div class="dd" id="np-body"><p class="dd-note">Looking for free drives…</p></div>`,
-    );
+    this.render();
+    this.look();
+  },
+  async look() {
     try {
       this.items = (await api("/api/zfs/free-drives")).items;
+      this.sel = this.sel.filter(s => this.items.some(c => c.serial === s));
+      this.err = null;
     } catch (e) {
-      if ($("#np-body")) $("#np-body").innerHTML = `<div class="banner bad">${esc(e.message)}</div>`;
-      return;
+      this.err = e.message;
     }
     this.render();
   },
   chosen() {
-    return this.sel.map(s => this.items.find(c => c.serial === s)).filter(Boolean);
+    return this.sel.map(s => this.items?.find(c => c.serial === s)).filter(Boolean);
   },
-  ready() {
-    const ch = this.chosen(),
-      L =
-        this.layout &&
-        layoutInfo(
-          this.layout,
-          ch.map(c => c.size),
-        );
-    return !!(
-      L &&
-      L.ok &&
-      /^[A-Za-z][A-Za-z0-9_.:-]{0,49}$/.test(this.name) &&
-      ch.every(c => c.blank || this.confirm[c.serial] === c.serial)
+  info(id) {
+    return layoutInfo(
+      id,
+      this.chosen().map(c => c.size),
     );
   },
-  input(t) {
-    if (t.id === "np-name") {
-      this.name = t.value.trim();
-      const mp = $("#np-mp");
-      if (mp) mp.textContent = `/${this.name || "name"}`;
-    }
+  drivesReady() {
+    const ch = this.chosen();
+    return !!ch.length && ch.every(c => c.blank || this.confirm[c.serial] === c.serial);
+  },
+  // why this name can't be used, or "" when it can (the server checks it again)
+  nameProblem() {
+    const n = this.name;
+    if (!n) return " ";
+    if (!/^[A-Za-z]/.test(n)) return "Start with a letter.";
+    if (!/^[A-Za-z0-9_.:-]{1,50}$/.test(n)) return "Use letters, numbers, - and _, without spaces.";
+    if (/^(mirror|raidz|draid|spare|log|cache|special|dedup|c\d)/i.test(n)) return "ZFS keeps that name for itself. Try another.";
+    if ((S.storage?.pools || []).some(p => p.name === n || (p.display || "").toLowerCase() === n.toLowerCase())) return "There's already a pool with that name.";
+    return "";
+  },
+  ready() {
+    return !this.busy && this.drivesReady() && !!this.layout && this.info(this.layout).ok && !this.nameProblem();
+  },
+  go(step) {
+    this.step = step;
+    this.render();
+    window.scrollTo(0, 0);
+    (step === 3 ? $("#np-name") : $("#sp-pane h3"))?.focus();
   },
   render() {
-    const body = $("#np-body");
-    if (!body) return;
+    const el = $("#sp-pane");
+    if (SP.kind()[0] !== "new" || !el) return;
     const ch = this.chosen(),
       sizes = ch.map(c => c.size),
       n = ch.length;
     // the suggestion follows the drives chosen, until a layout is picked by hand
-    if (!this.picked || !this.layout || !layoutInfo(this.layout, sizes).ok) {
+    if (!this.picked || !this.layout || !this.info(this.layout).ok) {
       this.layout = n ? suggestLayout(n) : null;
       this.picked = false;
     }
-    const mixed = n > 1 && Math.max(...sizes) > Math.min(...sizes) * 1.05;
-    const kinds = new Set(ch.map(c => c.rotational));
-    const lays = ["mirror", "mirrors", "raidz1", "raidz2", "raidz3", "stripe"]
-      .map(id => {
-        const L = layoutInfo(id, sizes);
-        return `<button type="button" class="lay" data-lay="${id}" aria-pressed="${id === this.layout}"${L.ok ? "" : " disabled"}><b>${esc(L.label)}${id === suggestLayout(n) && n ? ` <span class="pill good fs-11">Suggested</span>` : ""}</b>
-        <span class="big">${L.ok ? `≈ ${fmtBytes(L.usable * 0.96, true, 1)}` : "–"}</span><span>${esc(L.survive)}</span></button>`;
-      })
-      .join("");
-    const used = ch.filter(c => !c.blank);
-    body.innerHTML = `<p class="dd-note">Only drives that are free are listed: not mounted, not in a pool, not part of another storage setup, and not USB.</p>
-      <section class="dd-sec"><h3>1. Drives</h3>${
-        this.items.length
-          ? `<div class="picks">${this.items.map(c => pickRow(c, this.sel.includes(c.serial), this.confirm[c.serial])).join("")}</div>`
-          : `<p class="dd-note">No free drives. Plug in the drives for the new pool, then choose Look again.</p>`
+    const btn = (what, label, primary, off) =>
+      `<button class="btn${primary ? " primary" : ""}" type="button" data-np="${what}"${off ? " disabled" : ""}>${label}</button>`;
+    let body;
+    if (this.step === 1)
+      body = `<h3 tabindex="-1">Which drives?</h3>${
+        !this.items
+          ? this.err
+            ? ""
+            : `<p class="waiting"><span class="spin" aria-hidden="true"></span>Looking for free drives…</p>`
+          : this.items.length
+            ? `<div class="picks">${this.items.map(c => pickRow(c, this.sel.includes(c.serial), this.confirm[c.serial])).join("")}</div>`
+            : `<p>No free drives. Plug in the drives for the new pool, then choose Look again.</p>`
       }
-        <div class="row-acts mt-8"><button class="btn small" type="button" id="np-again">Look again</button></div></section>
-      <section class="dd-sec"><h3>2. Layout</h3>${n ? `<div class="layouts">${lays}</div>` : `<p class="dd-note">Choose drives first.</p>`}
-        ${mixed ? `<p class="st-note">The drives aren't the same size, so each only uses as much as the smallest (${fmtBytes(Math.min(...sizes), true, 0)}).</p>` : ""}
-        ${kinds.size > 1 ? `<p class="st-note">This mixes SSDs and hard drives: the pool will run at the speed of the hard drives.</p>` : ""}</section>
-      <section class="dd-sec"><h3>3. Name and options</h3><div class="fields">
-        <label class="field"><span>Name</span><input class="input" id="np-name" value="${esc(this.name)}" maxlength="50" placeholder="e.g. backup" autocomplete="off" spellcheck="false"></label>
-        <label class="field"><span>Compression</span><select class="input" id="np-comp"><option value="lz4"${this.comp === "lz4" ? " selected" : ""}>LZ4 (fast, recommended)</option><option value="zstd"${this.comp === "zstd" ? " selected" : ""}>ZSTD (smaller)</option><option value="off"${this.comp === "off" ? " selected" : ""}>Off</option></select></label>
-        <label class="field"><span>Sector size</span><select class="input" id="np-ashift"><option value="12"${this.ashift === "12" ? " selected" : ""}>4 KiB (recommended)</option><option value="13"${this.ashift === "13" ? " selected" : ""}>8 KiB</option><option value="0"${this.ashift === "0" ? " selected" : ""}>Let ZFS decide</option></select></label></div>
-        <label class="check mt-10"><input type="checkbox" id="np-trim"${(this.autotrim ?? (n && ch.every(c => !c.rotational))) ? " checked" : ""}> TRIM SSDs automatically</label>
-        <p class="st-note">Mounted at <span class="mono" id="np-mp">/${esc(this.name || "name")}</span>. It's imported again by itself after a restart.</p></section>
-      ${used.length ? `<div class="banner bad">Everything on ${used.map(c => esc(c.name)).join(", ")} will be erased.</div>` : ""}
-      <div class="row-acts"><button class="btn primary" type="button" id="np-ok"${this.ready() ? "" : " disabled"}>Create pool…</button></div>`;
+        <p class="muted">Only free drives are listed: not in use, not in a pool and not USB. If one has data on it, you'll have to type its serial number before it can be erased.</p>
+        <div class="row-acts">${btn("next", "Continue", 1, !this.drivesReady())}${btn("look", "Look again")}</div>`;
+    else if (this.step === 2) {
+      const mixed = n > 1 && Math.max(...sizes) > Math.min(...sizes) * 1.05,
+        kinds = new Set(ch.map(c => c.rotational));
+      body = `<h3 tabindex="-1">How well protected?</h3><div class="opts" role="radiogroup" aria-label="Protection">${["mirror", "mirrors", "raidz1", "raidz2", "raidz3", "stripe"]
+        .map(id => [id, this.info(id)])
+        .filter(([, L]) => L.ok)
+        .map(([id, L]) =>
+          guideOpt(
+            `data-np="lay" data-arg="${id}"`,
+            id === this.layout,
+            `${id === "stripe" ? "No protection" : esc(L.label)}, about ${fmtBytes(L.usable * 0.96, true, 1)} of space${id === suggestLayout(n) && n > 1 ? ` <span class="pill good">Suggested</span>` : ""}`,
+            id === "stripe" ? "The most space, but if any drive fails you lose everything in the pool." : `${esc(L.survive)} without losing data.`,
+          ),
+        )
+        .join("")}</div>
+        ${n === 1 ? `<p class="muted">Protection needs two drives or more. Go back to choose another.</p>` : ""}
+        ${mixed ? `<p class="muted">The drives aren't the same size, so each only uses as much as the smallest (${fmtBytes(Math.min(...sizes), true, 0)}).</p>` : ""}
+        ${kinds.size > 1 ? `<p class="muted">This mixes SSDs and hard drives, so the pool runs at the speed of the hard drives.</p>` : ""}
+        <div class="row-acts">${btn("next", "Continue", 1)}${btn("prev", "Back")}</div>`;
+    } else {
+      const L = this.info(this.layout),
+        used = ch.filter(c => !c.blank);
+      body = `<h3 tabindex="-1">What should it be called?</h3>
+        <label class="field"><span>Name</span><input class="input" id="np-name" value="${esc(this.name)}" maxlength="50" placeholder="e.g. backup" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="np-bad"></label>
+        <p class="tc-warn m-0" id="np-bad" role="status">${esc(this.nameProblem().trim())}</p>
+        <dl class="dd-list"><dt>Drives</dt><dd>${ch.map(c => esc(c.name)).join(", ")}</dd><dt>Protection</dt><dd>${this.layout === "stripe" ? "None" : esc(L.label)}</dd><dt>Space</dt><dd>About ${fmtBytes(L.usable * 0.96, true, 1)}</dd><dt>Folder</dt><dd class="mono" id="np-mp">/${esc(this.name || "name")}</dd></dl>
+        <details class="sp-all" id="np-more"${this.more ? " open" : ""}><summary>More options</summary><div class="fields">
+          <label class="field"><span>Compression</span><select class="input" id="np-comp"><option value="lz4"${this.comp === "lz4" ? " selected" : ""}>LZ4 (fast, recommended)</option><option value="zstd"${this.comp === "zstd" ? " selected" : ""}>ZSTD (smaller)</option><option value="off"${this.comp === "off" ? " selected" : ""}>Off</option></select></label>
+          <label class="field"><span>Sector size</span><select class="input" id="np-ashift"><option value="12"${this.ashift === "12" ? " selected" : ""}>4 KiB (recommended)</option><option value="13"${this.ashift === "13" ? " selected" : ""}>8 KiB</option><option value="0"${this.ashift === "0" ? " selected" : ""}>Let ZFS decide</option></select></label></div>
+          <label class="check mt-10"><input type="checkbox" id="np-trim"${(this.autotrim ?? ch.every(c => !c.rotational)) ? " checked" : ""}> TRIM SSDs automatically</label></details>
+        ${used.length ? `<div class="banner bad m-0">Everything on ${used.map(c => esc(c.name)).join(", ")} will be erased.</div>` : ""}
+        <div class="row-acts">${btn("create", this.busy ? "Creating…" : "Create pool", 1, !this.ready())}${btn("prev", "Back")}</div>`;
+    }
+    el.innerHTML = `<div class="gd">${this.err ? `<div class="banner bad">${esc(this.err)}</div>` : ""}${guideHead("New pool", "Combine free drives into one space", "#storage")}${stepper(this.STEPS, this.step)}<div class="gd-body">${body}</div></div>`;
   },
-  create() {
-    const ch = this.chosen(),
-      L = layoutInfo(
-        this.layout,
-        ch.map(c => c.size),
-      ),
-      used = ch.filter(c => !c.blank);
-    const body = {
-      name: this.name,
-      layout: this.layout,
-      drives: this.sel,
-      compression: $("#np-comp").value,
-      ashift: +$("#np-ashift").value,
-      autotrim: $("#np-trim").checked,
-      confirm: { ...this.confirm },
-    };
-    Confirm.open({
-      title: `Create pool ${this.name}?`,
-      ok: "Create pool",
-      safe: !used.length,
-      body:
-        `<p>${esc(L.label)} of ${ch.length} drive${ch.length === 1 ? "" : "s"}, about ${fmtBytes(L.usable * 0.96, true, 1)} usable, mounted at /${esc(this.name)}. ${esc(L.survive)}.</p>` +
-        (used.length
-          ? `<p class="tag bad">Everything on ${used.map(c => esc(c.name)).join(", ")} will be erased.</p>`
-          : ""),
-      onOk: async () => {
-        const r = await PoolV.post("/api/zfs/pools", body, `Created pool ${this.name}`);
-        if (r) {
-          Drawer.close();
-          location.hash = `#pool:${encodeURIComponent(r.name)}`;
-        }
+  async create() {
+    const ch = this.chosen();
+    this.busy = true;
+    this.render();
+    const r = await PoolV.post(
+      "/api/zfs/pools",
+      {
+        name: this.name,
+        layout: this.layout,
+        drives: this.sel,
+        compression: this.comp,
+        ashift: +this.ashift,
+        autotrim: this.autotrim ?? ch.every(c => !c.rotational),
+        confirm: { ...this.confirm },
       },
+      `Created pool ${this.name}`,
+    );
+    this.busy = false;
+    if (!r) return this.render();
+    SP.setOpen(r.name, true); // its bays open as soon as it's in the list
+    location.hash = `#pool:${encodeURIComponent(r.name)}`;
+  },
+};
+$("#sp-pane").addEventListener("click", e => {
+  const b = e.target.closest("[data-np]");
+  if (!b || b.disabled) return;
+  const what = b.dataset.np;
+  if (what === "next") NewPool.go(NewPool.step + 1);
+  else if (what === "prev") NewPool.go(NewPool.step - 1);
+  else if (what === "look") NewPool.look();
+  else if (what === "create" && NewPool.ready()) NewPool.create();
+  else if (what === "lay") {
+    NewPool.layout = b.dataset.arg;
+    NewPool.picked = true;
+    NewPool.render();
+    $(`[data-np="lay"][data-arg="${b.dataset.arg}"]`)?.focus();
+  }
+});
+$("#sp-pane").addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.pick != null) {
+    NewPool.sel = t.checked ? [...NewPool.sel, t.dataset.pick] : NewPool.sel.filter(s => s !== t.dataset.pick);
+    NewPool.render();
+    ($(`#sp-pane [data-confirm="${CSS.escape(t.dataset.pick)}"]`) || $(`#sp-pane [data-pick="${CSS.escape(t.dataset.pick)}"]`))?.focus();
+  }
+  if (t.id === "np-comp") NewPool.comp = t.value;
+  if (t.id === "np-ashift") NewPool.ashift = t.value;
+  if (t.id === "np-trim") NewPool.autotrim = t.checked;
+});
+$("#sp-pane").addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.confirm != null) {
+    NewPool.confirm[t.dataset.confirm] = t.value.trim();
+    $('[data-np="next"]').disabled = !NewPool.drivesReady();
+  }
+  if (t.id === "np-name") {
+    NewPool.name = t.value.trim();
+    $("#np-bad").textContent = NewPool.nameProblem().trim();
+    $("#np-mp").textContent = `/${NewPool.name || "name"}`;
+    $('[data-np="create"]').disabled = !NewPool.ready();
+  }
+});
+$("#sp-pane").addEventListener("toggle", e => e.target.id === "np-more" && (NewPool.more = e.target.open), true);
+
+// Adding drives to a pool: which pool, and what the drives are for. Choosing the drives is Picker's job.
+const AddDrives = {
+  pool: null,
+  kind: "data",
+  start() {
+    this.pool = S.storage?.pools[0]?.name || null;
+    this.kind = "data";
+    this.render();
+  },
+  render() {
+    const pools = SP.pools(),
+      opt = (attr, on, t, x) => guideOpt(attr, on, t, x);
+    this.pool ??= pools[0]?.name;
+    $("#sp-pane").innerHTML = `<div class="gd">${guideHead("Add drives to a pool", "More space, or a drive on stand-by", "#storage")}<div class="gd-body">
+      <h3>Which pool?</h3><div class="opts" role="radiogroup" aria-label="Pool">${pools.map(p => opt(`data-ad="pool" data-arg="${esc(p.name)}"`, p.name === this.pool, esc(p.show), `${p.members.length} drives, ${fmtBytes(p.u.free)} free`)).join("")}</div>
+      <h3>What are they for?</h3><div class="opts" role="radiogroup" aria-label="What for">${[
+        ["data", "More space", "Adds another group of drives like the ones already there. It can't be undone."],
+        ["spare", "A hot spare", "Waits, and takes over by itself when a drive fails."],
+        ["cache", "A read cache", "An SSD that speeds up things you read often from hard drives."],
+        ["log", "A write log", "A fast SSD for databases and network shares. Most home pools don't need one."],
+      ]
+        .map(([k, t, x]) => opt(`data-ad="kind" data-arg="${k}"`, k === this.kind, t, x))
+        .join("")}</div>
+      <div class="row-acts"><button class="btn primary" type="button" data-ad="go"${this.pool ? "" : " disabled"}>Choose the drives</button></div></div></div>`;
+  },
+  async act(what, arg) {
+    if (what !== "go") {
+      this[what] = arg;
+      this.render();
+      return $(`[data-ad="${what}"][data-arg="${CSS.escape(arg)}"]`)?.focus();
+    }
+    const name = this.pool;
+    try {
+      const d = await api(`/api/zfs/pool/${encodeURIComponent(name)}`);
+      await new Promise(res => {
+        window.addEventListener("hashchange", () => setTimeout(res), { once: true });
+        location.hash = `#pool:${encodeURIComponent(name)}`;
+      });
+      PoolV.d = d;
+      PoolV.addDrives(this.kind);
+    } catch (e) {
+      toast(e.message, "bad");
+    }
+  },
+};
+$("#sp-pane").addEventListener("click", e => {
+  const b = e.target.closest("[data-ad]");
+  if (b && !b.disabled) AddDrives.act(b.dataset.ad, b.dataset.arg);
+});
+
+// Disbanding a pool: says what would be lost first. An empty pool takes one plain question; one with anything in
+// it needs its name typed and then, every time, the password or a passkey (the server insists on both).
+const Disband = {
+  async open(name) {
+    const shown = poolShown(name),
+      P = `/api/zfs/pool/${encodeURIComponent(name)}`;
+    toast(`Checking what's in ${shown}…`);
+    let c;
+    try {
+      c = await api(`${P}/contents`);
+    } catch (e) {
+      return toast(e.message, "bad");
+    }
+    $("#toast").hidden = true;
+    const drives = (SP.pools().find(p => p.name === name)?.members || []).map(d => esc(d.name)),
+      list = drives.length > 1 ? `${drives.slice(0, -1).join(", ")} and ${drives[drives.length - 1]}` : drives[0] || "Its drives",
+      freed = `<p>${list} ${drives.length > 1 ? "stop working together and are" : "is"} free to use again.</p>`;
+    if (c.blocked)
+      return Confirm.open({
+        title: `${shown} is in use`,
+        ok: c.users.length ? "Open Containers" : "OK",
+        safe: true,
+        body: `<p>${esc(c.blocked)}</p><p>Nothing has been changed.</p>`,
+        onOk: () => c.users.length && (location.hash = "#containers"),
+      });
+    const done = r => {
+      if (!r) return;
+      SP.forget(name);
+      location.hash = "#storage";
+    };
+    if (c.empty)
+      return Confirm.open({
+        title: `Disband ${shown}?`,
+        ok: "Disband pool",
+        body: `<p>LabKeel has checked, and there's nothing in it, so no files are lost.</p>${freed}`,
+        onOk: async () => done(await PoolV.post(`${P}/destroy`, { empty: true }, `Disbanded ${shown}`)),
+      });
+    const big = c.datasets.slice(0, 4),
+      paths = c.datasets.map(d => d.mountpoint).filter(Boolean);
+    const lost = [
+      ...big.map(d => `<li><b>${esc(d.name.slice(name.length + 1))}</b> ${fmtBytes(d.used)}</li>`),
+      c.datasets.length > big.length ? `<li>${c.datasets.length - big.length} more dataset${c.datasets.length - big.length === 1 ? "" : "s"}</li>` : "",
+      c.snapshots ? `<li>${c.snapshots} snapshot${c.snapshots === 1 ? "" : "s"}, so there's nothing to roll back to</li>` : "",
+    ].join("");
+    Confirm.open({
+      title: `Disband ${shown} and delete everything in it?`,
+      ok: "Disband and delete",
+      typed: name,
+      typedLabel: `Type ${name} to confirm`,
+      body: `<div class="banner bad m-0"><b>${c.used ? `${fmtBytes(c.used)} will be deleted` : "Everything in it will be deleted"}, and it can't be undone.</b>${lost ? `<ul class="m-0 mt-6 pl-18">${lost}</ul>` : ""}</div>
+        ${freed}
+        <p>Any app, share or backup set to use ${paths.length ? `<span class="mono">${esc(paths[0])}</span>${paths.length > 1 ? " or its other folders" : ""}` : "its folders"} will stop working, or start again empty.</p>
+        <p>To keep the files and move the drives to another machine, cancel and choose Export instead.</p>
+        ${c.auth ? `<p class="muted">You'll be asked for your password or passkey next.</p>` : ""}`,
+      onOk: async () => done(await PoolV.post(`${P}/destroy`, { confirm: Confirm.value }, `Disbanded ${shown}`)),
     });
   },
 };
-$("#drawer-body").addEventListener("click", async e => {
-  if (!$("#np-body")) return;
-  const lay = e.target.closest("[data-lay]");
-  if (lay && !lay.disabled) {
-    NewPool.layout = lay.dataset.lay;
-    NewPool.picked = true;
-    return NewPool.render();
-  }
-  if (e.target.id === "np-again") {
-    try {
-      NewPool.items = (await api("/api/zfs/free-drives")).items;
-    } catch {}
-    NewPool.sel = NewPool.sel.filter(s => NewPool.items.some(c => c.serial === s));
-    return NewPool.render();
-  }
-  if (e.target.id === "np-ok" && NewPool.ready()) NewPool.create();
-});
-$("#drawer-body").addEventListener("change", e => {
-  if (!$("#np-body")) return;
-  if (e.target.id === "np-comp") NewPool.comp = e.target.value;
-  if (e.target.id === "np-ashift") NewPool.ashift = e.target.value;
-  if (e.target.id === "np-trim") NewPool.autotrim = e.target.checked;
-});
 
 // Bringing in a pool from drives that aren't imported: moved from another machine, exported, or destroyed by mistake.
 const ImportV = {

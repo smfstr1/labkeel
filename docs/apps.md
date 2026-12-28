@@ -110,7 +110,7 @@ folders usually are). The compose file always stays in `/srv/labkeel/apps/<app>`
   under Datasets.
 - If the dataset can't be made (not enough room to set the space aside, say), nothing is downloaded or started.
 - Removing an app keeps its dataset and everything in it. Adding the app again with the same choice uses it as
-  it is. To delete the data, destroy the dataset on the pool's page.
+  it is. To delete the data, delete the dataset on the pool's page.
 - System folders, read-only datasets and ones that aren't mounted aren't offered.
 
 ## Secure connections (HTTPS)

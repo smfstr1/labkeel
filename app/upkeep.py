@@ -565,9 +565,9 @@ def _conditions(a, active=frozenset(), covered=True):
         if a["pools"]:
             for p in stg["pools"]:
                 if p["health"] != "ONLINE" and p["name"] not in case_pools:
-                    out[f"pool:{p['name']}"] = ("bad", f"ZFS pool {p['name']} is {p['health']}", "Open the Storage page for details.")
+                    out[f"pool:{p['name']}"] = ("bad", f"ZFS pool {m.pool_label(p['name'])} is {p['health']}", "Open the Storage page for details.")
                 elif p.get("errors") and p["errors"] != "No known data errors":
-                    out[f"pool:{p['name']}:data"] = ("bad", f"ZFS pool {p['name']} has damaged files",
+                    out[f"pool:{p['name']}:data"] = ("bad", f"ZFS pool {m.pool_label(p['name'])} has damaged files",
                                                      f"{p['errors']}. Restore them from a backup, then run a scrub.")
         if a["disk_space"]:
             for f in stg["filesystems"]:
@@ -584,7 +584,7 @@ def _conditions(a, active=frozenset(), covered=True):
                 limit = a["pool_threshold"] - (2 if f"poolspace:{p['name']}" in active else 0)
                 if pct is not None and pct >= limit:
                     free = p.get("avail") if p.get("avail") is not None else p.get("free") or 0
-                    out[f"poolspace:{p['name']}"] = ("warn", f"ZFS pool {p['name']} is {round(pct)}% full",
+                    out[f"poolspace:{p['name']}"] = ("warn", f"ZFS pool {m.pool_label(p['name'])} is {round(pct)}% full",
                                                      f"{free / 1e9:.0f} GB left. ZFS slows down as a pool fills up, so keep it under about 80%.")
         if a["disk_space"]:
             try:

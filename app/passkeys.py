@@ -350,4 +350,5 @@ def api_confirm(request: Request, body: dict = Body(...)):
         raise
     sec._succeeded(ip, entry, me["name"])
     sec.elevate(request)
+    sec.passkey_given(request)
     return {"ok": True}

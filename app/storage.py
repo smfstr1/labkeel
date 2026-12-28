@@ -111,13 +111,18 @@ def _fs_hidden_by_default(f):
 
 
 def _with_visibility(data):
-    """Marks each filesystem shown or hidden: your choice where you've made one, otherwise the default."""
+    """Marks each filesystem shown or hidden (your choice where you've made one, otherwise the default), and adds
+    the names you've given your pools and datasets."""
     choice = M().load_overrides().get("filesystems", {})
+    inside = M().load_overrides().get("datasets", {})
     fs = []
     for f in data["filesystems"]:
         c = choice.get(f["mount"])
-        fs.append(dict(f, hidden=(c == "hidden") if c else _fs_hidden_by_default(f), hidden_choice=c))
-    return {**data, "filesystems": fs}
+        fs.append(dict(f, hidden=(c == "hidden") if c else _fs_hidden_by_default(f), hidden_choice=c,
+                       display=inside.get(f["source"]) if f["type"] == "zfs" else None))
+    names = M().load_overrides().get("pools", {})
+    pools = [dict(p, display=names.get(p["name"])) for p in data["pools"]]
+    return {**data, "filesystems": fs, "pools": pools}
 
 
 @router.get("/api/storage")

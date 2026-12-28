@@ -152,7 +152,7 @@ def run_bounded(cmd, timeout=15, input=None):
     isn't installed comes back as exit code 127, as from the machine's own shell (or nsenter), not as an error."""
     try:
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
     except FileNotFoundError:
         return subprocess.CompletedProcess(cmd, 127, "", f"{cmd[0]}: command not found")
     try:
@@ -198,7 +198,7 @@ _overrides = {"sig": None, "data": {}}
 
 
 def load_overrides():
-    """overrides.json: the names you've given containers, services and drives, and which filesystems
+    """overrides.json: the names you've given containers, services, drives and pools, and which filesystems
     are shown on Storage. {"containers": {name: display name}, "services": ..., "drives": {serial: ...},
     "filesystems": {mount: "shown" | "hidden"}}. Read again only when the file changes (the container
     list asks for it every few seconds). Shared: don't change what this returns."""
@@ -230,13 +230,41 @@ def _save_overrides(ov):
         raise HTTPException(500, f"Couldn't save to {DATA_DIR}: {e}")
 
 
+def forget_name(kind, key):
+    """Drop the name given to something that's gone for good, so whatever takes its place doesn't inherit it."""
+    with _ov_lock:
+        ov = _overrides_for_change()
+        if (ov.get(kind) or {}).pop(key, None) is not None:
+            _save_overrides(ov)
+
+
+def forget_datasets(name):
+    """The same for a dataset (or a whole pool) and everything inside it, folders included."""
+    with _ov_lock:
+        ov = _overrides_for_change()
+        names = ov.get("datasets") or {}
+        gone = [k for k in names if k == name or k.startswith(name + "/")]
+        for k in gone:
+            del names[k]
+        if gone:
+            _save_overrides(ov)
+
+
+def pool_label(name):
+    """A pool as alerts and lists write it: "Media (tank)" once it's been given a name, else just "tank"."""
+    own = load_overrides().get("pools", {}).get(name)
+    return f"{own} ({name})" if own else name
+
+
 @app.put("/api/names")
 def api_rename(body: dict = Body(...)):
-    """Give a container, service or drive a name of your own (an empty name goes back to the real one)."""
+    """Give a container, service, drive, pool or dataset a name of your own (an empty name goes back to the real one).
+    It only changes what LabKeel shows: a pool or dataset keeps its ZFS name and its folders, so nothing using it
+    notices. "datasets" also covers a folder kept straight in a pool, as <pool>//<folder>."""
     kind, key, name = body.get("kind"), body.get("key"), body.get("name") or ""
-    if kind not in ("containers", "services", "drives"):
-        raise HTTPException(400, "kind must be containers, services or drives")
-    if not isinstance(key, str) or not key or len(key) > 200:
+    if kind not in ("containers", "services", "drives", "pools", "datasets"):
+        raise HTTPException(400, "kind must be containers, services, drives, pools or datasets")
+    if not isinstance(key, str) or not key or len(key) > (600 if kind == "datasets" else 200):
         raise HTTPException(400, "Bad key")
     if not isinstance(name, str):
         raise HTTPException(400, "The name has to be text")
@@ -244,6 +272,16 @@ def api_rename(body: dict = Body(...)):
     with _ov_lock:
         ov = _overrides_for_change()
         section = ov.setdefault(kind, {})
+        if kind == "pools" and name:  # two pools that look the same would be easy to mix up
+            others = {*zfsmgr.pool_list(), *section, *section.values()} - {key, section.get(key)}
+            if name.lower() in {o.lower() for o in others}:
+                raise HTTPException(409, "Another pool already has that name")
+        if kind == "datasets" and name:
+            pool = key.split("/")[0]
+            if "/" in key and name == (key.split("//", 1)[1] if "//" in key else key.rsplit("/", 1)[-1]):
+                name = ""  # its real name
+            elif name.lower() in {v.lower() for k, v in section.items() if k != key and k.split("/")[0] == pool}:
+                raise HTTPException(409, "Something else in this pool already has that name")
         if name and key not in section and len(section) >= MAX_OVERRIDES:
             raise HTTPException(400, "Too many saved names")
         if name and name != key:
@@ -304,7 +342,7 @@ def api_attention():
         if c["stage"] == "replacing":
             sc = (next((p for p in pools if p["name"] == c["pool"]), None) or {}).get("scan") or {}
             prog = f"{sc['percent']:.0f}% done" if sc.get("percent") is not None else "starting"
-            items.append({"level": "info", "title": f"Rebuilding pool {c['pool']}",
+            items.append({"level": "info", "title": f"Rebuilding pool {pool_label(c['pool'])}",
                           "detail": f"Replacing {name}: {prog}" + (f", about {_eta(sc.get('eta'))} to go" if sc.get("eta") else ""),
                           "link": f"#storage:replace={c['guid']}", "action": "Follow"})
         else:
@@ -312,7 +350,7 @@ def api_attention():
                      "failing": f"{name} is failing"}[c["stage"]]
             detail = c.get("reason") or ""
             if c["stage"] != "failing":
-                detail += f". Pool {c['pool']} has no redundancy until it's replaced."
+                detail += f". Pool {pool_label(c['pool'])} has no redundancy until it's replaced."
             items.append({"level": "warn" if c["stage"] == "failing" else "bad", "title": title, "detail": detail,
                           "link": f"#storage:replace={c['guid']}", "action": "Replace"})
     s = upkeep.load_settings()
@@ -333,7 +371,7 @@ def api_attention():
     for p in pools:
         ex = p.get("expand") or {}
         if ex.get("state") == "running":
-            items.append({"level": "info", "title": f"Widening pool {p['name']}",
+            items.append({"level": "info", "title": f"Widening pool {pool_label(p['name'])}",
                           "detail": ", ".join(x for x in (f"{ex['percent']:.0f}% done" if ex.get("percent") is not None else "",
                                                           f"about {_eta(ex['eta'])} to go" if ex.get("eta") else "") if x),
                           "link": f"#pool:{urllib.parse.quote(p['name'], safe='')}"})
@@ -342,7 +380,7 @@ def api_attention():
             continue
         what = "Rebuilding" if sc.get("kind") == "resilver" else "Scrubbing"
         prog = f"{sc['percent']:.0f}% done" if sc.get("percent") is not None else ""
-        items.append({"level": "info", "title": f"{what} pool {p['name']}" + (" (paused)" if sc["state"] == "paused" else ""),
+        items.append({"level": "info", "title": f"{what} pool {pool_label(p['name'])}" + (" (paused)" if sc["state"] == "paused" else ""),
                       "detail": ", ".join(x for x in (prog, f"about {_eta(sc.get('eta'))} to go" if sc.get("eta") and sc["state"] == "running" else "") if x),
                       "link": "#storage"})
     g = metrics.last_stall(30 * 60)

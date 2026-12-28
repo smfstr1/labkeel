@@ -909,21 +909,6 @@ function toast(msg, kind = "", action = null) {
   wait();
 }
 
-/* ---------- storage view ---------- */
-$("#smart-refresh").addEventListener("click", async e => {
-  e.target.disabled = true;
-  e.target.textContent = "Checking…";
-  try {
-    await api("/api/drives/refresh", { method: "POST" });
-    setTimeout(loadDrives, 4000);
-    setTimeout(loadDrives, 12000);
-  } catch {}
-  setTimeout(() => {
-    e.target.disabled = false;
-    e.target.textContent = "Re-check drives";
-  }, 12000);
-});
-
 // Updating a container from its drawer: pull, re-create, check it works, or go back (see ctrupdate.py)
 const CtrUpdate = {
   jobs: {},

@@ -568,33 +568,33 @@ def tick():
                                                    "last_notice": now, "serial": m.get("serial") or k.get("serial"), "was": m.get("was"),
                                                    "disks_at_start": sorted(x["serial"] for x in disks.values() if x["serial"]),
                                                    "announced": []}
-                        U().log("drive", f"{name} in pool {p['name']}: {reason}")
+                        U().log("drive", f"{name} in pool {M().pool_label(p['name'])}: {reason}")
                         M()._smart_event.set()  # re-read drive health now, so the dead drive drops off the list
                         if stage == "failed":
                             say(f"Drive {name} has failed",
-                                f"{reason}. Pool {p['name']} still works but has no redundancy until it's replaced. "
+                                f"{reason}. Pool {M().pool_label(p['name'])} still works but has no redundancy until it's replaced. "
                                 f"Open Storage in the dashboard and choose Replace.", "rotating_light", urgent=True)
                         elif stage == "failing":
                             say(f"Drive {name} is failing", f"{reason}. Plan to replace it soon: Storage → {name} → Replace.",
                                 "warning", urgent=True)
                         elif stage == "offline" and m["guid"] not in user_off:
-                            say(f"Drive {name} went offline", f"Pool {p['name']} has no redundancy until it's back or replaced.",
+                            say(f"Drive {name} went offline", f"Pool {M().pool_label(p['name'])} has no redundancy until it's back or replaced.",
                                 "warning", urgent=True)
                     elif stage and case["stage"] != stage:
                         old = case["stage"]
                         case.update(stage=stage, reason=reason)
                         if stage == "failed" and old == "failing":
-                            say(f"Drive {name} has now failed", f"{reason}. Pool {p['name']} has no redundancy until it's replaced.",
+                            say(f"Drive {name} has now failed", f"{reason}. Pool {M().pool_label(p['name'])} has no redundancy until it's replaced.",
                                 "rotating_light", urgent=True)
                         elif stage == "replacing":
-                            U().log("drive", f"Rebuilding pool {p['name']} to replace {name}")
+                            U().log("drive", f"Rebuilding pool {M().pool_label(p['name'])} to replace {name}")
                     elif stage:
                         case["reason"] = reason
                     elif case and m["state"] == "ONLINE" and not m["errors"]:
                         _resolve_case(st, case, "back", now)
-                        U().log("drive", f"{name} is healthy again in pool {p['name']}")
+                        U().log("drive", f"{name} is healthy again in pool {M().pool_label(p['name'])}")
                         if case["stage"] in NO_REDUNDANCY:
-                            say(f"Drive {name} is back", f"Pool {p['name']} is {p['health'].lower()}.", "white_check_mark", kind="pools")
+                            say(f"Drive {name} is back", f"Pool {M().pool_label(p['name'])} is {p['health'].lower()}.", "white_check_mark", kind="pools")
             pool_by_name = {p["name"]: p for p in pools}
             for guid, case in list(cases.items()):
                 p = pool_by_name.get(case["pool"])
@@ -605,8 +605,8 @@ def tick():
                 name = case_name(case, known)
                 ok = p["health"] == "ONLINE"
                 sc = p["scan"] or {}
-                say("Rebuild finished" if ok else f"Pool {p['name']} is {p['health'].lower()}",
-                    f"{name} has been replaced. Pool {p['name']} is {p['health'].lower()}"
+                say("Rebuild finished" if ok else f"Pool {M().pool_label(p['name'])} is {p['health'].lower()}",
+                    f"{name} has been replaced. Pool {M().pool_label(p['name'])} is {p['health'].lower()}"
                     + (f", and the rebuild found {sc['errors']} error{'s' if sc['errors'] != 1 else ''}" if sc.get("errors") else "") + ".",
                     "white_check_mark" if ok else "warning", urgent=not ok)
 
@@ -619,7 +619,7 @@ def tick():
                     hrs = (now - case["since"]) / 3600
                     how_long = f"{hrs / 24:.0f} days" if hrs >= 36 else f"{hrs:.0f} hours"
                     state = "running on a failing drive" if case["stage"] == "failing" else "without redundancy"
-                    say(f"Still waiting: replace {name}", f"Pool {case['pool']} has been {state} for {how_long}.",
+                    say(f"Still waiting: replace {name}", f"Pool {M().pool_label(case['pool'])} has been {state} for {how_long}.",
                         "hourglass", urgent=case["stage"] != "failing")
 
             # a new drive appears while one is waiting to be replaced
@@ -647,7 +647,7 @@ def tick():
                     c = fresh[0]
                     say("New drive found",
                         f"{c['model'] or 'A drive'} ({c['serial']}, {_gb(c['size'])}) is ready. "
-                        f"Open Storage → {name} → Replace to rebuild pool {case['pool']} onto it.", "floppy_disk", kind="pools")
+                        f"Open Storage → {name} → Replace to rebuild pool {M().pool_label(case['pool'])} onto it.", "floppy_disk", kind="pools")
 
             # pause chosen containers while a pool has no redundancy
             at_risk = any(c["stage"] in NO_REDUNDANCY for c in cases.values()) or any(p["health"] != "ONLINE" for p in pools)
@@ -670,7 +670,7 @@ def tick():
                 ref = last_scrub.get(p["name"]) or base[p["name"]]
                 if now - ref > days * 86400 and now - reminded.get(p["name"], 0) > days * 86400:
                     reminded[p["name"]] = now
-                    say(f"Pool {p['name']} is due a scrub",
+                    say(f"Pool {M().pool_label(p['name'])} is due a scrub",
                         f"No scrub has finished in over {days} days. A scrub reads everything and repairs silent errors: "
                         f"Storage → {p['name']} → Scrub now.", "broom", kind="pools")
 
@@ -730,9 +730,9 @@ def _act(act):
     if kind == "replace":
         _, pool, guid, cand, name = act
         do_replace(pool, guid, cand, force=False)
-        U().log("drive", f"Started rebuilding pool {pool} onto {cand['serial']} automatically")
+        U().log("drive", f"Started rebuilding pool {M().pool_label(pool)} onto {cand['serial']} automatically")
         U().notify("Rebuild started", f"A blank drive ({cand['model'] or 'drive'} {cand['serial']}) appeared, so the dashboard "
-                   f"started rebuilding pool {pool} onto it to replace {name}. You'll get a message when it's done.", "arrows_counterclockwise")
+                   f"started rebuilding pool {M().pool_label(pool)} onto it to replace {name}. You'll get a message when it's done.", "arrows_counterclockwise")
     elif kind == "pause":
         stopped = []
         for name in act[1]:
@@ -797,9 +797,9 @@ def at_risk():
     out = []
     for c in (st.get("cases") or {}).values():
         if c["stage"] == "replacing":
-            out.append(f"pool {c['pool']} is rebuilding")
+            out.append(f"pool {M().pool_label(c['pool'])} is rebuilding")
         elif c["stage"] in ("failed", "offline"):
-            out.append(f"pool {c['pool']} is waiting for a drive to be replaced")
+            out.append(f"pool {M().pool_label(c['pool'])} is waiting for a drive to be replaced")
     return sorted(set(out))
 
 
@@ -927,8 +927,8 @@ def api_scrub(pool: str, body: dict = Body(...)):
     if action == "start" and (p["scan"] or {}).get("kind") == "resilver" and (p["scan"] or {}).get("state") == "running":
         raise HTTPException(409, "A rebuild is running. Scrub once it has finished.")
     _run(args)
-    U().log("drive", {"start": f"Started a scrub of pool {pool}", "pause": f"Paused the scrub of pool {pool}",
-                      "stop": f"Stopped the scrub of pool {pool}"}[action])
+    U().log("drive", {"start": f"Started a scrub of pool {M().pool_label(pool)}", "pause": f"Paused the scrub of pool {M().pool_label(pool)}",
+                      "stop": f"Stopped the scrub of pool {M().pool_label(pool)}"}[action])
     return {"ok": True}
 
 
@@ -939,7 +939,7 @@ def api_clear(pool: str, body: dict = Body(default={})):
     guid = str(body.get("guid") or "")
     args = ["zpool", "clear", pool] + ([_member(p, guid)["guid"]] if guid else [])
     _run(args)
-    U().log("drive", f"Cleared the error counts on pool {pool}")
+    U().log("drive", f"Cleared the error counts on pool {M().pool_label(pool)}")
     return {"ok": True}
 
 
@@ -965,11 +965,11 @@ def api_member(pool: str, guid: str, action: str, request: Request, body: dict =
             st["user_offline"] = sorted(set(st.get("user_offline") or []) | {guid})
             _save(st)
         _run(["zpool", "offline", pool, guid])
-        U().log("drive", f"Took {name} offline in pool {pool}, ready to be swapped")
-        U().notify(f"{name} taken offline", f"It was taken offline in pool {pool} from the dashboard. The pool has no redundancy until it's back or replaced.", "warning")
+        U().log("drive", f"Took {name} offline in pool {M().pool_label(pool)}, ready to be swapped")
+        U().notify(f"{name} taken offline", f"It was taken offline in pool {M().pool_label(pool)} from the dashboard. The pool has no redundancy until it's back or replaced.", "warning")
     elif action == "online":
         _run(["zpool", "online", pool, guid])
-        U().log("drive", f"Brought {name} back online in pool {pool}")
+        U().log("drive", f"Brought {name} back online in pool {M().pool_label(pool)}")
     else:
         raise HTTPException(400, "action must be offline or online")
     return {"ok": True}
@@ -1021,12 +1021,12 @@ def api_replace(pool: str, request: Request, body: dict = Body(...)):
         sys.modules["security"].confirm_password(request, body.get("password"))
     target = do_replace(pool, guid, cand, force=not cand["blank"])
     name = member_name(m, known.get(guid))
-    U().log("drive", f"Started rebuilding pool {pool}: replacing {name} with {cand['model'] or 'a drive'} {serial} ({target})")
+    U().log("drive", f"Started rebuilding pool {M().pool_label(pool)}: replacing {name} with {cand['model'] or 'a drive'} {serial} ({target})")
     return {"ok": True, "target": target}
 
 
 @router.get("/api/drivecare")
-def api_drivecare():
+def api_drivecare(request: Request):
     """Everything for the Storage page's pools: their drives and layout, open cases with possible replacements,
     paused containers and recent history."""
     pools, disks = snapshot()
@@ -1046,7 +1046,7 @@ def api_drivecare():
     return {"pools": out_pools, "cases": out_cases, "paused": [x for x in st.get("paused") or [] if x != "-"],
             "history": (st.get("history") or [])[:10], "auto_replace": bool(s["drivecare"].get("auto_replace")),
             "can_power": bool(M().HOST_NS and U().ALLOW_REBOOT), "selftest_next": st.get("selftest_next"),
-            "zfs": zfsmgr.tools()}
+            "zfs": {**zfsmgr.tools(), "write": zfsmgr.may_write(request)}}
 
 
 def enrich_members(p, known):

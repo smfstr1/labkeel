@@ -187,7 +187,7 @@ function renderOverviewStorage() {
   const rows = [];
   for (const p of d.pools) {
     const u = poolUsage(p);
-    rows.push({ name: p.name, sub: `ZFS · ${p.health}`, used: u.used, size: u.size, pct: u.pct });
+    rows.push({ name: p.display || p.name, sub: `ZFS · ${p.health}`, used: u.used, size: u.size, pct: u.pct });
   }
   for (const f of d.filesystems.filter(f => f.type !== "zfs" && f.size > 5e9))
     rows.push({ name: f.mount, sub: f.type, used: f.used, size: f.size, pct: f.percent });
@@ -237,10 +237,9 @@ function renderOverviewDrives() {
   const d = S.drives;
   if (!d) return;
   const items = d.items || [];
-  const bad = items.filter(x => x.status === "bad").length,
-    warn = items.filter(x => x.status === "warn").length;
+  const { bad, warn } = SP.count();
   const n = $("#nav-storage");
-  n.textContent = bad ? `${bad} failing` : warn ? `${warn} warning` : "";
+  n.textContent = bad ? `${bad} failed` : warn ? `${warn} warning${warn === 1 ? "" : "s"}` : "";
   n.classList.toggle("alert", !!bad);
   if (currentView !== "overview") return;
   $("#ov-drives").innerHTML = items.length

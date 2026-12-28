@@ -376,15 +376,16 @@ function route() {
     location.replace("#overview");
     return;
   }
-  const before = currentView;
+  const page = v => (v === "pool" ? "storage" : v), // a pool is part of the Storage page
+    before = page(currentView);
   currentView = views.includes(v) ? v : "overview";
   // leaving a page (the phone's Back button, say) closes its side panel rather than leaving it over the next one
-  if (before !== currentView) {
+  if (before !== page(currentView)) {
     Drawer.close(true);
     if (before === "files") Files.leave();
   }
-  views.forEach(n => $("#view-" + n).classList.toggle("hidden", n !== currentView));
-  // a pool's page sits under Storage, one server's under Servers, one cluster's under Clusters
+  for (const n of views) if (n !== "pool") $("#view-" + n).classList.toggle("hidden", n !== page(currentView));
+  // a pool is under Storage, one server's page under Servers, one cluster's under Clusters
   const navView =
     currentView === "pool"
       ? "storage"
@@ -405,12 +406,10 @@ function route() {
     Charts.load();
     loadAttention().catch(() => {});
   }
-  if (currentView === "storage") {
-    loadDriveCare(true).catch(() => {});
-    if (arg) openStorageArg(arg);
-  }
   if (currentView === "pool") PoolV.open(arg || "");
   else PoolV.stop();
+  if (SP.here()) SP.route(arg);
+  else Replace.stop();
   if (currentView === "apps") Apps.load();
   if (currentView === "setup") Setup.open();
   if (currentView === "servers" || currentView === "containers") Polls.servers?.now();
@@ -493,7 +492,7 @@ async function loadSystem() {
   const cut = lastT() - SPARK_WINDOW;
   while (S.hist.length && S.hist[0].t < cut) S.hist.shift();
   renderSystem();
-  if (currentView === "storage") renderCache();
+  if (SP.here()) renderCache();
   if (currentView === "settings") $("#st-power").innerHTML = powerParts(d.power);
 }
 // back on this tab (or back from another site): catch up straight away rather than at the next tick

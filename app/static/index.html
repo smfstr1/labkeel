@@ -185,46 +185,50 @@
     </div>
 
     <!-- STORAGE -->
-    <div class="view hidden" id="view-storage">
-      <div class="view-head">
-        <h1>Storage</h1>
-        <div class="toolbar"><span class="faint fs-13" id="smart-updated"></span><button class="btn" id="smart-refresh" type="button">Re-check drives</button></div>
+    <!-- a list of pools and drives on the left; on the right, a pool (zfs.js), or a drive or guide (storage.js) -->
+    <div class="view sp hidden" id="view-storage">
+      <div class="sp-side">
+        <div class="sp-head"><h1>Storage</h1><button class="btn primary f-sq admin-only" type="button" id="sp-add" data-ic="plus" aria-haspopup="menu" aria-label="Add or manage storage" title="Add or manage storage"></button></div>
+        <div class="sp-scroll">
+          <div id="s-errors"></div>
+          <div id="s-paused"></div>
+          <div id="sp-pools"></div>
+          <div id="sp-other"></div>
+          <p class="sp-foot"><span id="smart-updated"></span> <button class="linkbtn admin-only" id="smart-refresh" type="button">Check again</button></p>
+          <p class="faint s-hidden" id="s-hidden" hidden></p>
+        </div>
       </div>
-      <div id="s-errors"></div>
-      <div id="s-summary"></div>
-      <div id="s-cases" class="cases" hidden></div>
-      <section id="s-pools-sec" aria-labelledby="s-pools-h">
-        <div class="sec-head"><h2 id="s-pools-h">Pools</h2><span class="toolbar" id="s-pool-tools"></span></div>
-        <div id="s-pools"></div>
-      </section>
-      <section id="s-other-sec">
-        <h2 id="s-other-title">Non-RAID drives</h2>
-        <div class="tile-grid" id="s-other"></div>
-        <p class="faint s-hidden" id="s-hidden" hidden></p>
-      </section>
-      <section>
-        <h2>Filesystems</h2>
-        <div class="list" id="s-fs"></div>
-      </section>
-      <section id="s-cache-sec" class="hidden" aria-labelledby="s-cache-h">
-        <div class="sec-head"><h2 id="s-cache-h">Memory cache</h2><span class="toolbar admin-only" id="s-cache-tools"></span></div>
-        <div class="list" id="s-cache"></div>
-      </section>
-    </div>
-
-    <!-- ONE POOL -->
-    <div class="view hidden" id="view-pool">
-      <a class="back" href="#storage">‹ Storage</a>
-      <div class="view-head"><div class="pv-head"><h1 id="pv-title">Pool</h1><span id="pv-pill"></span><span class="muted" id="pv-kind"></span></div>
-        <div class="toolbar" id="pv-tools"></div></div>
-      <div class="seg tabs" role="tablist" aria-label="Pool sections" id="pv-tabs">
-        <button type="button" role="tab" data-tab="overview" aria-pressed="true">Overview</button>
-        <button type="button" role="tab" data-tab="datasets" aria-pressed="false">Datasets</button>
-        <button type="button" role="tab" data-tab="snapshots" aria-pressed="false">Snapshots</button>
-        <button type="button" role="tab" data-tab="maintenance" aria-pressed="false">Maintenance</button>
-        <button type="button" role="tab" data-tab="history" aria-pressed="false">History</button>
+      <div class="sp-main">
+        <a class="back sp-back" href="#storage"><span data-ic="back"></span>Storage</a>
+        <!-- ONE POOL -->
+        <div class="hidden" id="view-pool">
+          <div class="sp-title"><h2 id="pv-title">Pool</h2><span id="pv-pill"></span><span class="muted" id="pv-kind"></span>
+            <div class="toolbar" id="pv-tools"></div></div>
+          <div id="pv-ban" class="sp-bans"></div>
+          <div id="pv-space"></div>
+          <div class="sp-tabs" role="group" aria-label="Pool sections" id="pv-tabs">
+            <button type="button" data-tab="overview" aria-pressed="true">What's using it</button>
+            <button type="button" data-tab="drives" aria-pressed="false">Drives</button>
+            <button type="button" data-tab="snapshots" aria-pressed="false">Snapshots</button>
+            <button type="button" data-tab="maintenance" aria-pressed="false">Upkeep</button>
+            <button type="button" data-tab="datasets" aria-pressed="false">Datasets</button>
+            <button type="button" data-tab="history" aria-pressed="false">History</button>
+          </div>
+          <div id="pv-body"><p class="muted">Loading…</p></div>
+        </div>
+        <!-- a drive, or a step-by-step guide -->
+        <div class="hidden" id="sp-pane"></div>
+        <div class="hidden" id="sp-space">
+          <section>
+            <h2>Filesystems</h2>
+            <div class="list" id="s-fs"></div>
+          </section>
+          <section id="s-cache-sec" class="hidden" aria-labelledby="s-cache-h">
+            <div class="sec-head"><h2 id="s-cache-h">Memory cache</h2><span class="toolbar admin-only" id="s-cache-tools"></span></div>
+            <div class="list" id="s-cache"></div>
+          </section>
+        </div>
       </div>
-      <div id="pv-body" role="tabpanel"><p class="muted">Loading…</p></div>
     </div>
 
     <!-- FILES (files.js, panes.js, and fileview.js: tiles, menus, preview, viewer, pins). data-ic: an icon, put in by fileview.js -->
@@ -634,6 +638,7 @@
     <label for="rn-input" class="muted fs-13-5">Display name</label>
     <input class="input" id="rn-input" maxlength="60" autocomplete="off" required>
     <p class="faint fs-13 m-0">Only changes how it's shown here. The real name, <span class="mono" id="rn-orig"></span>, stays as it is.</p>
+    <p class="faint fs-13 m-0" id="rn-pool" hidden>Its files stay where they are too, so apps and shares that use them, such as Plex, carry on as before.</p>
     <p id="rn-error" class="tag bad m-0"></p>
     <div class="toolbar jc-between">
       <button class="linkbtn" type="button" id="rn-reset">Use the real name</button>

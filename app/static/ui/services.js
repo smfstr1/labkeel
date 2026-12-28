@@ -103,10 +103,13 @@ const Rename = {
       containers: "Rename container",
       services: "Rename service",
       drives: "Rename drive",
+      pools: "Rename pool",
+      datasets: key.includes("//") ? "Rename folder" : key.includes("/") ? "Rename dataset" : "Rename",
       servers: "Rename server",
     }[kind];
     $("#rn-orig").textContent = realName || key;
     $("#rn-input").value = current || key;
+    $("#rn-pool").hidden = kind !== "pools" && kind !== "datasets";
     $("#rn-error").textContent = "";
     $("#rename-dlg").showModal();
     $("#rn-input").select();

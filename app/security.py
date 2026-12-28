@@ -525,6 +525,37 @@ def keep_elevated(request: Request):
             _elevated[key] = max(_elevated[key], now + ELEVATE_FOR)
 
 
+_fresh = {}  # session -> when it last confirmed with a passkey, for confirm_password_now (used once)
+FRESH_FOR = 60
+
+
+def passkey_given(request: Request):
+    """A passkey has just confirmed something: good for one action that wants a fresh confirmation, for a minute."""
+    key, now = _session_key(request), time.time()
+    with _lock:
+        for k in [k for k, t in _fresh.items() if t <= now - FRESH_FOR]:
+            _fresh.pop(k, None)
+        if key and len(_fresh) < 1000:
+            _fresh[key] = now
+
+
+def confirm_password_now(request: Request, password):
+    """Like confirm_password, but asks every time, even if the password was given a moment ago: for erasing a
+    pool that has data on it. A passkey counts too, once each time it's used."""
+    if request.scope.get("labkeel.forwarded"):
+        return
+    u = current_user(request)
+    if not enabled() or (u and u.get("source") == "proxy"):
+        return
+    key = _session_key(request)
+    with _lock:
+        given = _fresh.pop(key, 0) if key else 0
+    if given > time.time() - FRESH_FOR:
+        return
+    check_own_password(request, password)
+    elevate(request)
+
+
 def check_own_password(request: Request, password):
     """Checks the signed-in account's own password, counting wrong ones towards the 5-tries pause.
     Raises 428 (none sent), 403 with X-Password: wrong, or 429 while paused."""

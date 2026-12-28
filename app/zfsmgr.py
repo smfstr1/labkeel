@@ -93,6 +93,12 @@ def _ratio(v):
 _tools = {"t": 0.0, "data": None}
 
 
+def may_write(request):
+    """Whether to offer changes to whoever is asking: pool changes are on, and they're an admin. (Every change is
+    refused to anyone else anyway; this is so a view-only account isn't shown buttons that won't work.)"""
+    return WRITE and sys.modules["security"].role(request) == "admin"
+
+
 def tools():
     """Whether ZFS is installed on the host, its version, and whether changes are allowed."""
     if _tools["data"] is None or time.time() - _tools["t"] > 600:
@@ -486,7 +492,7 @@ def autosnap_policies(pool=None):
 
 # --------------------------------------------------------------------------- the pool page
 @router.get("/api/zfs/pool/{pool}")
-def api_pool(pool: str):
+def api_pool(pool: str, request: Request):
     """Everything for a pool's own page: health, layout, drives (with temperature and speed), space, settings,
     features, TRIM, snapshots and schedules."""
     name, health = pool_or_404(pool)
@@ -510,7 +516,7 @@ def api_pool(pool: str):
     except HTTPException:
         snaps = []
     return {
-        "name": name, "health": p["health"], "usage": pool_usage(name), "tree": p["tree"], "members": members,
+        "name": name, "display": M().load_overrides().get("pools", {}).get(name), "health": p["health"], "usage": pool_usage(name), "tree": p["tree"], "members": members,
         "scan": p["scan"], "expand": p["expand"], "status_msg": p["status_msg"], "action": p["action"],
         "data_errors": p["data_errors"], "status_text": p["status_text"],
         "props": {k: props.get(k) for k in ("autotrim", "autoexpand", "autoreplace", "failmode", "comment", "ashift",
@@ -522,12 +528,12 @@ def api_pool(pool: str):
                  "last": max((t["at"] for t in trims if t["state"] == "done" and t.get("at")), default=None)},
         "snapshots": {"count": len(snaps), "auto": sum(1 for s in snaps if s["auto"])},
         "schedule": schedule_public(name), "ubuntu": ubuntu_jobs(), "autosnap": autosnap_policies(name),
-        "write": WRITE, "auth": sys.modules["security"].enabled(), "can_power": bool(M().HOST_NS and U().ALLOW_REBOOT),
+        "write": may_write(request), "auth": sys.modules["security"].enabled(), "can_power": bool(M().HOST_NS and U().ALLOW_REBOOT),
     }
 
 
 @router.get("/api/zfs/pool/{pool}/datasets")
-def api_datasets(pool: str):
+def api_datasets(pool: str, request: Request):
     """A pool's datasets for the Datasets tab, with the containers using each one and their snapshot counts."""
     name, _ = pool_or_404(pool)
     dss = datasets(name, fresh=True)
@@ -544,21 +550,96 @@ def api_datasets(pool: str):
         hit = next((ds for mp, ds in mps if src == mp or src.startswith(mp + "/")), None)
         for ds in ([hit] if hit else []) + [ds for mp, ds in mps if mp.startswith(src.rstrip("/") + "/")]:
             users.setdefault(ds, set()).add(cname)
+    names = M().load_overrides().get("datasets", {})
     for d in dss:
+        d["display"] = names.get(d["name"])
         d["users"] = sorted(users.get(d["name"], ()))
         d["snapshots"] = count.get(d["name"], 0)
         d["autosnap"] = pol.get(d["name"])
-    return {"items": dss, "pool": name, "write": WRITE}
+    return {"items": dss, "pool": name, "write": may_write(request)}
+
+
+# ---- the folders kept straight in a pool, rather than in a dataset: ZFS can't say what each one holds, so they're
+# added up file by file (`du`), in the background and only while nothing else wants the drives.
+FOLDERS_EVERY = 6 * 3600      # measured again when the page is opened after this long
+FOLDERS_FROM = 1_000_000_000  # not worth it for less than this
+_folders, _folders_lock = {}, threading.Lock()
+
+
+def _parse_du(out, mp, skip=()):
+    """What `du -0 --max-depth=2` said -> [{"path": "Movies", "used": bytes}], biggest first. When one folder holds
+    nearly everything ("Plex"), what's inside it says more, so that's listed instead ("Plex/Movies")."""
+    size = {}
+    for line in out.split("\0"):
+        n, _, path = line.partition("\t")
+        if n.isdigit() and path.startswith(mp) and path not in skip:
+            size[path[len(mp):].strip("/")] = int(n)
+    top = {p: n for p, n in size.items() if p and "/" not in p}
+    if top:
+        big = max(top, key=top.get)
+        kids = {p: n for p, n in size.items() if p.startswith(big + "/") and n >= FOLDERS_FROM}
+        if top[big] >= 0.9 * size.get("", sum(top.values())) and len(kids) > 1:
+            del top[big]
+            top.update(kids)
+    return [{"path": p, "used": n} for p, n in sorted(top.items(), key=lambda x: -x[1]) if n >= 1_000_000][:12]
+
+
+def _measure_folders(name, mp, skip):
+    items, error = None, None
+    try:
+        r = host(["nice", "-n", "19", "ionice", "-c", "3", "du", "-0", "-x", "-B1", "--max-depth=2", "--exclude=.zfs", "--", mp], 3600)
+        items = _parse_du(r.stdout or "", mp, skip)  # du also "fails" when a file goes while it's looking: use what it found
+        if not r.stdout:
+            error = "Couldn't measure the folders in this pool."
+    except Exception as e:
+        error = getattr(e, "detail", None) or "Couldn't measure the folders in this pool."
+    with _folders_lock:
+        was = _folders.get(name) or {}
+        _folders[name] = {"t": time.time(), "items": (was.get("items") or []) if error else items, "error": error, "running": False}
+
+
+def folders(name, again=False):
+    """The biggest folders kept straight in a pool, from the last time they were measured; starts measuring if it's due."""
+    root = next((d for d in datasets(name) if d["name"] == name), None) or {}
+    mp = root.get("mountpoint") or ""
+    if root.get("mounted") != "yes" or not mp.startswith("/") or (root.get("refer") or 0) < FOLDERS_FROM:
+        return {"items": [], "measured": None, "running": False, "error": None}
+    with _folders_lock:
+        c = _folders.setdefault(name, {"t": 0, "items": [], "error": None, "running": False})
+        if not c["running"] and (again or time.time() - c["t"] > FOLDERS_EVERY):
+            c["running"] = True
+            skip = {d["mountpoint"] for d in datasets(name) if d["name"] != name}
+            threading.Thread(target=_measure_folders, args=(name, mp, skip), daemon=True, name="folders").start()
+        c = dict(c)
+    names = M().load_overrides().get("datasets", {})
+    return {"items": [{**x, "display": names.get(f"{name}//{x['path']}")} for x in c["items"]],
+            "measured": c["t"] or None, "running": c["running"], "error": c["error"]}
+
+
+@router.get("/api/zfs/pool/{pool}/folders")
+def api_folders(pool: str, request: Request):
+    """What the folders in a pool hold. For admins: like the Files page, it shows what people keep."""
+    sys.modules["security"].require_admin(request)
+    name, _ = pool_or_404(pool)
+    return folders(name)
+
+
+@router.post("/api/zfs/pool/{pool}/folders")
+def api_folders_again(pool: str, request: Request):
+    """Measure them again now."""
+    sys.modules["security"].require_admin(request)
+    name, _ = pool_or_404(pool)
+    return folders(name, again=True)
 
 
 @router.get("/api/zfs/pool/{pool}/snapshots")
-def api_snapshots(pool: str, dataset: str = ""):
+def api_snapshots(pool: str, request: Request, dataset: str = ""):
     """A pool's snapshots (or one dataset's), newest first."""
     name, _ = pool_or_404(pool)
     snaps = pool_snapshots(name, fresh=True)
     if dataset:
         snaps = [s for s in snaps if s["dataset"] == dataset]
-    return {"items": list(reversed(snaps)), "total_used": sum(s["used"] or 0 for s in snaps), "write": WRITE}
+    return {"items": list(reversed(snaps)), "total_used": sum(s["used"] or 0 for s in snaps), "write": may_write(request)}
 
 
 @router.get("/api/zfs/pool/{pool}/history")
@@ -872,25 +953,75 @@ def api_export(pool: str, request: Request, body: dict = Body(...)):
     return {"ok": True}
 
 
+SMALL = 1 << 20  # an empty dataset takes up a few hundred KB at most; more than this and something is in it
+
+
+def _dataset_empty(d, all_mps):
+    """Whether a dataset holds nothing at all. Anything that can't be checked counts as holding something."""
+    if d["type"] != "filesystem" or (d["refer"] or 0) > SMALL:
+        return False
+    mp = d["mountpoint"]
+    if d["mounted"] != "yes" or not mp.startswith("/"):
+        return False
+    # the folders other datasets are mounted on, and ZFS's own .zfs, aren't data (-path takes a pattern: escape it)
+    inside = [m for m in all_mps if m != mp and m.startswith(mp.rstrip("/") + "/")] + [mp.rstrip("/") + "/.zfs"]
+    skip = [x for m in inside for x in ("!", "-path", re.sub(r"([\\*?\[\]])", r"\\\1", m))]
+    r = host(["find", mp, "-xdev", "-mindepth", "1", "-maxdepth", "1", *skip, "-print", "-quit"], 60)
+    return r.returncode == 0 and not (r.stdout or "").strip() and not (r.stderr or "").strip()
+
+
+def pool_contents(name):
+    """What would be lost with a pool, read fresh: whether it's completely empty, its datasets and snapshots."""
+    ds = datasets(name, fresh=True)
+    snaps = pool_snapshots(name, fresh=True)
+    mps = [d["mountpoint"] for d in ds if d["mounted"] == "yes"]
+    full = [d["name"] for d in ds if not _dataset_empty(d, mps)] if not snaps else [name]
+    top = next((d for d in ds if d["name"] == name), None) or {}
+    return {
+        "empty": bool(ds) and not snaps and not full,
+        "used": top.get("used"),
+        "snapshots": len(snaps),
+        "datasets": sorted(({"name": d["name"], "used": d["used"], "mountpoint": d["mountpoint"] if d["mounted"] == "yes" else None}
+                            for d in ds if d["name"] != name), key=lambda d: -(d["used"] or 0)),
+        "users": users_of(mps), "blocked": in_use_problem(name, what="the pool"),
+    }
+
+
+@router.get("/api/zfs/pool/{pool}/contents")
+def api_contents(pool: str, request: Request):
+    """What's in a pool, for the warning before it's disbanded."""
+    sys.modules["security"].require_admin(request)
+    name, _ = pool_or_404(pool)
+    return {**pool_contents(name), "auth": sys.modules["security"].enabled()}
+
+
 @router.post("/api/zfs/pool/{pool}/destroy")
 def api_destroy(pool: str, request: Request, body: dict = Body(...)):
-    """Destroy a pool. Erases everything on it: needs its name typed, and the password."""
+    """Disband (destroy) a pool. With anything at all in it, needs its name typed and the password or a passkey,
+    asked for every time. A pool that's completely empty only needs {"empty": true}, and that's checked again here."""
     name, _ = pool_or_404(pool)
-    if body.get("confirm") != name:
+    claims_empty = body.get("empty") is True
+    if not claims_empty and body.get("confirm") != name:
         raise HTTPException(409, "Type the pool's name to confirm")
     problem = in_use_problem(name, what="the pool")
     if problem:
         raise HTTPException(409, problem)
-    sys.modules["security"].confirm_password(request, body.get("password"))
+    if not claims_empty:
+        sys.modules["security"].confirm_password_now(request, body.get("password"))
     with changing():
+        if claims_empty and not pool_contents(name)["empty"]:
+            raise HTTPException(409, f"There's something in {name} now, so it wasn't disbanded. Look again to see what.")
         zdo(["zpool", "destroy", name], timeout=300)
     D().forget_pool(name)
+    M().forget_name("pools", name)
+    M().forget_datasets(name)
+    _folders.pop(name, None)
     with _st_lock:
         st = _load()
         (st.get("schedule") or {}).pop(name, None)
         st["autosnap"] = {k: v for k, v in (st.get("autosnap") or {}).items() if k != name and not k.startswith(name + "/")}
         _save(st)
-    log(f"Destroyed pool {name}")
+    log(f"Disbanded pool {name}" + (" (it was empty)" if claims_empty else " and everything in it"))
     return {"ok": True}
 
 
@@ -980,7 +1111,7 @@ def api_attach(pool: str, request: Request, body: dict = Body(...)):
         if feat is None:
             raise HTTPException(409, "This version of ZFS can't widen a RAIDZ group. It needs OpenZFS 2.3 or later.")
         if feat == "disabled":
-            raise HTTPException(409, "The pool's RAIDZ expansion feature is off. Turn on new features (Maintenance → Features) first.")
+            raise HTTPException(409, "The pool's RAIDZ expansion feature is off. Turn on new features (Upkeep → Features) first.")
         kids = [m for m in p["members"] if m["guid"] in t["leaves"]]
         if any(m["state"] != "ONLINE" for m in kids):
             raise HTTPException(409, "Every drive in the group has to be healthy before it can be widened")
@@ -1170,7 +1301,7 @@ def api_ds_destroy(request: Request, body: dict = Body(...)):
     """Delete a dataset (and, if ticked, the datasets inside it and its snapshots)."""
     pool, d = _ds_or_404(str(body.get("name") or ""))
     if d["name"] == pool:
-        raise HTTPException(400, "That's the pool itself. To remove it, destroy the pool (Maintenance).")
+        raise HTTPException(400, "That's the pool itself. To remove it, disband the pool (⋯ → Disband).")
     if body.get("confirm") != d["name"]:
         raise HTTPException(409, "Type the dataset's full name to confirm")
     inside = [x["name"] for x in datasets(pool) if x["name"].startswith(d["name"] + "/")]
@@ -1188,6 +1319,7 @@ def api_ds_destroy(request: Request, body: dict = Body(...)):
         st = _load()
         st["autosnap"] = {k: v for k, v in (st.get("autosnap") or {}).items() if k != d["name"] and not k.startswith(d["name"] + "/")}
         _save(st)
+    M().forget_datasets(d["name"])
     log(f"Deleted dataset {d['name']}" + (f" with {len(inside)} inside it and {len(snaps)} snapshots" if inside or snaps else ""))
     return {"ok": True}
 
