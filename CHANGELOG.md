@@ -15,6 +15,8 @@
   - **History charts** as a filled line, a plain line or columns.
 - **Your graphs are yours.** They're kept with your account, so they're the same on every device you sign in to, and viewers
   can choose their own. Admins can set the graphs that everyone else starts with.
+- **The demo is at the top of the README,** as a link that opens it straight in a browser through GitHub Pages. The file is
+  `docs/labkeel-demo.html`.
 
 ### Changed
 

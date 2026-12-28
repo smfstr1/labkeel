@@ -9,6 +9,13 @@
   drive health, files and service checks in one page.
 </p>
 
+<h3 align="center"><a href="https://smfstr1.github.io/labkeel/labkeel-demo.html">▶ Try the live demo</a></h3>
+
+<p align="center">
+  LabKeel's real pages with made-up data, on a computer, tablet or phone. There's nothing to install or sign in to,<br>
+  and it can't touch a real server. Reload it to start again.
+</p>
+
 <p align="center">
   <b>Latest version: 0.5.9-alpha</b><br>
   <a href="#whats-new">What's new</a> ·
@@ -19,10 +26,12 @@
 </p>
 
 <p align="center">
+<a href="https://smfstr1.github.io/labkeel/labkeel-demo.html">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/overview-dark.png">
-  <img src="images/main.png" alt="The Overview page with live CPU, memory, network and containers, and a day of power use">
+  <img src="images/main.png" alt="The Overview page with live CPU, memory, network and containers, and a day of power use. Select it to open the live demo">
 </picture>
+</a>
 </p>
 
 > [!IMPORTANT]
@@ -155,6 +164,8 @@ The friendly, step-by-step version, including doing it by hand, updating and uni
 
 ## Documentation
 
+- [Live demo](https://smfstr1.github.io/labkeel/labkeel-demo.html): every feature to try in your browser. It's one file, [docs/labkeel-demo.html](docs/labkeel-demo.html), so you
+  can also download it and open it without the internet
 - [INSTALL.md](INSTALL.md): installing, updating and uninstalling, step by step
 - [The guide](docs/guide.md): every page and feature, and how LabKeel keeps the machine safe
 - [Settings](docs/settings.md): every `docker-compose.yml` setting
