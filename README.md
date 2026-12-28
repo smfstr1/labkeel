@@ -62,8 +62,8 @@ control of the server. See [SECURITY.md](SECURITY.md) for how it's protected.
 
 >
 
-![The file browser in a Movies folder](images/files.png)
-**Files**: browse, upload, move, delete
+![A folder of photos on the Files page, with one shown in the preview beside them](images/files.png)
+**Files**: thumbnails, previews, and a Bin with Undo
 
 >
 
@@ -140,6 +140,7 @@ The friendly, step-by-step version, including doing it by hand, updating and uni
 - [Clusters](docs/clusters.md): groups of servers, and Docker Swarm across them
 - [Several servers](docs/servers.md): showing your other machines, with LabKeel's agent
 - [Updates](docs/updates.md): how container and LabKeel updates work
+- [Development](docs/development.md): running a copy from the code, beside your real one
 - [SECURITY.md](SECURITY.md): what LabKeel can do to your machine, and how it's protected
 
 ## Development

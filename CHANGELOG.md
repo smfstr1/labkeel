@@ -1,6 +1,123 @@
 # Changelog
 
-## 0.4.5-alpha
+## 0.5.5-alpha
+
+The Files page, made easier to use on a phone, a tablet and a computer.
+
+### Added
+
+- **A menu on every file and folder.** Select ⋯ beside a name, or right-click it: open, download, rename, move, copy,
+  pin, measure or delete it, without ticking it first. On a phone the menu comes up from the bottom of the screen.
+- **Undo after deleting.** Deleting no longer stops to ask "are you sure?": what you deleted goes to the Bin, as
+  before, and a message with **Undo** puts it straight back. Ctrl+Z does the same. Things still stay in the Bin for
+  30 days, and your password is still asked for when it's due.
+- **A preview beside the list,** on computers and on tablets held sideways. Click a file to see the picture, the start
+  of the text, or play the video or sound, with its actions underneath. Double-click opens it.
+- **A full-screen photo viewer,** with the rest of the folder's pictures a swipe, an arrow key or a button away.
+- **Thumbnails and a picture view.** Pictures (JPEG, PNG, WebP, GIF and BMP) show a small copy of themselves in the
+  list, and the **Pictures** button lays the folder out as a grid. Other machines' pictures have them too, once their
+  agent is updated to this version.
+- **Pinned folders.** Pin a folder from its menu and it stays at the top of the folders, or above the list on a phone.
+  Pins are kept with your account, so they're the same on every device, and can be on any of your machines.
+- **Select several with Ctrl or Shift and a click,** and download up to 10 files at once.
+
+### Changed
+
+- **A calmer toolbar.** One **Add** button (a + by your thumb on a phone) holds uploading and making new things, one
+  search box sits beside the page's title, and the rest is under ⋯, including sorting, Two panes, Folder size and the Bin.
+- **Tick boxes only show while you're choosing.** Tap **Select** first; the count stays at the top and what you can do
+  is along the bottom of a phone's screen.
+- **Tablets get a slim menu** of icons down the side, on every page, and the folders slide over the list when you want
+  them. Things to tap on the Files page are at least 44 pixels high on a touch screen.
+- **Each kind of file has its own icon and colour,** from the theme you're using.
+
+### Fixed
+
+- **File names vanished on tablets.** Between about 820 and 900 pixels wide, such as an 11-inch iPad held upright,
+  there was no room left for the names. The list now fits itself to the space it has.
+- **The network speeds on the Overview** were cut off at the edge of their card on a tablet.
+
+### Security
+
+- **Pictures are never opened inside LabKeel.** Each thumbnail is made by a separate process that lasts for one picture
+  and first gives up everything it doesn't need: it isn't root, can't use the network, start programs or write files,
+  and has limits on memory, time and the size of picture. A damaged or malicious one just has no thumbnail. The small
+  copies leave out where and when a photo was taken, are kept in the data folder (up to 200 MB, for 30 days), and are
+  only shown after the same checks as the picture itself.
+
+## 0.5.4-alpha
+
+### Added
+
+- **Power use worked out from the hardware.** LabKeel now finds what's in the machine by itself, including every
+  drive, and counts all of it, so there's no allowance to work out and type in. The CPU, memory and graphics cards
+  are measured where they have sensors, as before. Drives (by type, how busy they are, and whether they're asleep),
+  the motherboard, fans and SAS cards, memory without a sensor, and the power supply's losses are estimated from
+  what's fitted. On a server with its own power meter, that reading is used for the whole machine instead.
+- **What was found, part by part.** The set-up page's first step and Settings → Restarts and power list each part,
+  what it's drawing, and whether that's measured or estimated.
+- **AMD and Intel graphics cards** count towards the power figure, from their own sensors.
+- **Other machines too.** Once a machine's agent is updated, its power on the Servers page is worked out the same way.
+
+- **A development copy.** `sh dev.sh` runs LabKeel from the folder you're working in, with its own name, port (8788),
+  accounts and settings, so it can sit beside the one you really use. Everything that can change the machine starts
+  off. It can also run without Docker, for work on the pages. `docs/development.md` explains it, and lists what
+  not to upload to GitHub.
+
+### Changed
+
+- **The Power chart shows two lines:** the total, and the part of it that came from sensors. Estimated figures under
+  it are marked ≈.
+- **The Power card at the top of the Overview** names the two parts drawing the most, rather than always the CPU and GPUs.
+- **"Rest of the machine" is gone from Settings;** the electricity price stays. History from before this version
+  keeps the figures it showed, so the line usually steps up at the update.
+- **The CPU's platform counter (psys) is no longer used.** Many motherboards don't set it up properly. The CPU's
+  own counter is read instead, which can change the CPU figure on machines that had both.
+- **Virtual machines and machines with no power sensor** aren't given estimates, because they'd only be guesses.
+
+### Security
+
+- **The agent's sign-in token is kept off GitHub.** The `.gitignore` there had lost `agent-data/` and `agent.local.yml`,
+  so running the agent from a checkout could have put them in a commit. They're back, with backup files and `dev/`.
+
+## 0.5.3-alpha
+
+### Added
+
+- **Compose files as a form.** Settings → Configuration files shows a compose file as a form (each service's image,
+  restart, ports, folders and environment, with LabKeel's own switches as switches) or as text, and remembers which
+  you chose. The form changes only the lines you change, so comments and layout stay. `config.json` is text only.
+
+### Changed
+
+- **The installer's question is narrower.** It now asks only about editing compose files and `config.json` in the
+  browser; everything else LabKeel may do is chosen on the set-up page.
+- **New pictures.** The README has new screenshots, including Storage, Set-up and Configuration files, and there's a
+  short tour video in `images/`.
+
+## 0.5.2-alpha
+
+### Added
+
+- **The set-up page's switches work without `LABKEEL_ALLOW_CONFIG_CHANGES`.** They need someone who can get at the
+  server instead: the account made with the set-up code can choose them in its first hour, and after that LabKeel
+  prints a one-time code in its log to type in. A code works once, for 15 minutes, and five wrong tries use it up.
+  Only the switches can be changed this way, with your password, and it's written to the activity log.
+
+## 0.5.1-alpha
+
+### Changed
+
+- **Clearer installation steps.** INSTALL.md puts the quick way and doing it by hand side by side, says what the
+  installer asks and why, and covers more of what can go wrong and what to remove when uninstalling.
+
+### Fixed
+
+- **Running `install.sh` again shows where LabKeel is.** With LabKeel already running it had nothing new to show; it now
+  repeats the address and, until there's an account, the set-up code.
+- **Files made with `sudo ./install.sh` belong to you,** so you can edit them without `sudo`.
+
+## 0.5.0-alpha
 
 ### Added
 
@@ -11,58 +128,16 @@
 - **A set-up page.** Straight after the first account is made (and from Settings → General → Set-up later), it
   shows what LabKeel found: Docker, ZFS pools, software RAID arrays (mdadm, with rebuild progress), drives,
   graphics card and HTTPS; services worked out from the running containers and their ports, to put on the
-  Services page with a switch each; and what LabKeel may change, as switches. Those need someone who can get at
-  the server: the account made with the set-up code can choose them in its first hour, and after that LabKeel
-  prints a one-time code in its log to type in. It changes nothing by itself. From
+  Services page with a switch each; and what LabKeel may change, as switches. It changes nothing by itself. From
   a terminal, `docker exec -it labkeel python discover.py` prints the same findings.
 - **Configuration files in Settings.** LabKeel's own `docker-compose.yml`, `config.json` and each app's compose
-  file, to read and change in the browser. A compose file shows as a form (each service's image, restart,
-  ports, folders and environment, with LabKeel's own switches as switches) or as text; the form changes only
-  the lines you change, so comments and layout stay. `config.json` is text. A change is checked before it's saved (by Docker Compose, on a copy),
+  file, to read and change in the browser. A change is checked before it's saved (by Docker Compose, on a copy),
   shown line by line, refused if the file changed meanwhile, asks for your password, keeps the last ten versions
   in the data folder, and goes in the activity log. Save and apply runs `docker compose up -d`; for LabKeel's own
   file it restarts LabKeel. Changing them needs the new `LABKEEL_ALLOW_CONFIG_CHANGES=1` (off by default, and
-  added to your compose file at `0` by the usual update tidy); reading them doesn't, and nor do the set-up
-  page's switches.
+  added to your compose file at `0` by the usual update tidy); reading them doesn't.
 
-- **Pages fill the screen.** Every page now uses the full width of the window, so a wide or ultrawide monitor
-  isn't left half empty. Settings → Appearance → Page width can hold pages to a width in the middle instead
-  (Wide, 2000 px, or Standard, 1480 px, as before).
-- **Six more themes.** Ocean, Ember, Rose, Terminal (green on black), Mint and Lavender, making fifteen.
-- **Your own touches.** Settings → Appearance also has an accent colour (seven, or the theme's own) for buttons,
-  links and charts; the lettering (LabKeel's, the device's, or fixed-width); icons beside the names in the menu;
-  and a switch for movement. Kept in the browser, per person, with one button to put them all back.
-
-- **Stop or restart LabKeel from the Containers page.** LabKeel's own container now has red Restart and Stop
-  buttons, on its app heading and in its drawer. Each opens a warning first that this is the dashboard itself.
-  Stopping also has you type "stop" and give your password, because nothing on the page can start it again:
-  that takes `sudo docker compose up -d` in LabKeel's folder. Afterwards a full-page message says what happened
-  and the page returns by itself once LabKeel is back. LabKeel is still skipped when several containers are
-  acted on at once, and still can't pause or remove itself.
-
-- **The ZFS memory cache, shown for what it is.** ZFS keeps recently read files in memory and gives it back
-  when something else needs it, but Linux counts it as used, so a server that streams films all day looked a
-  quarter full. The cache is no longer counted as used memory: the Overview's memory card shows it separately,
-  and Storage has a Memory cache section with how full it is. The memory graph steps down from this version on.
-- **Set the cache's limit.** Storage → Memory cache → Change limit sets how big the cache may grow, or hands the
-  choice back to ZFS. It applies straight away and is kept after a restart, in whichever file under
-  `/etc/modprobe.d` already sets it. Admins only, with `LABKEEL_ALLOW_ZFS_CHANGES=1`; it asks for your password
-  and is written to the activity log.
-- **Remove a drive from the dashboard.** A drive that isn't mounted and isn't in a pool has a small cross on its
-  tile on Storage, and a "Remove from the dashboard" button in its details. LabKeel then stops showing it,
-  checking its health and alerting about it, and it stays removed after Re-check drives and after a refresh.
-  Nothing on the drive is touched. Removed drives are listed under the drive tiles with "Show again", and one
-  comes back by itself if it's later mounted or added to a pool. Admins only; it's written to the activity log.
-
-- **Network traffic history.** Click the Network card on the Overview for download and upload over the last
-  hour, day, week or month, how much was downloaded and uploaded, the busiest moments, and each network card now.
-  LabKeel records network traffic from this version on.
-- **Each network card in detail.** In that panel, every network card is a button showing whether it's connected
-  and its speed now. Tap one for its addresses (IPv4, IPv6, router, hardware address), its connection (type,
-  link speed, MTU, driver), packets, errors and dropped packets since the server started, and for Wi-Fi the
-  network's name, band, signal strength and link rates. A Back button returns to the traffic history.
-- **ownCloud opens in its phone app.** On a phone, ownCloud in Services, and an added app's Open button on the Apps
-  page, open the ownCloud app when it's installed, as Plex and Immich already did.
+## 0.4.91-alpha
 
 ### Changed
 
@@ -74,22 +149,83 @@
   address and answer as before. Every page and panel was compared before and after, at five screen widths and in
   four themes, and looks exactly the same.
 
+## 0.4.9-alpha
+
+### Added
+
+- **Network traffic history.** Click the Network card on the Overview for download and upload over the last
+  hour, day, week or month, how much was downloaded and uploaded, the busiest moments, and each network card now.
+  LabKeel records network traffic from this version on.
+- **Each network card in detail.** In that panel, every network card is a button showing whether it's connected
+  and its speed now. Tap one for its addresses (IPv4, IPv6, router, hardware address), its connection (type,
+  link speed, MTU, driver), packets, errors and dropped packets since the server started, and for Wi-Fi the
+  network's name, band, signal strength and link rates. A Back button returns to the traffic history.
+- **ownCloud opens in its phone app.** On a phone, ownCloud in Services, and an added app's Open button on the Apps
+  page, open the ownCloud app when it's installed, as Plex and Immich already did.
+
 ### Fixed
 
 - **The Power card's graph survives a refresh.** It was drawn only from what the page had seen since it opened, so
   it started empty after every reload. The server now keeps it, like the other cards.
 - **Tidier wording.** "Other drives" on Storage is now "Non-RAID drives", and the explanations under the Containers
   table, under the memory cache and the "Measured:" line on the Power chart are gone.
+- **A pool's page works on a phone.** Dataset names, the apps using them and their limits were cut to a few
+  letters. Each dataset now shows its full name and size, its labels in full beneath, and where it's mounted.
+  Snapshots show their whole name, dataset and date; the five tabs fit the screen; and a dataset's settings sit
+  one to a line so every choice can be read.
+
+## 0.4.8-alpha
+
+### Added
+
+- **The ZFS memory cache, shown for what it is.** ZFS keeps recently read files in memory and gives it back
+  when something else needs it, but Linux counts it as used, so a server that streams films all day looked a
+  quarter full. The cache is no longer counted as used memory: the Overview's memory card shows it separately,
+  and Storage has a Memory cache section with how full it is. The memory graph steps down from this version on.
+- **Set the cache's limit.** Storage → Memory cache → Change limit sets how big the cache may grow, or hands the
+  choice back to ZFS. It applies straight away and is kept after a restart, in whichever file under
+  `/etc/modprobe.d` already sets it. Admins only, with `LABKEEL_ALLOW_ZFS_CHANGES=1`; it asks for your password
+  and is written to the activity log.
+
+## 0.4.7-alpha
+
+### Added
+
+- **Stop or restart LabKeel from the Containers page.** LabKeel's own container now has red Restart and Stop
+  buttons, on its app heading and in its drawer. Each opens a warning first that this is the dashboard itself.
+  Stopping also has you type "stop" and give your password, because nothing on the page can start it again:
+  that takes `sudo docker compose up -d` in LabKeel's folder. Afterwards a full-page message says what happened
+  and the page returns by itself once LabKeel is back. LabKeel is still skipped when several containers are
+  acted on at once, and still can't pause or remove itself.
+- **Remove a drive from the dashboard.** A drive that isn't mounted and isn't in a pool has a small cross on its
+  tile on Storage, and a "Remove from the dashboard" button in its details. LabKeel then stops showing it,
+  checking its health and alerting about it, and it stays removed after Re-check drives and after a refresh.
+  Nothing on the drive is touched. Removed drives are listed under the drive tiles with "Show again", and one
+  comes back by itself if it's later mounted or added to a pool. Admins only; it's written to the activity log.
+
+### Fixed
+
 - **A drive that can't be read is no longer called healthy.** A card reader or enclosure that answers with
   nothing, or doesn't answer at all, now shows as "Unknown" with a plain reason, instead of counting towards
   "All drives healthy" or showing the raw command that timed out. What's mounted on such a drive is still found.
 - **App totals line up on the Containers page.** Each app's CPU and memory now sit under the CPU and Memory
   headings instead of beside its name, and LabKeel's red Restart and Stop buttons look the same size as the
   buttons on the other apps.
-- **A pool's page works on a phone.** Dataset names, the apps using them and their limits were cut to a few
-  letters. Each dataset now shows its full name and size, its labels in full beneath, and where it's mounted.
-  Snapshots show their whole name, dataset and date; the five tabs fit the screen; and a dataset's settings sit
-  one to a line so every choice can be read.
+
+## 0.4.5-alpha
+
+### Added
+
+- **Pages fill the screen.** Every page now uses the full width of the window, so a wide or ultrawide monitor
+  isn't left half empty. Settings → Appearance → Page width can hold pages to a width in the middle instead
+  (Wide, 2000 px, or Standard, 1480 px, as before).
+- **Six more themes.** Ocean, Ember, Rose, Terminal (green on black), Mint and Lavender, making fifteen.
+- **Your own touches.** Settings → Appearance also has an accent colour (seven, or the theme's own) for buttons,
+  links and charts; the lettering (LabKeel's, the device's, or fixed-width); icons beside the names in the menu;
+  and a switch for movement. Kept in the browser, per person, with one button to put them all back.
+
+### Fixed
+
 - **No more "TLS handshake error … EOF" in an app's log.** The Services check on an app served over HTTPS
   (ownCloud, Vaultwarden, Nextcloud) used to open a connection and hang up, which the app logged as a failed
   handshake every 30 seconds. It now finishes the greeting first. Your own port checks can do the same with

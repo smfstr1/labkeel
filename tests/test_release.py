@@ -11,7 +11,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 IGNORED_DIRS = {".git", "__pycache__", ".pytest_cache", ".ruff_cache", ".venv", "venv", "node_modules",
-                "config", "data", "certs", "agent-data"}
+                "config", "data", "certs", "agent-data", "dev"}
 IGNORED_FILES = {"docker-compose.yml", ".env", "agent.local.yml"}
 
 LEAKS = {

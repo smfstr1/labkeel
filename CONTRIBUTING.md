@@ -17,6 +17,9 @@ python -m pytest              # the tests (they never touch the real machine)
 python -m pyflakes app tests  # unused or undefined names
 ```
 
+To see your changes running, use `sh dev.sh`: a development copy with its own port and data, which can run beside
+your real LabKeel ([docs/development.md](docs/development.md)).
+
 [docs/guide.md](docs/guide.md#working-on-the-code) has a map of the code. A few habits keep it easy to work on:
 
 - **Write for the person reading it.** Each Python file starts by saying what it does, each function says what

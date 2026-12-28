@@ -3,7 +3,7 @@ those run."""
 import re
 
 
-UI = ["format", "core", "overview", "containers", "storage", "zfs", "services", "apps", "servers", "clusters", "files", "panes", "dialogs", "settings", "setup", "config", "main"]
+UI = ["format", "core", "overview", "containers", "storage", "zfs", "services", "apps", "servers", "clusters", "files", "panes", "fileview", "dialogs", "settings", "setup", "config", "main"]
 
 
 def test_page_links_every_script_in_order_with_a_version(client):

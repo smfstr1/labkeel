@@ -121,6 +121,25 @@ def test_browsing_and_reading_on_another_machine():
     remote_test(t)
 
 
+def test_thumbnails_from_another_machine():
+    from PIL import Image
+    Image.new("RGB", (800, 600), (9, 9, 200)).save(BROWSE / "media" / "a.jpg")
+    path = {"path": "media/a.jpg"}
+
+    async def t(c, agent):
+        r = await c.get(B + "/thumb", params=path)
+        assert r.status_code == 200 and r.content[8:12] == b"WEBP" and r.headers["content-type"] == "image/webp"
+        assert r.headers["content-security-policy"] == "sandbox" and "private" in r.headers["cache-control"]
+    remote_test(t)
+
+    def hostile(req, status, hdrs, data):
+        return status, {**hdrs, "content-type": "text/html"}, data
+
+    async def bad(c, agent):
+        assert (await c.get(B + "/thumb", params=path)).headers["content-type"] == "application/json"
+    remote_test(bad, hostile)
+
+
 def test_only_file_routes_go_through():
     async def t(c, agent):
         for path in ("/api/remote/%s/files/../settings" % SID, f"/api/remote/{SID}/filesystems/visibility",

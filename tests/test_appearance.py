@@ -47,12 +47,26 @@ def test_viewers_reach_settings_for_appearance_only():
     assert 'if (document.body.classList.contains("viewer")) return this.page("appearance")' in (UI / "ui" / "settings.js").read_text()
 
 
-def test_the_less_used_file_actions_are_in_the_more_menu():
-    for fx in ('data-fx="newfile"', 'data-fx="uploaddir"', 'id="f-size"', 'data-fx="trash"', 'data-fx="keys"'):
-        tag = re.search(r"<button[^>]*%s[^>]*>" % re.escape(fx), HTML).group(0)
-        assert "fx-menu" in tag, fx
-    for fx in ('data-fx="upload"', 'data-fx="mkdir"'):
-        assert "fx-menu" not in re.search(r"<button[^>]*%s[^>]*>" % re.escape(fx), HTML).group(0)
+def test_the_files_page_offers_everything_from_a_button_or_a_menu():
+    files, view = ((UI / "ui" / n).read_text() for n in ("files.js", "fileview.js"))
+    for what in ("upload", "uploaddir", "mkdir", "newfile", "trash", "keys", "rename", "move", "copy", "delete", "download"):
+        assert f'act("{what}")' in view, what                           # in one of the menus
+    asked = set(re.findall(r'data-fx="([a-z0-9]+)"', HTML)) | set(re.findall(r'\bact\("([a-z0-9]+)"\)', view))
+    for what in asked:                                                  # and each one does something
+        assert f'what === "{what}"' in files, what
+
+
+def test_every_icon_asked_for_exists():
+    view = (UI / "ui" / "fileview.js").read_text()
+    have = set(re.findall(r"^  ([a-z]+): `<", view, re.M))
+    used = set(re.findall(r'data-ic="([a-z]+)"', HTML)) | set(re.findall(r'\bic\("([a-z]+)"\)', view)) | set(re.findall(r'\bi: "([a-z]+)"', view))
+    assert used and used <= have, used - have
+
+
+def test_the_file_list_fits_itself_to_its_own_width():
+    """Names vanished between 821 and 900 pixels when the columns went by the width of the screen."""
+    assert "container: flist / inline-size" in CSS and CSS.count("@container flist") == 2
+    assert not re.search(r"\.frow[^{}]*\{[^}]*grid-template-columns: [^v;]*\d{3}px", CSS)
 
 
 def test_the_containers_page_has_its_filter_menu_and_log_terminal():
