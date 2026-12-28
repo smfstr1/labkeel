@@ -1417,7 +1417,7 @@ def api_delete(request: Request, body: dict = Body(...)):
             with _lock:
                 _save_index(_index() + added)
             _log(f"Deleted {', '.join(done[:5])}{f' and {len(done) - 5} more' if len(done) > 5 else ''} (in the Bin for {TRASH_DAYS} days)")
-    return {"deleted": len(done)}
+    return {"deleted": len(done), "ids": [x["id"] for x in added]}  # ids: for Undo (/api/files/trash/restore)
 
 
 @router.get("/api/files/trash")

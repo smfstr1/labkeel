@@ -1,4 +1,4 @@
-// LabKeel dashboard — core.js (2 of 17; index.html loads them in order).
+// LabKeel dashboard — core.js (2 of 18; index.html loads them in order).
 // The basics everything else uses: $ and esc, api(), number and date formatting, the page state (S), the
 // theme, routing between pages (#overview, #files:...), polling and the loaders that fetch each kind of data.
 //
@@ -379,7 +379,10 @@ function route() {
   const before = currentView;
   currentView = views.includes(v) ? v : "overview";
   // leaving a page (the phone's Back button, say) closes its side panel rather than leaving it over the next one
-  if (before !== currentView) Drawer.close(true);
+  if (before !== currentView) {
+    Drawer.close(true);
+    if (before === "files") Files.leave();
+  }
   views.forEach(n => $("#view-" + n).classList.toggle("hidden", n !== currentView));
   // a pool's page sits under Storage, one server's under Servers, one cluster's under Clusters
   const navView =
@@ -491,6 +494,7 @@ async function loadSystem() {
   while (S.hist.length && S.hist[0].t < cut) S.hist.shift();
   renderSystem();
   if (currentView === "storage") renderCache();
+  if (currentView === "settings") $("#st-power").innerHTML = powerParts(d.power);
 }
 // back on this tab (or back from another site): catch up straight away rather than at the next tick
 function catchUp() {

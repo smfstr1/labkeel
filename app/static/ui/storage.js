@@ -1,4 +1,4 @@
-// LabKeel dashboard — storage.js (5 of 17; index.html loads them in order).
+// LabKeel dashboard — storage.js (5 of 18; index.html loads them in order).
 // The Storage page: drives and pools as tiles, drive care (self-tests, cases), replacing a drive, and a
 // drive's own drawer.
 "use strict";

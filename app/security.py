@@ -997,6 +997,7 @@ def remove_user(request: Request, body: dict = Body(...)):
     pk = sys.modules.get("passkeys")
     if pk:
         pk.forget_user(u["id"])
+    sys.modules["thumbs"].forget_user(u["id"])  # the folders they'd pinned
     return {"ok": True}
 
 

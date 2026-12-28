@@ -1,4 +1,4 @@
-// LabKeel dashboard — panes.js (12 of 17; index.html loads them in order).
+// LabKeel dashboard — panes.js (12 of 18; index.html loads them in order).
 // Two panes on the Files page: a second folder beside the usual one, on any machine, for copying and moving
 // between them. On one machine that's Move and Copy; between two, a checked copy (crosscopy.py on the server).
 "use strict";
@@ -9,9 +9,7 @@ const Panes = {
     this.on = !!on && !narrow();
     $(".files").classList.toggle("two", this.on);
     $("#f-pane2").hidden = !this.on;
-    $$("#f-layout button").forEach(b =>
-      b.setAttribute("aria-pressed", String((b.dataset.layout === "two") === this.on)),
-    );
+    if (this.on) Side.close();
     try {
       localStorage.setItem("lk-files-panes", this.on ? "two" : "tree");
     } catch {}
@@ -121,7 +119,7 @@ const Pane2 = {
     let acc = "";
     $("#p2-crumbs").innerHTML =
       machinePicker("p2-msel", this.mid) +
-      `<button type="button" class="home" data-p2go="" title="All folders on ${esc(m.name)}" aria-label="All folders">⌂</button>${parts.length ? `<span class="sep">/</span>` : ""}` +
+      `<button type="button" data-p2go="">All folders</button>${parts.length ? `<span class="sep">/</span>` : ""}` +
       parts
         .map((p, i) => {
           acc = acc ? acc + "/" + p : p;
@@ -135,22 +133,15 @@ const Pane2 = {
       .filter(e => !q || e.name.toLowerCase().includes(q))
       .sort((a, b) => b.dir - a.dir || a.name.localeCompare(b.name, undefined, { numeric: true }));
     const all = rows.length && rows.every(e => this.sel.has(e.path));
-    let html = `<div class="frow head selectable"><input type="checkbox" data-p2all aria-label="Select all"${all ? " checked" : ""}><span>Name</span><span class="r">Size</span><span class="r">Modified</span></div>`;
+    let html = `<div class="frow head ticks"><input type="checkbox" data-p2all aria-label="Select all"${all ? " checked" : ""}><span>Name</span><span class="r">Size</span><span class="r when">Changed</span></div>`;
     if (!rows.length)
       html += `<div class="empty">${q ? "Nothing here matches your filter." : "This folder is empty."}</div>`;
-    html += rows
-      .map(
-        e => `<div class="frow selectable${this.sel.has(e.path) ? " picked" : ""}" tabindex="0" role="button" draggable="true" data-${e.dir ? "p2go" : "p2file"}="${esc(e.path)}">
-      <input type="checkbox" data-p2sel="${esc(e.path)}" aria-label="Select ${esc(e.name)}"${this.sel.has(e.path) ? " checked" : ""}>
-      <span class="fn">${e.dir ? ICON.dir : ICON.file}<span>${esc(e.name)}</span></span>
-      <span class="r">${e.dir ? "" : fmtBytes(e.size)}</span><span class="r">${fmtDate(e.mtime)}</span>
-      <span class="fmeta">${e.dir ? "Folder" : fmtBytes(e.size)} · ${fmtShortDate(e.mtime)}</span></div>`,
-      )
-      .join("");
+    html += rows.map(e => fileRow(e, { m: this.mid, ticks: true, picked: this.sel.has(e.path), drag: true, p2: true })).join("");
     $("#p2-list").innerHTML = html;
+    Thumbs.watch($("#p2-list"));
     const m = this.machine();
     $("#p2-foot").innerHTML =
-      `<span>${Files.multi ? `${esc(m.name)} · ` : ""}${this.free != null ? `${fmtBytes(this.free)} free` : ""}</span><span>${this.writable ? "read and change" : "read only"}</span>`;
+      `<span>${Files.multi ? `${esc(m.name)} · ` : ""}${this.free != null ? `${fmtBytes(this.free)} free` : ""}</span><span>${this.writable ? "You can change files here" : "Read only"}</span>`;
     this.renderSel();
   },
   renderSel() {
@@ -172,10 +163,7 @@ const Pane2 = {
   },
 };
 
-$("#f-layout").addEventListener("click", e => {
-  const b = e.target.closest("[data-layout]");
-  if (b) Panes.set(b.dataset.layout === "two");
-});
+$("#p2-close").addEventListener("click", () => Panes.set(false));
 $("#p2-crumbs").addEventListener("click", e => {
   const g = e.target.closest("[data-p2go]");
   if (g) Pane2.open(g.dataset.p2go);

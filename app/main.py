@@ -18,6 +18,7 @@ tls.py         the HTTPS certificate: your own, Tailscale's, or one made here.
 db.py          the SQLite database (activity log, update checks) and its migrations.
 upkeep.py      settings, scheduled restarts, alerts, Docker clean-up and the activity log.
 metrics.py     GPU and power readings, and the history behind the Overview charts.
+power.py       the hardware found here, and what each part draws: measured, or estimated.
 containers.py  Docker containers: the list, their figures, logs, and start, stop, pause and remove.
 updates.py     whether a newer image is out for each container (asks the registries).
 ctrupdate.py   updating a container to its newest image, with a way back if it doesn't start.
@@ -33,6 +34,8 @@ crosscopy.py   copying and moving files and folders between machines, checked fi
 drivecare.py   the pools' drives: failing drives, replacing them, scrubs and SMART self-tests.
 zfsmgr.py      pool and dataset management, snapshots, scheduled scrubs and TRIMs.
 fileops.py     changing files from the file browser: uploads, moves, copies, the Bin.
+thumbs.py      small copies of pictures for the Files page, made by a locked-down process of their own
+               (thumbworker.py), and each account's pinned folders.
 version.py     LabKeel's version, from the VERSION file.
 healthcheck.py Docker's health check.
 static/        the pages (index.html is the dashboard's markup; login.html, setup.html, account.html), fonts,
@@ -50,7 +53,7 @@ is open and slow right down when nobody is looking.
 Everything the dashboard remembers is in the data folder (LABKEEL_DATA_DIR, /data in the container):
 settings.json, state.json, labkeel.db (activity log and update checks, see db.py), overrides.json (names you've given things),
 drivecare.json, zfs.json, trash.json, moves.json, uploads.json, passkeys.json, revoked.json,
-session.key, history.db (charts), app-icon.png and tls/ (certificates).
+pins.json, thumbs/ (small copies of pictures), session.key, history.db (charts), app-icon.png and tls/ (certificates).
 """
 import asyncio
 import gzip
@@ -560,6 +563,8 @@ _svc_cache, api_services, app_links, check_service, find_container = (services._
 app.include_router(system.router)
 app.include_router(storage.router)
 app.include_router(browse.router)
+import thumbs  # noqa: E402  (small copies of pictures, and pinned folders)
+app.include_router(thumbs.router)
 app.include_router(services.router)
 app.include_router(upkeep.router)
 app.include_router(metrics.router)

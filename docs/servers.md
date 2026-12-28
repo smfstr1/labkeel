@@ -94,8 +94,8 @@ The machine's page on **Servers** lists what it shares, and whether LabKeel can 
 
 ### Copying and moving between machines
 
-- **Copy to another server…**: pick files or folders, then the machine and folder to copy them to.
-- **Two panes**: the switch at the top of Files puts a second folder beside the first, each on whichever
+- **Copy to…** in a file's ⋯ menu (or **Copy**, with several selected): choose the machine and folder to copy to.
+- **Two panes**, in the ⋯ menu at the top of Files, puts a second folder beside the first, each on whichever
   machine you choose. Copy or move between them with the buttons, or by dragging across (hold Shift to move).
 - Dragging onto another machine's folder in the tree, or copying (Ctrl+C) here and pasting (Ctrl+V) there, works
   too.
@@ -113,7 +113,7 @@ Copies go through this LabKeel, encrypted both ways, so the two machines don't n
 
 ### Searching every machine
 
-Choose **On every machine** beside **Search**: each machine looks through all its shared folders, and the
+Type in the search box, then choose **Search every machine**: each looks through all its shared folders, and the
 results come back in a group for each.
 
 ### How it's kept safe

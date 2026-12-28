@@ -1,6 +1,7 @@
-// LabKeel dashboard — files.js (11 of 17; index.html loads them in order).
+// LabKeel dashboard — files.js (11 of 18; index.html loads them in order).
 // The Files page: tree, list, previews and editing, uploads, search, moving and copying (with background
-// jobs), drag and drop, keyboard shortcuts and the Bin.
+// jobs), drag and drop, keyboard shortcuts and the Bin. How each file looks, the menus, the preview beside the
+// list, the photo viewer and pinned folders are in fileview.js.
 "use strict";
 
 /* ---------- files ---------- */
@@ -39,6 +40,7 @@ const Files = {
   inited: false,
   writable: false,
   sel: new Set(),
+  picking: false, // choosing several things: tick boxes show, and a tap picks instead of opening
   async init() {
     if (this.inited) return;
     this.inited = true;
@@ -63,8 +65,8 @@ const Files = {
     this.machines = [here];
     this.m = here;
     await this.loadMachines();
-    $("#f-trash-btn").hidden = !this.m.write;
     if (here.write) Moves.poll();
+    Pins.load();
     Xfers.poll();
     this.renderTree();
     if (Panes.wanted && !narrow()) {
@@ -87,6 +89,7 @@ const Files = {
         state: x.state,
         connected: x.connected,
         files: x.files,
+        agent_version: x.agent_version,
         write: x.write,
         writable: Object.fromEntries((x.roots || []).map(r => [r.name, r.writable])),
         roots: (x.roots || []).map(r => r.name),
@@ -127,9 +130,8 @@ const Files = {
     const m = this.machine(id);
     if (!m || m === this.m) return m;
     this.m = m;
-    this.sel.clear();
+    this.stopPicking();
     this.search = null;
-    $("#f-trash-btn").hidden = !m.write;
     return m;
   },
   // #files:<path> is a folder on this machine, #files:@<id>/<path> one on another, and #files alone is where you were
@@ -147,11 +149,15 @@ const Files = {
     const why = this.why(m);
     if (why || !m.roots.length) {
       this.current = "";
+      this.entries = [];
+      this.writable = false;
+      this.free = null;
       this.renderTree();
       this.renderCrumbs();
+      this.renderMode();
+      Side.close();
       $("#f-list").innerHTML =
         `<div class="empty">${esc(why || "Nothing is shared here.")}${m.here && !m.roots.length ? ` Add volumes under /browse in docker-compose.yml, for example <span class="mono">/srv/media:/browse/media:ro</span>.` : ""}</div>`;
-      $("#f-write").hidden = true;
       return;
     }
     await this.list(path || (same ? this.current : "") || m.roots[0], m.id);
@@ -207,7 +213,7 @@ const Files = {
           const ro = m.roots.includes(p) && m.writable[p] === false;
           return `<li role="treeitem" aria-expanded="${n.open}" aria-selected="${sel}"><div class="tnode${sel ? " sel" : ""}${m.roots.includes(p) ? " root" : ""}">
         <button class="tog" type="button" data-tog="${esc(p)}" data-m="${m.id}" aria-label="${n.open ? "Collapse" : "Expand"} ${esc(n.name)}" aria-expanded="${n.open}" ${hasKids ? "" : "style=visibility:hidden tabindex=-1"}>${ICON.caret}</button>
-        <button class="nm" type="button" data-go="${esc(p)}" data-m="${m.id}" title="${esc(p)}">${esc(n.name)}</button>${ro && this.multi ? `<span class="tnote">read only</span>` : ""}</div>
+        <button class="nm" type="button" data-go="${esc(p)}" data-m="${m.id}" title="${esc(p)}">${ICON.dir}<span>${esc(n.name)}</span></button>${ro && this.multi ? `<span class="tnote">read only</span>` : ""}</div>
         ${n.open && n.children.length ? sub(n.children, m) : ""}</li>`;
         })
         .join("")}</ul>`;
@@ -239,14 +245,18 @@ const Files = {
   },
   async list(path, id = this.m.id) {
     if (id !== this.m.id) this.use(id);
-    if (this.current !== path) this.sel.clear();
+    const moved = this.current !== path || !$("#f-list .frow");
+    if (moved) {
+      this.stopPicking();
+      Side.close();
+    }
     this.current = path;
     this.search = null;
     $("#f-searchbar").hidden = true;
     const want = this.hashFor(path);
     if (location.hash !== want) history.replaceState(null, "", want);
     $("#f-filter").value = "";
-    $("#f-list").innerHTML = `<div class="empty">Loading…</div>`;
+    if (moved) $("#f-list").innerHTML = `<div class="empty">Loading…</div>`; // not when it's only being refreshed
     await this.reveal(path + "/"); // keep the tree in step with the open folder
     this.renderCrumbs();
     this.renderTree();
@@ -275,25 +285,38 @@ const Files = {
         this.renderTree();
       }
       this.renderList();
-      $("#f-foot").innerHTML =
-        `<span>${this.multi ? `${esc(m.name)} · ` : ""}${d.free != null ? `${fmtBytes(d.free)} free` : ""}</span><span>${this.writable ? "read and change" : "read only"}</span>`;
+      if (moved) $("#f-list").scrollTop = 0;
+      Side.refresh();
     } catch (e) {
+      if (m !== this.m || path !== this.current) return;
+      this.entries = [];
+      this.writable = false;
+      this.free = null;
+      this.renderMode();
       $("#f-list").innerHTML = `<div class="empty">Can't open this folder: ${esc(e.message)}</div>`;
     }
     if (Panes.on) Pane2.renderSel();
   },
   renderCrumbs() {
-    const parts = this.current ? this.current.split("/") : [];
+    const parts = this.current ? this.current.split("/") : [],
+      up = parts.slice(0, -1);
     let acc = "";
+    // a computer shows the whole path; a phone shows the way back up and where you are
     $("#f-crumbs").innerHTML =
       machinePicker("f-msel", this.m.id) +
-      `<button type="button" class="home" data-go="" title="All folders${this.multi ? ` on ${esc(this.m.name)}` : ""}" aria-label="All folders">⌂</button>${parts.length ? `<span class="sep">/</span>` : ""}` +
+      (parts.length
+        ? `<button type="button" class="cback" data-go="${esc(up.join("/"))}">${ic("back")}${esc(up.at(-1) || "All folders")}</button>`
+        : "") +
+      `<button type="button" class="cr" data-go="">All folders</button>` +
       parts
         .map((p, i) => {
           acc = acc ? acc + "/" + p : p;
-          return `${i ? `<span class="sep">/</span>` : ""}<button type="button" data-go="${esc(acc)}">${esc(p)}</button>`;
+          return `<span class="sep">/</span>${i === parts.length - 1 ? `<b aria-current="true">${esc(p)}</b>` : `<button type="button" class="cr" data-go="${esc(acc)}">${esc(p)}</button>`}`;
         })
         .join("");
+    const box = $("#f-filter");
+    box.placeholder = parts.length ? `Search ${parts.at(-1)} and everything inside it` : "Search every folder";
+    Pins.render();
   },
   rows() {
     if (this.search) return this.search.items;
@@ -312,21 +335,19 @@ const Files = {
             ? a.name.localeCompare(b.name, undefined, { numeric: true })
             : (a[key] ?? -1) - (b[key] ?? -1)) * dir,
       );
-    const h = (k, label, cls = "") =>
-      `<button type="button" data-sort="${k}" class="${cls}" ${key === k ? `aria-sort="${dir > 0 ? "ascending" : "descending"}"` : ""}>${label}${key === k ? (dir > 0 ? " ↑" : " ↓") : ""}</button>`;
+    const h = (k, label) =>
+      `<button type="button" data-sort="${k}" ${key === k ? `aria-sort="${dir > 0 ? "ascending" : "descending"}"` : ""}>${label}${key === k ? (dir > 0 ? " ↑" : " ↓") : ""}</button>`;
     const every = !!this.search?.every,
-      w = this.writable && !every,
-      pick = this.canPick && !every,
-      sc = pick ? " selectable" : "";
+      ticks = this.ticks;
     if (every) {
       // results from every machine, a group for each, in the tree's order
       const order = new Map(this.machines.map((m, i) => [m.id, i]));
       rows.sort((a, b) => order.get(a.m) - order.get(b.m));
     }
     const all = rows.length && rows.every(e => this.sel.has(e.path));
-    let html = `<div class="frow head${sc}">${pick ? `<input type="checkbox" data-selall aria-label="Select all"${all ? " checked" : ""}>` : ""}${h("name", "Name")}<span class="r">${h("size", "Size")}</span><span class="r">${h("mtime", "Modified")}</span></div>`;
+    let html = `<div class="frow head${ticks ? " ticks" : ""}">${ticks ? `<input type="checkbox" data-selall aria-label="Select all"${all ? " checked" : ""}>` : ""}${h("name", "Name")}<span class="r">${h("size", "Size")}</span><span class="r when">${h("mtime", "Changed")}</span></div>`;
     if (!rows.length)
-      html += `<div class="empty">${q ? "Nothing here matches your filter." : this.search ? "Nothing found." : `This folder is empty.${w ? " Drop files here to upload them." : ""}`}</div>`;
+      html += `<div class="empty">${q ? "Nothing in this folder matches." : this.search ? "Nothing found." : `This folder is empty.${this.writable ? " Drop files here, or use Add, to put something in it." : ""}`}</div>`;
     let group = null;
     html += rows
       .map(e => {
@@ -335,30 +356,48 @@ const Files = {
           group = e.m;
           head = `<div class="frow fgrp"><span>${esc(this.machine(e.m)?.name || "")} · ${rows.filter(x => x.m === e.m).length}</span></div>`;
         }
-        return `${head}<div class="frow${sc}${this.sel.has(e.path) ? " picked" : ""}" tabindex="0" role="button"${pick ? ' draggable="true"' : ""}${every ? ` data-m="${e.m}"` : ""} data-${e.dir ? "go" : "file"}="${esc(e.path)}">
-      ${pick ? `<input type="checkbox" data-sel="${esc(e.path)}" aria-label="Select ${esc(e.name)}"${this.sel.has(e.path) ? " checked" : ""}>` : ""}
-      <span class="fn">${e.dir ? ICON.dir : ICON.file}<span>${esc(e.name)}${e.link ? ` <span class="faint">(link)</span>` : ""}${this.search ? `<span class="fpath">${esc(e.path.split("/").slice(0, -1).join("/"))}</span>` : ""}</span></span>
-      <span class="r">${e.dir ? "" : fmtBytes(e.size)}</span><span class="r">${fmtDate(e.mtime)}</span>
-      <span class="fmeta">${e.dir ? "Folder" : fmtBytes(e.size)} · ${fmtShortDate(e.mtime)}</span></div>`;
+        return (
+          head +
+          fileRow(e, {
+            m: e.m ?? this.m.id,
+            every,
+            ticks,
+            picked: this.sel.has(e.path),
+            drag: this.canChange && !every,
+            open: !every && e.path === Side.path,
+            under: this.search ? e.path.split("/").slice(0, -1).join("/") : "",
+          })
+        );
       })
       .join("");
     if (this.truncated && !this.search) html += `<div class="empty">Showing the first 5,000 items.</div>`;
-    $("#f-list").innerHTML = html;
+    const list = $("#f-list");
+    list.innerHTML = html;
+    list.classList.toggle("grid", View.grid);
+    Thumbs.watch(list);
+    this.shown = rows; // in the order they're on the page: the photo viewer steps through these
+    $("#f-count").textContent = `${rows.length} item${rows.length === 1 ? "" : "s"}`;
     this.renderSel();
   },
+  // the line under the list: how many things, the room left, and whether (and why not) they can be changed
   renderMode() {
     const m = this.m,
       on = m.here ? "" : ` on ${m.name}`,
-      compose = m.here ? "docker-compose.yml" : `${m.name}'s agent.local.yml`;
-    const ro = this.roots.length && !this.writable;
-    $("#f-write").hidden = !this.writable;
-    $("#f-mode").textContent = !m.write
-      ? `Read-only${on} (turn on changing files with LABKEEL_ALLOW_FILE_CHANGES=1 in ${compose}).`
-      : this.writable
-        ? `You can change files here${on}. Deleted things go to ${m.here ? "the" : `${m.name}'s`} Bin for 30 days.`
-        : ro && m.writable[this.current.split("/")[0]] === false
-          ? `${this.current.split("/")[0]}${on} is mounted read-only (:ro in ${compose}).`
-          : "Read-only here.";
+      compose = m.here ? "docker-compose.yml" : `${m.name}'s agent.local.yml`,
+      n = this.entries.length,
+      top = this.current.split("/")[0];
+    $("#f-add").hidden = !this.writable;
+    const can = this.writable
+      ? `You can change files here`
+      : !this.current
+        ? ""
+        : !m.write
+          ? `Read only${on} (turn on changing files with LABKEEL_ALLOW_FILE_CHANGES=1 in ${compose})`
+          : m.writable[top] === false
+            ? `Read only: ${top}${on} is mounted that way (:ro in ${compose})`
+            : "Read only here";
+    $("#f-foot").innerHTML =
+      `<span>${[this.multi ? esc(m.name) : "", `${n} item${n === 1 ? "" : "s"}`, this.free != null ? `${fmtBytes(this.free)} free` : ""].filter(Boolean).join(" · ")}</span><span>${esc(can)}</span>`;
   },
   async loadUnfinished() {
     const bar = $("#f-unfinished");
@@ -382,27 +421,65 @@ const Files = {
   get canCopyOut() {
     return this.multi && this.machines.some(m => m !== this.m && !this.why(m) && m.write);
   },
-  // things here can be picked: to change them, or to copy them to another machine (or the other pane)
-  get canPick() {
+  // things here can be changed, or copied to another machine (or the other pane)
+  get canChange() {
     return this.writable || this.canCopyOut || (Panes.on && Pane2.writable);
+  },
+  // things here can be picked, if only to download them (not in results from every machine at once)
+  get canPick() {
+    return !this.search?.every && !!this.rows().length;
+  },
+  // tick boxes show while picking, and always with two panes
+  get ticks() {
+    return !this.search?.every && (this.picking || this.sel.size > 0 || Panes.on);
+  },
+  stopPicking() {
+    this.sel.clear();
+    this.picking = false;
+  },
+  // another page is opening: put away what covers it
+  leave() {
+    this.stopPicking();
+    this.renderSel();
+    Side.close();
+    showTree(false);
+    for (const d of ["#f-menu", "#f-viewer"]) if ($(d).open) $(d).close();
+  },
+  pick(path, on = !this.sel.has(path)) {
+    on ? this.sel.add(path) : this.sel.delete(path);
+    if (!Panes.on) this.picking = true;
+    Side.close(); // the list needs the room more
+    this.lastPick = path;
+  },
+  // everything from the last thing picked to this one (Shift and a click)
+  pickTo(path) {
+    const all = this.shown.map(e => e.path),
+      a = Math.max(0, all.indexOf(this.lastPick)),
+      b = all.indexOf(path);
+    for (const p of all.slice(Math.min(a, b), Math.max(a, b) + 1)) this.pick(p, true);
   },
   renderSel() {
     const n = this.sel.size,
       w = this.writable,
       two = Panes.on && Pane2.path != null,
-      bar = $("#f-selbar");
-    bar.hidden = !n || !this.canPick;
-    $("#f-selcount").textContent = `${n} selected`;
-    bar.querySelector("[data-fx=rename]").hidden = n !== 1 || !w;
-    for (const k of ["move", "copy", "delete"]) bar.querySelector(`[data-fx=${k}]`).hidden = !w;
-    bar.querySelector("[data-fx=xcopy]").hidden = !this.canCopyOut || two;
+      bar = $("#f-selbar"),
+      on = this.picking || n > 0,
+      show = (what, yes) => (bar.querySelector(`[data-fx=${what}]`).hidden = !yes);
+    bar.hidden = !on;
+    $("#f-head").classList.toggle("away", on); // the selection's bar takes the toolbar's place
+    document.body.classList.toggle("f-picking", on && currentView === "files"); // and, on a phone, the tab bar's
+    $("#f-selcount").textContent = n ? `${n} selected` : "Choose files";
+    show("rename", w && n === 1);
+    show("move", w);
+    show("delete", w);
+    show("copy", w || this.canCopyOut);
+    show("to2copy", two && Pane2.writable);
+    show("to2move", two && Pane2.writable && w);
+    for (const k of ["move", "copy", "delete", "download", "to2copy", "to2move"])
+      bar.querySelector(`[data-fx=${k}]`).disabled = !n;
     const there = two ? Pane2.label() : "";
-    const c2 = bar.querySelector("[data-fx=to2copy]"),
-      m2 = bar.querySelector("[data-fx=to2move]");
-    c2.hidden = !two || !Pane2.writable;
-    m2.hidden = !two || !Pane2.writable || !w;
-    c2.textContent = `Copy to ${there} →`;
-    m2.textContent = `Move to ${there} →`;
+    bar.querySelector("[data-fx=to2copy]").textContent = `Copy to ${there} →`;
+    bar.querySelector("[data-fx=to2move]").textContent = `Move to ${there} →`;
   },
   async refresh(...also) {
     for (const p of [this.current, ...also]) {
@@ -429,25 +506,37 @@ const Files = {
       }, 30);
     });
   },
-  async act(what) {
-    const cur = this.current,
-      picked = [...this.sel];
+  // everything the buttons, menus and keys can do; "picked" is what it's done to (the selection, or one item's menu)
+  async act(what, picked = [...this.sel]) {
+    const cur = this.current;
     try {
+      if (what === "add") return addMenu();
+      if (what === "more") return moreMenu();
       if (what === "trash") return Trash.open();
       if (what === "upload") return $("#f-upload-input").click();
       if (what === "uploaddir") return $("#f-upload-dir").click();
       if (what === "keys") return Keys.help();
       if (what === "paste") return Keys.paste();
-      if (what === "copy" || what === "xcopy") {
-        if (picked.length) Mover.open(picked, "copy", what === "xcopy");
+      if (what === "copy") {
+        if (picked.length) Mover.open(picked, "copy", !this.writable); // read only here: it can only go elsewhere
         return;
       }
+      if (what === "download") return download(picked);
       if (what === "to2copy" || what === "to2move") {
         if (picked.length) Panes.send(what === "to2move" ? "move" : "copy", this.m.id, picked, Pane2.mid, Pane2.path);
         return;
       }
+      if (what === "select") {
+        this.picking = true;
+        Side.close();
+        return this.renderList();
+      }
+      if (what === "all") {
+        this.rows().forEach(x => this.sel.add(x.path));
+        return this.renderList();
+      }
       if (what === "clear") {
-        this.sel.clear();
+        this.stopPicking();
         return this.renderList();
       }
       if (what === "mkdir" || what === "newfile") {
@@ -465,32 +554,14 @@ const Files = {
         const name = await this.askName(`Rename ${old.split("/").pop()}`, "Rename", old.split("/").pop());
         if (!name || name === old.split("/").pop()) return;
         await apiSend(fapi("/api/files/rename"), { path: old, name });
-        this.sel.clear();
+        this.stopPicking();
+        Side.close();
+        Pins.renamed(this.m.id, old, [...old.split("/").slice(0, -1), name].join("/"));
         toast(`Renamed to ${name}`, "good");
         await this.refresh();
         return;
       }
-      if (what === "delete") {
-        if (!picked.length) return;
-        const one = picked.length === 1 ? picked[0].split("/").pop() : null;
-        const m = this.m;
-        Confirm.open({
-          title: one ? `Delete ${one}?` : `Delete ${picked.length} items?`,
-          ok: "Move to the Bin",
-          body: `<p>${one ? esc(one) : `${picked.length} items`} will go to ${m.here ? "the" : `${esc(m.name)}'s`} Bin. You can put ${one ? "it" : "them"} back from there for 30 days, after which ${one ? "it's" : "they're"} deleted for good.</p>`,
-          onOk: async () => {
-            try {
-              const r = await apiSend(fapi("/api/files/delete", m.id), { paths: picked });
-              this.sel.clear();
-              toast(`Moved ${r.deleted} to the Bin`, "good");
-            } catch (e) {
-              if (!e.cancelled) alertBanner(`Couldn't delete: ${e.message}`);
-            }
-            await this.refresh();
-          },
-        });
-        return;
-      }
+      if (what === "delete") return await Undo.remove(picked);
       if (what === "move") {
         if (picked.length) Mover.open(picked, "move");
         return;
@@ -645,6 +716,7 @@ const Files = {
       }),
     );
   },
+  // open one file: pictures in the full-screen viewer, anything else in the side drawer (where text can be edited)
   async preview(path, id = this.m.id, entry = null) {
     const name = path.split("/").pop(),
       ext = (name.split(".").pop() || "").toLowerCase();
@@ -653,11 +725,11 @@ const Files = {
       (id === this.m.id &&
         (this.entries.find(e => e.path === path) || this.search?.items.find(e => e.path === path))) ||
       {};
+    if (MEDIA.img.includes(ext)) return Viewer.open(path, id, entry);
     const raw = fapi(`/api/files/raw?path=${encodeURIComponent(path)}`, id);
     const actions = `<a class="btn" href="${raw}&download=true">Download</a><a class="btn" href="${raw}" target="_blank" rel="noopener">Open in new tab</a>`;
     const where = this.multi ? `${esc(this.machine(id)?.name || "")}: ` : "";
     const sub = `${where}${esc(path)}<br>${fmtBytes(entry.size)} · modified ${fmtDate(entry.mtime)}`;
-    if (MEDIA.img.includes(ext)) return Drawer.open(name, sub, actions, `<img src="${raw}" alt="${esc(name)}">`);
     if (MEDIA.video.includes(ext))
       return Drawer.open(name, sub, actions, `<video src="${raw}" controls preload="metadata"></video>`);
     if (MEDIA.audio.includes(ext))
@@ -900,15 +972,48 @@ document.addEventListener("click", e => {
 });
 
 const narrow = () => matchMedia("(max-width: 820px)").matches;
-// the folder tree beside the file list (a slide-out panel on narrow screens)
+// the folders beside the list: on a tablet or phone, a panel that slides over the page
+const slim = () => matchMedia("(max-width: 1100px)").matches;
 function showTree(on) {
+  const was = $(".files").classList.contains("show-tree"),
+    side = $("#f-side");
+  if (was === on) return;
   $(".files").classList.toggle("show-tree", on);
   $("#f-tree-btn").setAttribute("aria-expanded", on);
+  if (on) {
+    side.setAttribute("role", "dialog");
+    side.setAttribute("aria-modal", "true");
+    showTree.from = document.activeElement;
+    $("#f-side-x").focus();
+  } else {
+    side.removeAttribute("role");
+    side.removeAttribute("aria-modal");
+    showTree.from?.focus?.({ preventScroll: true });
+  }
 }
-$("#f-tree-btn").addEventListener("click", () => showTree(!$(".files").classList.contains("show-tree")));
-$("#f-tree").addEventListener("click", e => {
-  if (e.target.closest("[data-go], [data-gom]") && narrow()) showTree(false);
+$("#f-tree-btn").addEventListener("click", () => showTree(true));
+$("#f-side-x").addEventListener("click", () => showTree(false));
+$("#f-scrim").addEventListener("click", () => showTree(false));
+$("#f-side").addEventListener("click", e => {
+  if (e.target.closest("[data-go], [data-gom], [data-pin]")) showTree(false);
 });
+$("#f-side").addEventListener("keydown", e => {
+  if (!$(".files").classList.contains("show-tree")) return;
+  if (e.key === "Escape") {
+    e.stopPropagation();
+    showTree(false);
+  }
+  if (e.key === "Tab") {
+    // Tab goes round inside it while it's open
+    const f = [...$("#f-side").querySelectorAll("button")].filter(b => b.getClientRects().length),
+      end = e.shiftKey ? f[0] : f.at(-1);
+    if (document.activeElement === end) {
+      e.preventDefault();
+      (e.shiftKey ? f.at(-1) : f[0]).focus();
+    }
+  }
+});
+matchMedia("(max-width: 1100px)").addEventListener("change", () => showTree(false));
 $("#f-tree").addEventListener("click", e => {
   const t = e.target.closest("[data-tog]");
   if (t) return Files.toggle(t.dataset.tog, t.dataset.m);
@@ -935,35 +1040,45 @@ function machinePicker(id, current, opts = {}) {
     .join("")}</select><span class="sep">/</span>`;
 }
 $("#f-list").addEventListener("click", e => {
-  const c = e.target.closest("[data-sel]");
-  if (c) {
-    e.stopPropagation();
-    c.checked ? Files.sel.add(c.dataset.sel) : Files.sel.delete(c.dataset.sel);
-    c.closest(".frow").classList.toggle("picked", c.checked);
-    const all = $("#f-list [data-selall]");
-    if (all) all.checked = Files.rows().every(x => Files.sel.has(x.path));
-    return Files.renderSel();
-  }
   const sa = e.target.closest("[data-selall]");
   if (sa) {
     for (const x of Files.rows()) sa.checked ? Files.sel.add(x.path) : Files.sel.delete(x.path);
     return Files.renderList();
   }
   const s = e.target.closest("[data-sort]");
-  if (s) {
-    const k = s.dataset.sort;
-    Files.sort = { key: k, dir: Files.sort.key === k ? -Files.sort.dir : k === "name" ? 1 : -1 };
-    return Files.renderList();
+  if (s) return View.sortBy(s.dataset.sort);
+  const row = e.target.closest("[data-go], [data-file]");
+  if (!row) return;
+  const path = row.dataset.go ?? row.dataset.file,
+    id = row.dataset.m ?? Files.m.id;
+  if (e.target.closest("[data-dots]")) return itemMenu(row, e.target.closest("[data-dots]"));
+  // Ctrl or Shift and a click starts picking; while picking, a tap anywhere on a row picks it
+  const tick = e.target.closest("[data-sel]");
+  if (tick || Files.picking || ((e.ctrlKey || e.metaKey || e.shiftKey) && Files.canPick)) {
+    e.shiftKey && Files.lastPick ? Files.pickTo(path) : Files.pick(path);
+    Files.renderList();
+    return Keys.focus(path);
   }
-  const g = e.target.closest("[data-go]");
-  if (g) return Files.list(g.dataset.go, g.dataset.m ?? Files.m.id);
-  const f = e.target.closest("[data-file]");
-  if (f) Files.preview(f.dataset.file, f.dataset.m ?? Files.m.id);
+  if (row.dataset.go != null) return Files.list(path, id);
+  // with room for it, one click shows a file beside the list and a second opens it; otherwise it just opens
+  if (Side.fits()) return Side.show(path, id);
+  Files.preview(path, id);
+});
+$("#f-list").addEventListener("dblclick", e => {
+  const row = e.target.closest("[data-file]");
+  if (row && Side.fits() && !Files.picking && !e.target.closest("button, input"))
+    Files.preview(row.dataset.file, row.dataset.m ?? Files.m.id);
 });
 $("#f-list").addEventListener("keydown", e => {
-  if (e.key === "Enter" && e.target.matches(".frow[role=button]")) e.target.click();
+  if (e.key !== "Enter" || !e.target.matches(".frow[role=button]")) return;
+  const d = e.target.dataset;
+  d.go != null ? Files.list(d.go, d.m ?? Files.m.id) : Files.preview(d.file, d.m ?? Files.m.id);
 });
-$("#f-filter").addEventListener("input", () => Files.renderList());
+$("#f-filter").addEventListener("input", () => {
+  Files.search = null;
+  Files.renderList();
+  searchHint();
+});
 document.addEventListener("click", e => {
   const b = e.target.closest("#view-files [data-fx]");
   if (b) Files.act(b.dataset.fx);
@@ -978,23 +1093,34 @@ $("#f-upload-dir").addEventListener("change", e => {
   e.target.value = "";
   Files.upload(fs);
 });
-// search: Enter in the filter box (or the Search button) looks through this folder and everything inside it
-async function runSearch() {
+// Typing in the search box shows what matches in this folder; Enter (or the buttons this puts under the toolbar)
+// looks through this folder and everything inside it, or every machine.
+function searchHint() {
+  const q = $("#f-filter").value.trim(),
+    bar = $("#f-searchbar");
+  bar.hidden = q.length < 2;
+  if (bar.hidden) return;
+  bar.innerHTML = `<span>Matches in this folder</span><button class="btn small" type="button" data-look="here">Search its folders too</button>${Files.multi ? `<button class="btn small" type="button" data-look="all">Search every machine</button>` : ""}`;
+}
+async function runSearch(every = false) {
   const q = $("#f-filter").value.trim();
   if (q.length < 2) return $("#f-filter").focus();
   const bar = $("#f-searchbar"),
-    every = Files.multi && $("#f-scope").value === "all";
+    at = Files.current,
+    where = at || "every folder";
   bar.hidden = false;
-  bar.innerHTML = `<span>Searching ${every ? "every machine" : esc(Files.current)} for “${esc(q)}”…</span>`;
+  bar.innerHTML = `<span>Searching ${every ? "every machine" : esc(where)} for “${esc(q)}”…</span>`;
+  const back = `<button class="btn small" type="button" id="f-search-clear">Back to the folder</button>`;
   if (every) return searchEvery(q, bar);
   try {
-    const d = await api(fapi(`/api/files/search?path=${encodeURIComponent(Files.current)}&q=${encodeURIComponent(q)}`));
+    const d = await api(fapi(`/api/files/search?path=${encodeURIComponent(at)}&q=${encodeURIComponent(q)}`));
+    if (Files.current !== at || $("#f-filter").value.trim() !== q) return; // moved on meanwhile
     Files.search = { q, items: d.items };
-    Files.sel.clear();
-    bar.innerHTML = `<span>${d.items.length}${d.stopped ? "+" : ""} result${d.items.length === 1 ? "" : "s"} for “${esc(q)}” in ${esc(Files.current)} and below${d.stopped === "time" ? " (stopped early: narrow it down for more)" : d.stopped ? " (the first 500)" : ""}</span><button class="btn small" type="button" id="f-search-clear">Back to the folder</button>`;
+    Files.stopPicking();
+    bar.innerHTML = `<span>${d.items.length}${d.stopped ? "+" : ""} result${d.items.length === 1 ? "" : "s"} for “${esc(q)}” in ${esc(where)}${at ? " and below" : ""}${d.stopped === "time" ? " (stopped early: narrow it down for more)" : d.stopped ? " (the first 500)" : ""}</span>${back}`;
     Files.renderList();
   } catch (e) {
-    bar.innerHTML = `<span>Search failed: ${esc(e.message)}</span><button class="btn small" type="button" id="f-search-clear">Back to the folder</button>`;
+    bar.innerHTML = `<span>Search failed: ${esc(e.message)}</span>${back}`;
   }
 }
 // every machine at once, each from the top of its folders; results are grouped by machine
@@ -1012,7 +1138,7 @@ async function searchEvery(q, bar) {
   const items = got.flatMap(({ m, d }) => (d ? d.items.map(x => ({ ...x, m: m.id })) : []));
   const missed = [...skipped, ...got.filter(x => x.e).map(x => x.m.name)];
   Files.search = { q, items, every: true };
-  Files.sel.clear();
+  Files.stopPicking();
   bar.innerHTML = `<span>${items.length} result${items.length === 1 ? "" : "s"} for “${esc(q)}” on ${ms.length - got.filter(x => x.e).length} machine${ms.length === 1 ? "" : "s"}${got.some(x => x.d?.stopped) ? " (some stopped early: narrow it down for more)" : ""}</span>${missed.length ? `<span class="faint">${esc(missed.join(", "))} ${missed.length === 1 ? "wasn't" : "weren't"} searched</span>` : ""}<button class="btn small" type="button" id="f-search-clear">Back to the folder</button>`;
   Files.renderList();
 }
@@ -1020,10 +1146,9 @@ function clearSearch() {
   Files.search = null;
   $("#f-searchbar").hidden = true;
   $("#f-filter").value = "";
-  Files.sel.clear();
+  Files.stopPicking();
   Files.renderList();
 }
-$("#f-search").addEventListener("click", runSearch);
 $("#f-filter").addEventListener("keydown", e => {
   if (e.key === "Enter") {
     e.preventDefault();
@@ -1035,12 +1160,15 @@ $("#f-filter").addEventListener("keydown", e => {
     else {
       e.target.value = "";
       Files.renderList();
+      searchHint();
     }
     e.target.blur();
   }
 });
 $("#f-searchbar").addEventListener("click", e => {
   if (e.target.id === "f-search-clear") clearSearch();
+  const b = e.target.closest("[data-look]");
+  if (b) runSearch(b.dataset.look === "all");
 });
 $("#f-unfinished").addEventListener("click", async e => {
   const b = e.target.closest("[data-updrop]");
@@ -1245,7 +1373,7 @@ async function transfer(kind, paths, dest, id = Files.m.id) {
   if (kind !== "copy") return moveItems(paths, dest, id);
   try {
     const r = await apiSend(fapi("/api/files/copy", id), { paths, dest });
-    Files.sel.clear();
+    Files.stopPicking();
     toast(`Copying ${r.queued.length} to ${dest}: see Moves`, "good");
     Moves.watch(id);
   } catch (e) {
@@ -1257,7 +1385,7 @@ async function transfer(kind, paths, dest, id = Files.m.id) {
 async function moveItems(paths, dest, id = Files.m.id) {
   try {
     const r = await apiSend(fapi("/api/files/move", id), { paths, dest });
-    Files.sel.clear();
+    Files.stopPicking();
     if (r.queued?.length) {
       toast(
         `${r.moved ? `Moved ${r.moved}. ` : ""}Copying ${r.queued.length} to ${dest} on another drive: see Moves`,
@@ -1529,7 +1657,7 @@ const Xfers = {
 const DRAG = "application/x-dash-paths";
 $("#f-list").addEventListener("dragstart", e => {
   const row = e.target.closest(".frow[data-go], .frow[data-file]");
-  if (!row || !Files.canPick || Files.search?.every) return e.preventDefault();
+  if (!row || !Files.canChange || Files.search?.every) return e.preventDefault();
   const path = row.dataset.go || row.dataset.file;
   const paths = Files.sel.has(path) ? [...Files.sel] : [path];
   e.dataTransfer.setData(DRAG, JSON.stringify({ m: Files.m.id, paths }));
@@ -1611,11 +1739,22 @@ document.addEventListener("dragend", () => $$(".drop-on").forEach(x => x.classLi
 const Keys = {
   clip: null, // {mode: "copy" | "cut", paths}
   rows() {
-    return $$("#f-list .frow:not(.head)");
+    return $$("#f-list .frow[role=button]");
   },
   focused() {
-    const r = document.activeElement?.closest?.("#f-list .frow:not(.head)");
+    const r = document.activeElement?.closest?.("#f-list .frow[role=button]");
     return r ? r.dataset.go || r.dataset.file : null;
+  },
+  focus(path) {
+    this.rows()
+      .find(r => (r.dataset.go || r.dataset.file) === path)
+      ?.focus();
+  },
+  // how many things are side by side (1, except in the picture view)
+  across() {
+    const rows = this.rows(),
+      n = rows.findIndex(r => r.offsetTop > rows[0].offsetTop);
+    return !View.grid ? 1 : n > 0 ? n : rows.length || 1;
   },
   targets() {
     return Files.sel.size ? [...Files.sel] : this.focused() ? [this.focused()] : [];
@@ -1625,16 +1764,14 @@ const Keys = {
     if (!rows.length) return;
     const i = rows.indexOf(document.activeElement?.closest?.(".frow"));
     const next = rows[Math.max(0, Math.min(rows.length - 1, i < 0 ? (step > 0 ? 0 : rows.length - 1) : i + step))];
-    if (extend && Files.writable) {
-      for (const r of [rows[i], next]) if (r) Files.sel.add(r.dataset.go || r.dataset.file);
+    if (extend && Files.canPick) {
+      for (const r of [rows[i], next]) if (r) Files.pick(r.dataset.go || r.dataset.file, true);
       Files.renderList();
-      this.rows()
-        .find(r => (r.dataset.go || r.dataset.file) === (next.dataset.go || next.dataset.file))
-        ?.focus();
-      return;
+      return this.focus(next.dataset.go || next.dataset.file);
     }
     next.focus();
     next.scrollIntoView({ block: "nearest" });
+    if (next.dataset.file && Side.path) Side.soon(next.dataset.file, next.dataset.m ?? Files.m.id);
   },
   setClip(mode) {
     const paths = this.targets();
@@ -1674,17 +1811,18 @@ const Keys = {
       "On the Files page, when you're not typing in a box.",
       "",
       `<div class="p-18 pt-4"><table class="keys">
-      ${k(["↑", "↓"], "Move between files")}${k(["Shift", "↑ ↓"], "Select as you go")}${k(["Enter"], "Open a folder or file")}
+      ${k(["↑", "↓"], "Move between files (← and → too, in the picture view)")}${k(["Shift", "↑ ↓"], "Select as you go")}${k(["Enter"], "Open a folder or file")}
       ${k(["Backspace"], "Up one folder")}${k(["Space"], "Select or unselect")}${k(["Ctrl", "A"], "Select everything shown")}
       ${k(["Esc"], "Clear the selection or search")}${k(["/"], "Filter or search")}${k(["F2"], "Rename")}${k(["Delete"], "Move to the Bin")}
       ${k(["Ctrl", "C"], "Copy")}${k(["Ctrl", "X"], "Cut (to move)")}${k(["Ctrl", "V"], "Paste here")}
-      ${k(["Shift", "N"], "New folder")}${k(["U"], "Upload files")}${k(["?"], "This list")}
-      </table><p class="st-note">On a Mac, use ⌘ instead of Ctrl. Hold Ctrl (or Alt) while dragging to copy rather than move.</p></div>`,
+      ${k(["Ctrl", "Z"], "Undo the last delete")}${k(["Shift", "N"], "New folder")}${k(["U"], "Upload files")}${k(["?"], "This list")}
+      </table><p class="st-note">On a Mac, use ⌘ instead of Ctrl. Click a file to see it beside the list, double-click to open it, and right-click for everything you can do with it. Hold Ctrl or Shift while clicking to pick several. Hold Ctrl (or Alt) while dragging to copy rather than move.</p></div>`,
     );
   },
 };
 document.addEventListener("keydown", e => {
   if (currentView !== "files" || document.querySelector("dialog[open]") || !$("#drawer").hidden) return;
+  if ($(".files").classList.contains("show-tree")) return;
   if (e.target.closest?.("input, textarea, select, [contenteditable]")) return;
   const mod = e.ctrlKey || e.metaKey,
     k = e.key;
@@ -1694,14 +1832,17 @@ document.addEventListener("keydown", e => {
   };
   if (k === "ArrowDown" && !mod) {
     done();
-    Keys.move(1, e.shiftKey);
+    Keys.move(Keys.across(), e.shiftKey);
+  } else if ((k === "ArrowRight" || k === "ArrowLeft") && View.grid && !mod && !e.altKey) {
+    done();
+    Keys.move(k === "ArrowRight" ? 1 : -1, e.shiftKey);
   } else if (k === "ArrowUp" && e.altKey) {
     done();
     const up = Files.current.split("/").slice(0, -1).join("/");
     if (up) Files.list(up);
   } else if (k === "ArrowUp" && !mod) {
     done();
-    Keys.move(-1, e.shiftKey);
+    Keys.move(-Keys.across(), e.shiftKey);
   } else if (k === "Home" && !mod) {
     done();
     Keys.rows()[0]?.focus();
@@ -1716,24 +1857,27 @@ document.addEventListener("keydown", e => {
   } else if (k === " " && !mod && Files.canPick) {
     const f = Keys.focused();
     if (!f) return;
+    if (e.target.closest("button")) return; // Space on a row's own button presses it
     done();
-    Files.sel.has(f) ? Files.sel.delete(f) : Files.sel.add(f);
+    Files.pick(f);
     Files.renderList();
-    Keys.rows()
-      .find(r => (r.dataset.go || r.dataset.file) === f)
-      ?.focus();
+    Keys.focus(f);
   } else if (mod && k.toLowerCase() === "a" && Files.canPick) {
     done();
-    Files.rows().forEach(x => Files.sel.add(x.path));
-    Files.renderList();
+    Files.act("all");
+  } else if (mod && k.toLowerCase() === "z" && !e.shiftKey && Undo.last) {
+    done();
+    Undo.back();
   } else if (k === "Escape") {
     if (Files.search) {
       done();
       clearSearch();
-    } else if (Files.sel.size) {
+    } else if (Files.picking || Files.sel.size) {
       done();
-      Files.sel.clear();
-      Files.renderList();
+      Files.act("clear");
+    } else if (Side.path) {
+      done();
+      Side.close();
     }
   } else if (k === "/" && !mod) {
     done();
@@ -1745,18 +1889,11 @@ document.addEventListener("keydown", e => {
   else if (k === "F2") {
     done();
     const t = Keys.targets();
-    if (t.length === 1) {
-      Files.sel = new Set(t);
-      Files.act("rename");
-    }
+    if (t.length === 1) Files.act("rename", t);
   } else if (k === "Delete") {
     done();
     const t = Keys.targets();
-    if (t.length) {
-      Files.sel = new Set(t);
-      Files.renderSel();
-      Files.act("delete");
-    }
+    if (t.length) Files.act("delete", t);
   } else if (mod && k.toLowerCase() === "c") {
     done();
     Keys.setClip("copy");
@@ -1859,59 +1996,4 @@ $("#drawer").addEventListener("change", e => {
 $("#drawer").addEventListener("click", e => {
   const b = e.target.closest("[data-tr]");
   if (b) Trash.act(b.dataset.tr);
-});
-$("#f-size").addEventListener("click", async e => {
-  const b = e.target;
-  b.disabled = true;
-  b.textContent = "Measuring…";
-  try {
-    const r = await api(fapi(`/api/files/dirsize?path=${encodeURIComponent(Files.current)}`));
-    b.textContent = `${fmtBytes(r.bytes)}${r.partial ? "+" : ""}`;
-    b.title = r.partial ? "Some items couldn't be read, so the real size is larger." : "";
-  } catch (err) {
-    b.textContent = "Folder size";
-    alertBanner(`Couldn't measure folder: ${err.message}`);
-  }
-  b.disabled = false;
-});
-
-// On a phone the Files toolbar keeps the search, Folders and Upload; everything else is under More.
-const FMore = {
-  open() {
-    const menu = $("#f-more-menu");
-    // whatever the toolbar isn't showing at this width: a few things on a computer, most of them on a phone
-    const phone = matchMedia("(max-width: 820px)").matches;
-    const items = $$("#view-files .pane-head .fx-more").filter(
-      b =>
-        !b.hidden && !b.closest("[hidden]") && b.offsetParent === null && !(phone && b.classList.contains("fx-desk")),
-    );
-    menu.innerHTML = items
-      .map(
-        b =>
-          `<button type="button" role="menuitem" data-more="${esc(b.id || b.dataset.fx)}">${esc(b.textContent.trim())}</button>`,
-      )
-      .join("");
-    menu.hidden = false;
-    $("#f-more").setAttribute("aria-expanded", "true");
-  },
-  close() {
-    $("#f-more-menu").hidden = true;
-    $("#f-more").setAttribute("aria-expanded", "false");
-  },
-};
-$("#f-more").addEventListener("click", e => {
-  e.stopPropagation();
-  $("#f-more-menu").hidden ? FMore.open() : FMore.close();
-});
-$("#f-more-menu").addEventListener("click", e => {
-  const b = e.target.closest("[data-more]");
-  if (!b) return;
-  FMore.close();
-  const key = b.dataset.more,
-    real =
-      $(`#view-files .pane-head #${CSS.escape(key)}`) || $(`#view-files .pane-head [data-fx="${CSS.escape(key)}"]`);
-  real?.click();
-});
-document.addEventListener("click", e => {
-  if (!e.target.closest(".fmore-wrap")) FMore.close();
 });

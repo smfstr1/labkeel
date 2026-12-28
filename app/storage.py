@@ -243,6 +243,7 @@ def _parse_smart(j, limits=None):
         "power_on_hours": (j.get("power_on_time") or {}).get("hours"),
         "power_cycles": j.get("power_cycle_count"),
         "rotation": j.get("rotation_rate"),
+        "form_factor": (j.get("form_factor") or {}).get("name"),
     }
     nv = j.get("nvme_smart_health_information_log")
     if nv:

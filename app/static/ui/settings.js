@@ -1,4 +1,4 @@
-// LabKeel dashboard — settings.js (14 of 17; index.html loads them in order).
+// LabKeel dashboard — settings.js (15 of 18; index.html loads them in order).
 // The Settings page: the form and saving, security, the activity log, signing out, and LabKeel updating
 // itself.
 "use strict";
@@ -163,6 +163,7 @@ const Settings = {
     Passkeys.load();
     AppIcon.load();
     SelfUpdate.load();
+    $("#st-power").innerHTML = powerParts(S.sys?.power);
     try {
       const d = await api("/api/settings");
       this.data = d;
@@ -183,7 +184,7 @@ const Settings = {
       }
       if (el.type === "checkbox") el.checked = !!v;
       else if (el.hasAttribute("data-bool")) el.value = String(!!v);
-      else if (el.name === "power.price" || el.name === "power.rest_w") el.value = v ? String(v) : "";
+      else if (el.name === "power.price") el.value = v ? String(v) : "";
       else if (v != null) el.value = String(v);
     }
     this.renderPauseList(s.drivecare.pause_containers || []);

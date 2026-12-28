@@ -2,9 +2,7 @@
 GPU and power readings, and the history behind the Overview charts.
 
 GPUs:    NVIDIA cards via the host's nvidia-smi, kept running in loop mode (one process, a reading every 5 s).
-Power:   what the hardware reports about itself: CPU package and memory (Intel/AMD RAPL energy counters)
-         plus each GPU's own power draw. Drives, fans, the motherboard and the power supply's losses
-         aren't measurable from software; Settings has an allowance for "the rest of the machine".
+Power:   what each part of the machine is drawing, measured or estimated (see power.py).
 History: SQLite in the data folder. One-minute averages for 2 days, ten-minute averages for 35 days.
 """
 import os
@@ -15,19 +13,18 @@ import sys
 import threading
 import time
 from collections import deque
-from pathlib import Path
 
 import psutil
 from fastapi import APIRouter, Query
 
 import containers
-import env
+import power as hardware  # `power` here is the latest reading
 
 router = APIRouter()
-POWERCAP = Path(env.text("LABKEEL_POWERCAP_DIR", "/sys/class/powercap"))
 GPU_INTERVAL_MS = 5000
 GPU_STALE = 15  # seconds without a new line from nvidia-smi before a reading stops counting
 SAMPLE_EVERY = 5  # seconds
+RESCAN_EVERY = 600  # seconds between looks for hardware that has changed
 
 
 def M():
@@ -153,67 +150,11 @@ def gpu_loop():
 
 
 # --------------------------------------------------------------------------- power
-power = {"available": None, "total": None, "measured": None, "cpu": None, "dram": None, "gpu": None, "rest": 0.0,
-         "sources": [], "updated": 0}
-
-
-def rapl_zones(root=POWERCAP):
-    """[(path, kind, max_energy_uj)] for the zones to add up. kind is 'cpu', 'dram' or 'psys'."""
-    zones = []
-    try:
-        entries = sorted(root.glob("intel-rapl:*"))
-    except OSError:
-        return []
-    for z in entries:
-        try:
-            name = (z / "name").read_text().strip()
-            maxr = int((z / "max_energy_range_uj").read_text().strip())
-            int((z / "energy_uj").read_text().strip())  # readable?
-        except (OSError, ValueError):
-            continue
-        top = z.name.count(":") == 1
-        if name == "psys":
-            zones.append((z, "psys", maxr))
-        elif top and name.startswith("package"):
-            zones.append((z, "cpu", maxr))
-        elif name == "dram":  # DRAM isn't included in the package figure
-            zones.append((z, "dram", maxr))
-    if any(k == "psys" for _, k, _ in zones):  # platform zone covers package + memory
-        zones = [z for z in zones if z[1] == "psys"]
-    return zones
-
-
-class EnergyMeter:
-    """Turns RAPL energy counters (microjoules, wrapping) into watts."""
-
-    def __init__(self, zones):
-        self.zones = zones
-        self.prev = {}
-
-    def read(self):
-        """Watts per kind of zone ({'cpu': 41.2, 'dram': 3.1}) since the last call. The first call only primes
-        the counters."""
-        out, now = {}, time.monotonic()
-        for path, kind, maxr in self.zones:
-            try:
-                e = int((path / "energy_uj").read_text().strip())
-            except (OSError, ValueError):
-                continue
-            p = self.prev.get(path)
-            self.prev[path] = (now, e)
-            if not p or now <= p[0]:
-                continue
-            de = e - p[1]
-            if de < 0:
-                de += maxr  # counter wrapped
-            w = de / 1e6 / (now - p[0])
-            if 0 <= w < 5000:  # ignore nonsense after suspend etc.
-                out[kind] = out.get(kind, 0.0) + w
-        return out
+power = {"available": None, "total": None, "measured": None, "parts": []}  # the latest reading, from power.py
 
 
 def _settings():
-    """Settings → Power: the allowance for the rest of the machine, and the electricity price."""
+    """Settings → Power use: the electricity price and its currency."""
     try:
         return U()._settings_now().get("power", {})
     except Exception:
@@ -223,7 +164,7 @@ def _settings():
 # --------------------------------------------------------------------------- history store
 # Only what the charts draw. Older versions also kept temperatures and more, which age out of
 # the database by themselves (2 days for one-minute rows, 35 for ten-minute ones); this skips them meanwhile.
-WANTED = "(k IN ('p_meas', 'cpu', 'mem', 'n_rx_bps', 'n_tx_bps') OR k GLOB 'g[0-9]*_util')"
+WANTED = "(k IN ('p_total', 'p_meas', 'cpu', 'mem', 'n_rx_bps', 'n_tx_bps') OR k GLOB 'g[0-9]*_util')"
 RANGES = {"hour": (3600, 60, "m1"), "day": (86400, 300, "m1"), "week": (7 * 86400, 1800, "m10"), "month": (30 * 86400, 7200, "m10")}
 _db = None
 _db_lock = threading.Lock()
@@ -241,6 +182,12 @@ def db():
         c.execute("CREATE TABLE IF NOT EXISTS m1 (k TEXT NOT NULL, t INTEGER NOT NULL, v REAL NOT NULL, PRIMARY KEY (k, t)) WITHOUT ROWID")
         c.execute("CREATE TABLE IF NOT EXISTS m10 (k TEXT NOT NULL, t INTEGER NOT NULL, v REAL NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (k, t)) WITHOUT ROWID")
         c.execute("CREATE TABLE IF NOT EXISTS gaps (start REAL NOT NULL, end REAL NOT NULL, kind TEXT NOT NULL, detail TEXT)")
+        # Before 0.5.4 only the measured watts were kept, with an allowance added when they were shown. Give those
+        # rows a total too (once), so past figures stay as they were. They age out within 35 days.
+        for t, cols in (("m1", ""), ("m10", ", n")):
+            if not c.execute(f"SELECT 1 FROM {t} WHERE k = 'p_total' LIMIT 1").fetchone():  # nosec B608
+                c.execute(f"INSERT INTO {t} (k, t, v{cols}) SELECT 'p_total', t, v + ?{cols} FROM {t} WHERE k = 'p_meas'",  # nosec B608
+                          (float(_settings().get("rest_w") or 0),))
         c.commit()
         _db = c
     return _db
@@ -318,38 +265,28 @@ recorder = Recorder()
 def sample_loop():
     """Background thread: power readings, and a sample of CPU, memory, power and GPU load for the history, every
     5 s (faster while a page is open)."""
-    meter = EnergyMeter(rapl_zones())
-    meter.read()  # prime the counters
-    last_zone_scan = last = time.time()
+    machine = hardware.Machine()
+    machine.read()  # the first call only starts the counters
+    last_scan = last = time.time()
     while True:
         time.sleep(M().live_interval(SAMPLE_EVERY))
         try:
             now = time.time()
             weight, last = min(now - last, 3 * SAMPLE_EVERY), now
             _gpu_retune()
-            if not meter.zones and now - last_zone_scan > 600:  # powercap can appear after boot
-                meter, last_zone_scan = EnergyMeter(rapl_zones()), now
-                meter.read()
-            parts = meter.read()
             gpus = fresh_gpus(now)
-            gpu_w = sum(g["power"] for g in gpus if g.get("power") is not None) if any(g.get("power") is not None for g in gpus) else None
-            cpu_w = parts.get("psys", parts.get("cpu"))
-            dram_w = None if "psys" in parts else parts.get("dram")
-            measured_parts = [x for x in (cpu_w, dram_w, gpu_w) if x is not None]
-            rest = float(_settings().get("rest_w") or 0)
-            sources = (["CPU and memory (platform)"] if "psys" in parts else
-                       [s for s, v in (("CPU", cpu_w), ("Memory", dram_w)) if v is not None]) + (["GPUs"] if gpu_w is not None else [])
-            measured = sum(measured_parts) if measured_parts else None
-            power.update(available=measured is not None, measured=measured, cpu=cpu_w, dram=dram_w, gpu=gpu_w, rest=rest,
-                         total=(measured + rest) if measured is not None else None, sources=sources, updated=now)
+            power.update(machine.read(gpus, M()._drives["items"]))
             # only what the Overview charts draw is kept: power, CPU, memory, network (bytes a second) and each GPU's load
             cur = M()._sys.get("current") or {}
             net = cur.get("network") or {}
             values = {"cpu": (cur.get("cpu") or {}).get("percent"), "mem": (cur.get("memory") or {}).get("percent"),
-                      "p_meas": measured, "n_rx_bps": net.get("rx_rate"), "n_tx_bps": net.get("tx_rate")}
+                      "p_total": power["total"], "p_meas": power["measured"], "n_rx_bps": net.get("rx_rate"), "n_tx_bps": net.get("tx_rate")}
             for g in gpus:
                 values[f"g{g['index']}_util"] = g.get("util")
             recorder.add(now, values, weight)
+            if now - last_scan > RESCAN_EVERY:  # a card or sensor may have appeared since
+                machine, last_scan = hardware.Machine(), now
+                machine.read()
         except Exception as e:  # keep sampling no matter what
             print("metrics sampler error:", e, flush=True)
 
@@ -507,7 +444,7 @@ def live():
     items = fresh_gpus()
     err = gpu["error"] or (None if items or not gpu["available"] else "Waiting for a reading from nvidia-smi")
     return {"gpu": {"available": gpu["available"], "items": [{k: v for k, v in g.items() if k != "t"} for g in items], "error": err},
-            "power": {k: power[k] for k in ("available", "total", "measured", "cpu", "dram", "gpu", "rest", "sources")}}
+            "power": dict(power)}
 
 
 # --------------------------------------------------------------------------- what's using the machine
@@ -619,11 +556,11 @@ def api_history(range: str = Query("day", pattern="^(hour|day|week|month)$")):
         if table == "m1":
             # WANTED is a fixed string in this file, never anything from a request
             rows = c.execute("SELECT k, (t / ?) * ? AS b, AVG(v), MAX(v) FROM m1 WHERE t >= ? AND " + WANTED + " GROUP BY k, b ORDER BY b", (step, step, start)).fetchall()  # nosec B608
-            e = c.execute("SELECT COUNT(*), SUM(v), MAX(v), MIN(t) FROM m1 WHERE k = 'p_meas' AND t >= ?", (start,)).fetchone()
+            e = c.execute("SELECT COUNT(*), SUM(v), MAX(v), MIN(t) FROM m1 WHERE k = 'p_total' AND t >= ?", (start,)).fetchone()
             minutes, wsum, wmax = e[0] or 0, e[1] or 0.0, e[2]
         else:
             rows = c.execute("SELECT k, (t / ?) * ? AS b, SUM(v * n) / SUM(n), MAX(v) FROM m10 WHERE t >= ? AND " + WANTED + " GROUP BY k, b ORDER BY b", (step, step, start)).fetchall()  # nosec B608
-            e = c.execute("SELECT SUM(n), SUM(v * n), MAX(v), MIN(t) FROM m10 WHERE k = 'p_meas' AND t >= ?", (start,)).fetchone()
+            e = c.execute("SELECT SUM(n), SUM(v * n), MAX(v), MIN(t) FROM m10 WHERE k = 'p_total' AND t >= ?", (start,)).fetchone()
             minutes, wsum, wmax = e[0] or 0, e[1] or 0.0, e[2]
         oldest = c.execute("SELECT MIN(t) FROM m1").fetchone()[0]
         oldest10 = c.execute("SELECT MIN(t) FROM m10").fetchone()[0]
@@ -631,19 +568,14 @@ def api_history(range: str = Query("day", pattern="^(hour|day|week|month)$")):
     for k, b, avg, mx in rows:
         series.setdefault(k, []).append([b, round(avg, 3), round(mx, 3)])
     st = _settings()
-    rest = float(st.get("rest_w") or 0)
     price = float(st.get("price") or 0)
-    if rest:  # the allowance applies to the whole history, so changing it re-calibrates past figures too
-        series["p_total"] = [[t, round(v + rest, 3), round(m + rest, 3)] for t, v, m in series.get("p_meas", [])]
-    else:
-        series["p_total"] = series.get("p_meas", [])
-    kwh = (wsum + minutes * rest) / 60 / 1000
-    avg_w = (wsum / minutes + rest) if minutes else None
+    kwh = wsum / 60 / 1000
+    avg_w = wsum / minutes if minutes else None
     summary = {"minutes": minutes, "kwh": round(kwh, 4), "avg_w": round(avg_w, 2) if avg_w is not None else None,
-               "peak_w": round(wmax + rest, 2) if wmax is not None else None,
+               "peak_w": round(wmax, 2) if wmax is not None else None,
                "cost": round(kwh * price, 4) if price else None,
                "month_cost": round(avg_w * 730 / 1000 * price, 2) if price and avg_w is not None else None,
-               "price": price or None, "currency": st.get("currency", "£"), "rest_w": rest}
+               "price": price or None, "currency": st.get("currency", "£")}
     gpus = [{"index": g["index"], "name": g["name"]} for g in gpu["items"]]
     # data moved in the range: each bucket's average rate times its length
     moved = {k: round(sum(v for _, v, _ in series.get(k, [])) * step) for k in ("n_rx_bps", "n_tx_bps")}

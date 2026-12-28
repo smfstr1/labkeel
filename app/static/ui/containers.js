@@ -1,4 +1,4 @@
-// LabKeel dashboard — containers.js (4 of 17; index.html loads them in order).
+// LabKeel dashboard — containers.js (4 of 18; index.html loads them in order).
 // The Containers page: the list grouped by app, its Filter menu, update badges, bulk and whole-app actions,
 // the side drawer, a container's logs, start/stop/restart/remove, and toast messages.
 "use strict";
@@ -885,15 +885,28 @@ const SelfSplash = {
 };
 
 let toastTimer = null;
-function toast(msg, kind = "") {
+// A moment's message at the bottom. action: {label, run} adds a button, and it stays up longer, and for as long
+// as the pointer or keyboard is on it.
+function toast(msg, kind = "", action = null) {
   const t = $("#toast");
   t.className = `toast ${kind}`;
   t.textContent = msg;
+  if (action) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = action.label;
+    b.addEventListener("click", () => {
+      t.hidden = true;
+      action.run();
+    });
+    t.append(b);
+  }
   t.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    t.hidden = true;
-  }, 5000);
+  const wait = () => {
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (t.matches(":hover, :focus-within") ? wait() : (t.hidden = true)), action ? 10000 : 5000);
+  };
+  wait();
 }
 
 /* ---------- storage view ---------- */

@@ -194,7 +194,7 @@ def api_discover():
     return {"machine": machine(), "pools": storage._storage_raw()["pools"], "raid": raid(),
             "drives": [{k: d.get(k) for k in ("device", "model", "capacity", "kind", "temp", "status", "pools", "mounts", "label")}
                        for d in drives],
-            "services": found_services(), "services_saved": U()._read(FILE, None) is not None, "switches": switches()}
+            "power": dict(metrics.power), "services": found_services(), "services_saved": U()._read(FILE, None) is not None, "switches": switches()}
 
 
 @router.post("/api/discover/services")

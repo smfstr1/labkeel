@@ -40,7 +40,7 @@ DEFAULTS = {
                "containers": True, "services": True, "restarts": True, "slow": True, "slow_secs": 10, "updates": True, "servers": True,
                "quiet": False, "quiet_start": "23:00", "quiet_end": "07:00"},
     "cleanup": {"enabled": False, "weekday": 6, "time": "03:30"},
-    "power": {"rest_w": 0, "price": 0, "currency": "£"},
+    "power": {"price": 0, "currency": "£"},
     "display": {"refresh_ms": 2000, "tiles": None, "chart": "auto"},  # tiles: None = the default set
     "updates": {"enabled": True, "hours": 6},   # look for newer container images (see updates.py)
     "drivecare": {"reminder_hours": 12, "auto_replace": False, "hold_restarts": True, "pause_containers": [],
@@ -792,8 +792,7 @@ def _clean(body, cur):
                      "quiet_start": _hhmm(a["quiet_start"], cur["alerts"]["quiet_start"]),
                      "quiet_end": _hhmm(a["quiet_end"], cur["alerts"]["quiet_end"])}
     pw = {**cur["power"], **(body.get("power") or {})}
-    out["power"] = {"rest_w": max(0.0, min(2000.0, float(pw["rest_w"] or 0))),
-                    "price": max(0.0, min(10.0, float(pw["price"] or 0))),
+    out["power"] = {"price": max(0.0, min(10.0, float(pw["price"] or 0))),
                     "currency": pw["currency"] if pw["currency"] in ("£", "€", "$", "") else "£"}
     dp = {**cur["display"], **(body.get("display") or {})}
     tiles = dp.get("tiles")
@@ -926,7 +925,7 @@ def api_put_settings(request: Request, body: dict = Body(...)):
     if new["plex"] != cur["plex"]:
         changes.append("updated the Plex connection")
     if new["power"] != cur["power"]:
-        changes.append("updated the power estimate")
+        changes.append("updated the electricity price")
     if new["updates"] != cur["updates"]:
         u = new["updates"]
         changes.append(f"checking for container updates every {u['hours']} hour{'s' if u['hours'] != 1 else ''}"

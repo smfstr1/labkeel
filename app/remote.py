@@ -304,7 +304,9 @@ async def api_remote(sid: str, rest: str, request: Request):
     # only a file itself can be anything but JSON (browse.api_file_raw has already made scripts plain text).
     hdrs["content-security-policy"] = "sandbox"
     hdrs["x-content-type-options"] = "nosniff"
-    if path != "/api/files/raw":
+    if path == "/api/files/thumb" and hdrs.get("content-type") == "image/webp":
+        hdrs["cache-control"] = "private, max-age=86400"
+    elif path != "/api/files/raw":
         hdrs["content-type"] = "application/json"
     if "content-length" in hdrs:
         try:

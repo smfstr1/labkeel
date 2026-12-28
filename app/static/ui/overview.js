@@ -1,4 +1,4 @@
-// LabKeel dashboard — overview.js (3 of 17; index.html loads them in order).
+// LabKeel dashboard — overview.js (3 of 18; index.html loads them in order).
 // The Overview page: the live tiles, sparklines, attention list, busiest programs, GPUs, power, and the
 // history charts (drawn as SVG).
 "use strict";
@@ -737,17 +737,27 @@ function renderPowerNow() {
   }
   const [v, u] = fmtW(p.total).split(" ");
   $("#pw-now").innerHTML = `${esc(v)}<small>${esc(u)}</small>`;
-  const parts = [
-    ["CPU", p.cpu],
-    ["Memory", p.dram],
-    ["GPUs", p.gpu],
-    ["Rest of machine", p.rest || null],
-  ].filter(([, w]) => w != null);
+  const guessed = p.parts.some(x => !x.measured);
   $("#pw-break").innerHTML =
-    parts.map(([n, w]) => `<span>${n} <b>${fmtW(w)}</b></span>`).join("") +
-    (p.rest
-      ? ""
-      : `<span>Drives, fans and power-supply losses aren't included. <a href="#settings:server">Add an allowance</a></span>`);
+    p.parts
+      .map(x => `<span title="${esc(x.detail)}">${esc(x.name)} <b>${x.measured ? "" : "≈ "}${fmtW(x.w)}</b></span>`)
+      .join("") +
+    (guessed
+      ? `<span>≈ estimated from the hardware found. <a href="#settings:server">See what was found</a></span>`
+      : "");
+}
+
+// Every part of the machine that uses power, what was found, and whether its figure is measured or estimated.
+// For Settings and the set-up page.
+function powerParts(p) {
+  if (!p?.available)
+    return `<div class="li muted">${p?.available === false ? "This machine doesn't report its power use." : "Taking the first reading…"}</div>`;
+  return p.parts
+    .map(
+      x => `<div class="li"><span class="grow"><b>${esc(x.name)}</b>${x.detail ? `<br><span class="muted fs-13">${esc(x.detail)}</span>` : ""}</span>
+        ${x.w == null ? "" : `<span class="tag${x.measured ? " good" : ""}">${x.measured ? "Measured" : "Estimated"}</span>`}<span class="end">${fmtW(x.w)}</span></div>`,
+    )
+    .join("");
 }
 
 // The two charts on the Overview (power; CPU and memory or GPU load) over an hour, day, week or month
@@ -833,6 +843,14 @@ function renderHistory() {
           : "",
       ].join("")
     : `<span>No power readings in ${RL} yet.</span>`;
+  // the total, and under it the part that came from sensors (left out when that's all of it)
+  const total = d.series.p_total || [],
+    sensed = d.series.p_meas || [];
+  const lines = [{ name: "Total", color: cssVar("--s1"), area: true, points: total }];
+  if (sensed.some((q, i) => total[i] && total[i][1] - q[1] > 0.5))
+    lines.push({ name: "Sensors", color: cssVar("--muted"), points: sensed }); // a neutral line stands out in every theme
+  $("#pw-legend").innerHTML =
+    lines.length > 1 ? lines.map(x => `<span><i style="background:${x.color}"></i>${esc(x.name)}</span>`).join("") : "";
   drawChart($("#ch-power"), {
     range: d.range,
     start: d.start,
@@ -842,7 +860,7 @@ function renderHistory() {
     fmt: v => fmtW(v),
     afmt: v => `${Math.round(v)} W`,
     gaps,
-    series: [{ name: "Power", color: cssVar("--s1"), area: true, points: d.series.p_total || [] }],
+    series: lines,
   });
   // GPUs, or CPU and memory when there's no GPU
   const gpus = d.gpus || [],
@@ -1205,11 +1223,12 @@ function renderPowerTile(p) {
   }
   const [v, u] = fmtW(p.total).split(" ");
   $("#ov-pw").innerHTML = `${esc(v)}<small>${esc(u)}</small>`;
-  const parts = [
-    ["CPU", p.cpu],
-    ["GPUs", p.gpu],
-  ].filter(([, w]) => w != null);
-  $("#ov-pw-sub").textContent = parts.map(([n, w]) => `${n} ${fmtW(w)}`).join(" · ");
+  // the two biggest parts; the card below has them all
+  const top = p.parts.filter(x => x.w != null).sort((a, b) => b.w - a.w);
+  $("#ov-pw-sub").textContent = top
+    .slice(0, 2)
+    .map(x => `${x.name} ${fmtW(x.w)}`)
+    .join(" · ");
   // the server keeps the last few minutes, like the other cards, so the line survives a reload
   const ph = S.hist.filter(h => h.pw != null);
   spark(

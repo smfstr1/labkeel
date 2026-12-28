@@ -1,4 +1,4 @@
-// LabKeel dashboard — setup.js (15 of 17; index.html loads them in order).
+// LabKeel dashboard — setup.js (16 of 18; index.html loads them in order).
 // The set-up page (#setup): what LabKeel found on this machine, in four steps. It opens straight after the first
 // account is made, and from Settings → General. Looking changes nothing; only the Services step (when you go on
 // from it) and the switches (after you review them) do.
@@ -74,10 +74,18 @@ const Setup = {
       c => `<div class="sec-row"><span class="dot ${c.state === "info" ? "" : c.state}" aria-hidden="true"></span>
         <div><b>${esc(c.name)}:</b> ${esc(c.found)}${c.note ? `<p>${esc(c.note)}</p>` : ""}</div></div>`,
     );
-    return this.section(
-      "This machine",
-      "What LabKeel found here. Nothing has been changed.",
-      `<div class="sec-list">${rows.join("")}</div>`,
+    return (
+      this.section(
+        "This machine",
+        "What LabKeel found here. Nothing has been changed.",
+        `<div class="sec-list">${rows.join("")}</div>`,
+      ) +
+      this.section(
+        "Power use",
+        "What each part draws now, worked out from the hardware found. There's nothing to fill in.",
+        `<div class="list">${powerParts(this.data.power)}</div>
+      <p class="st-note">Add your electricity price in <a href="#settings:server">Settings → Restarts and power</a> to see what it costs.</p>`,
+      )
     );
   },
 
