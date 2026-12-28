@@ -130,4 +130,5 @@ def test_overview_cards_and_wording():
     assert "Measured:" not in ov and "pwHist" not in ov                          # the Power line comes from the server
     assert "h.pw" in ov and "pw: h.pw" in (UI / "ui" / "core.js").read_text()
     assert "Containers are grouped by" not in html and "ZFS keeps recently" not in html
-    assert ">Non-RAID drives</h2>" in html and "Other drives" not in (UI / "ui" / "storage.js").read_text()
+    st = (UI / "ui" / "storage.js").read_text()
+    assert '"Non-RAID drives"' in st and "Other drives" not in st

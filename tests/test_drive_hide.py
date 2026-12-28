@@ -123,7 +123,6 @@ def test_an_unreadable_drive_that_is_mounted_is_known_to_be_in_use(monkeypatch):
 # --------------------------------------------------------------------------- the page
 def test_the_page_offers_it_only_for_drives_nothing_uses():
     js = (UI / "ui" / "storage.js").read_text()
-    assert "showUse && driveRemovable(x)" in js and 'data-hide="' in js and 'id="dd-hide"' in js
+    assert "x && driveRemovable(x) ?" in js and 'data-dp="hide"' in js
     assert "Nothing on the drive is touched" in js and "data-unhide" in js
     assert 'id="s-hidden"' in (UI / "index.html").read_text()
-    assert ".dt-remove" in (UI / "ui" / "app.css").read_text()

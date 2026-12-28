@@ -57,7 +57,7 @@ control of the server. See [SECURITY.md](SECURITY.md) for how it's protected.
 
 >
 
-![The Storage page: a ZFS pool's four drives, then the boot drive and two hard drives](images/storage.png)
+![The Storage page: pools and their drives in a list, with the chosen pool's space beside it](images/storage.png)
 **Storage**: pools and drive health, with a warning before a drive fails
 
 >

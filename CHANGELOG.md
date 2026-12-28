@@ -1,5 +1,72 @@
 # Changelog
 
+## 0.5.7-alpha
+
+### Added
+
+- **See which folders fill a pool.** Folders kept straight in a pool, such as Movies and TV Shows, were lumped together as
+  "Loose files". Storage → a pool → What's using it now lists the biggest by name, each with its size and colour. LabKeel
+  adds them up in the background at the lowest priority, keeps the result for six hours, and has **Measure again**. If one
+  folder holds nearly everything, you see what's inside it instead.
+- **Rename datasets and folders.** Select the pen beside one in What's using it, or **Rename** in a dataset's details. As with
+  pools, only the name LabKeel shows changes. The real folder stays where it is, so Plex and everything else carry on.
+
+### Changed
+
+- **"Loose files" has clearer names:** "Other files" beside the folders, or "Files not in a dataset" before they've been measured.
+- **Dataset names have more room** in the Datasets tab.
+
+### Fixed
+
+- **A pool's buttons vanished** (Take a snapshot, Check for errors and ⋯) after switching from one pool to another.
+
+### Security
+
+- **Folder names are only shown to admins,** like the Files page. View-only accounts see one total.
+
+## 0.5.6-alpha
+
+The Storage page, rebuilt: pools and drives in a list on the left, and everything about the one you choose on the right.
+
+### Added
+
+- **Pools that open to show their drives.** Select a pool and its drives slide out underneath; select it again to
+  close it. Every pool does this, including new ones. LabKeel remembers which are open, and a pool with a problem starts
+  open. If your device is set to reduce motion, they open at once.
+- **Warning triangles.** Red at the end of a drive that has failed and needs replacing, amber for one that needs attention.
+  The pool has one too, so a closed pool can't hide a problem.
+- **Step-by-step drive replacement:** find the right drive (its serial number is in large type), swap it, choose the new
+  one, and follow the rebuild. It recommends the safer way when there's a free slot.
+- **One + button** for a new pool, adding drives to a pool, importing a pool, replacing a drive and looking for new drives.
+  **New pool** is now a guide in three steps.
+- **Disband a pool,** from its ⋯ menu. LabKeel looks inside first, and says what will be lost and which apps are using it.
+- **Give a pool your own name.** Select its name to change it. Only what LabKeel shows changes: the pool's ZFS name and its
+  folders stay as they are, so apps such as Plex and Immich, shares and backups carry on as before. Alerts give both names.
+- **What's using the space,** as one coloured bar for each pool, with a line for each dataset and one for snapshots.
+
+### Changed
+
+- **A pool's page is part of the Storage page.** Its actions are under ⋯, and its Maintenance tab is now called Upkeep.
+- **"Destroy" is now "Disband".**
+- **Filesystems and the memory cache** have moved to their own page, at the foot of the list.
+- **Clearer words for a drive that's wearing out:** "Plan to replace this drive soon", with what to do about it.
+
+### Fixed
+
+- **A nearly full pool** wasn't mentioned at the top of the Storage page.
+- **The menu's Storage label** said nothing when ZFS had stopped using a drive whose own health check still passed. It now
+  says "1 failed", in red.
+- **On tablets, "1 warning"** ran over the edge of the slim menu. It's a dot now, as on a phone.
+- **View-only accounts** were shown some buttons for changing pools, which didn't work for them.
+
+### Security
+
+- **Disbanding a pool with anything in it** needs its name typed, then your password or a passkey every time, even if you
+  gave it a moment ago. One passkey check is good for one pool, for a minute.
+- **An empty pool asks just once,** but the server decides whether it's empty, and checks again as it disbands it. A single
+  file, folder, snapshot or volume counts as data, and so does anything it can't look inside.
+- **A pool that's in use can't be disbanded** until the containers using it are stopped.
+
 ## 0.5.5-alpha
 
 The Files page, made easier to use on a phone, a tablet and a computer.
