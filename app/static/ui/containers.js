@@ -151,7 +151,7 @@ function portLinks(c) {
         const proto = p.container.endsWith("/udp") ? "udp" : "tcp";
         const port = String(p.host).replace(/\D/g, ""); // Docker only reports numbers here; never trust it into a link
         return proto === "tcp"
-          ? `<a href="http://${esc(location.hostname)}:${port}" target="_blank" rel="noopener">${port}</a>`
+          ? `<a href="http://${esc(OnMachine.host())}:${port}" target="_blank" rel="noopener">${port}</a>`
           : `<span class="muted">${port}/udp</span>`;
       })
       .join("") || (c.network_mode === "host" ? `<span class="faint">host net</span>` : `<span class="faint">–</span>`)
@@ -199,7 +199,7 @@ function renderContainers() {
   const keys = [...groups.keys()].sort((a, b) => (a === "Standalone") - (b === "Standalone") || a.localeCompare(b));
   CTable.keys = keys;
   CTable.button();
-  const viewer = document.body.classList.contains("viewer");
+  const viewer = lookOnly();
   let html = `<div class="crow head"><span>Name</span><span>Status</span><span class="c-up">Uptime</span><span class="c-cpu">CPU</span><span class="c-mem">Memory</span><span class="c-net">Network</span><span class="c-ports">Ports</span></div>`;
   let n = 0;
   for (const k of keys) {
@@ -221,7 +221,7 @@ function renderContainers() {
     const acts = viewer
       ? ""
       : !mine.length
-        ? self // the app is LabKeel itself: its own buttons, in red
+        ? self && !ON // the app is LabKeel itself: its own buttons, in red
           ? `<span class="cg-acts">${selfBtn("restart", "Restart", ICON_RESTART)}${selfBtn("stop", "Stop", ICON_STOP)}</span>`
           : ""
         : `<span class="cg-acts">${mine.some(c => c.state !== "running") ? act("start", "Start", ICON_START) : ""}${mine.some(c => c.state === "running") ? act("restart", "Restart", ICON_RESTART) + act("stop", "Stop", ICON_STOP) : ""}</span>`;
@@ -332,7 +332,7 @@ const Updates = {
         ? `In the folder with the <b>${esc(c.project)}</b> compose file: <code>docker compose pull ${esc(c.service)} &amp;&amp; docker compose up -d ${esc(c.service)}</code>`
         : `Pull it with <code>docker pull ${esc(c.image)}</code>, then re-create the container with the same settings.`;
     const button =
-      c.project && c.service && !document.body.classList.contains("viewer")
+      c.project && c.service && !lookOnly()
         ? `<button class="btn primary" type="button" data-ctr-update="${esc(c.name)}">Update now</button>`
         : "";
     return (
@@ -645,7 +645,8 @@ const Logs = {
     const note = Updates.banner(c); // only rewritten when it changes, so it can be selected and copied
     if ($("#drawer-note").innerHTML !== note) $("#drawer-note").innerHTML = note;
     if (ctl.dataset.busy) return;
-    if (document.body.classList.contains("viewer")) {
+    if (lookOnly() || (ON && c.is_self)) {
+      // (its LabKeel agent is how this page reaches it, so that isn't stopped from here)
       ctl.innerHTML = "";
       return;
     }
@@ -754,6 +755,7 @@ const ICON_START = `<svg width="12" height="12" viewBox="0 0 16 16" fill="curren
 
 // players on the game servers this container runs (from the service checks)
 function playersOn(c) {
+  if (ON) return []; // the services are this LabKeel's own
   return (S.services?.items || [])
     .filter(s => s.container && (s.container === c.name || s.container === c.service))
     .map(s => ({ name: s.display || s.name, n: s.status?.info?.players || 0 }))

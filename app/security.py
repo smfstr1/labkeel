@@ -378,6 +378,11 @@ def current_user(request: Request):
     cached = request.scope.get("labkeel.user", _NOBODY)
     if cached is not _NOBODY:
         return cached
+    fw = request.scope.get("labkeel.forwarded")
+    if fw and "role" in fw:  # someone signed in to the LabKeel this machine reports to (machine.py)
+        u = request.scope["labkeel.user"] = {"id": "0" * 16, "name": fw.get("user") or "", "source": "forwarded",
+                                             "role": "admin" if fw["role"] == "admin" else "viewer", "hash": None, "stamp": ""}
+        return u
     if not enabled():
         u = {"id": "0" * 16, "name": "", "role": "admin", "source": "open", "hash": None, "stamp": ""}
     else:
@@ -539,18 +544,50 @@ def passkey_given(request: Request):
             _fresh[key] = now
 
 
+def take_passkey(request: Request):
+    """Whether a passkey was used in the last minute, using it up."""
+    key = _session_key(request)
+    with _lock:
+        given = _fresh.pop(key, 0) if key else 0
+    return given > time.time() - FRESH_FOR
+
+
+def _forwarded_ok(request: Request, enough):
+    """A request sent on by the LabKeel this machine reports to (filesapp.py; never set from outside), which asks its
+    own user for their password. File requests only come once it has. One to manage the machine says whether it has
+    ("confirm": no, yes, or now for a moment ago): if that isn't `enough`, 428 tells that LabKeel to ask."""
+    fw = request.scope.get("labkeel.forwarded")
+    if not fw:
+        return False
+    if "confirm" in fw and fw["confirm"] not in enough:
+        raise HTTPException(428, "Enter your dashboard password to confirm this.")
+    return True
+
+
+def confirmed(request: Request, password):
+    """How sure we are it's them, for a request to another machine (machine.py): "now" (their password came with it,
+    and it's right), "yes" (they gave it in the last 10 minutes) or "no". A wrong password is refused as ever."""
+    u = current_user(request)
+    if not enabled() or (u and u.get("source") == "proxy"):
+        return "now"
+    if password:
+        check_own_password(request, password)
+        elevate(request)
+        return "now"
+    key = _session_key(request)
+    with _lock:
+        return "yes" if key and _elevated.get(key, 0) > time.time() else "no"
+
+
 def confirm_password_now(request: Request, password):
     """Like confirm_password, but asks every time, even if the password was given a moment ago: for erasing a
     pool that has data on it. A passkey counts too, once each time it's used."""
-    if request.scope.get("labkeel.forwarded"):
+    if _forwarded_ok(request, ("now",)):
         return
     u = current_user(request)
     if not enabled() or (u and u.get("source") == "proxy"):
         return
-    key = _session_key(request)
-    with _lock:
-        given = _fresh.pop(key, 0) if key else 0
-    if given > time.time() - FRESH_FOR:
+    if take_passkey(request):
         return
     check_own_password(request, password)
     elevate(request)
@@ -584,8 +621,8 @@ def confirm_password(request: Request, password):
 
     Raises 428 when no password was sent (the page then asks for it and sends the request again),
     403 with X-Password: wrong for a wrong one, and 429 while paused."""
-    if request.scope.get("labkeel.forwarded"):
-        return  # sent on by a LabKeel that asked its own user already (filesapp.py); never set from outside
+    if _forwarded_ok(request, ("yes", "now")):
+        return
     u = current_user(request)
     if not enabled() or (u and u.get("source") == "proxy"):
         return
@@ -610,6 +647,9 @@ VIEWER_PUT = {"/api/graphs"}  # how the Overview's graphs look, for that account
 
 
 def viewer_allowed(method, path):
+    on = re.fullmatch(r"/api/on/[0-9a-f]{12}(/.+)", path)
+    if on:  # another machine: the same as they may see on this one (machine.py)
+        return method == "GET" and bool(VIEWER_GET.match("/api" + on.group(1)))
     if not path.startswith("/api/"):
         return method in ("GET", "HEAD")  # pages, icons, fonts: the page itself hides what a viewer can't use
     if method in ("GET", "HEAD"):
@@ -766,7 +806,9 @@ async def guard(request: Request, call_next):
                                                                 "Ask an admin to add you."}, status_code=403), request, path)
             if path.startswith("/api/"):
                 return _security_headers(JSONResponse({"error": "Sign in required"}, status_code=401), request, path)
-            return _security_headers(RedirectResponse("/login" + (f"?next={quote(path)}" if path != "/" else ""), status_code=303),
+            on = request.query_params.get("on", "")
+            to = f"/?on={on}" if path == "/" and re.fullmatch(r"[0-9a-f]{12}", on) else path  # back to the machine they chose
+            return _security_headers(RedirectResponse("/login" + (f"?next={quote(to, safe='/')}" if to != "/" else ""), status_code=303),
                                      request, path)
         if role(request) != "admin" and not viewer_allowed(request.method, path):
             return _security_headers(JSONResponse({"error": "Your account can only view the dashboard, not change things "

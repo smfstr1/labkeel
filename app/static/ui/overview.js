@@ -81,8 +81,9 @@ function renderSystem() {
   if (!d || !d.cpu) return;
   GraphSettings.refresh();
   const h = d.host || {};
-  $("#host-name").textContent = h.hostname || "server";
-  document.title = `${h.hostname || "LabKeel"} · ${Math.round(d.cpu.percent)}% CPU`;
+  const name = OnMachine.name() || h.hostname;
+  $("#host-name").textContent = name || "server";
+  document.title = `${name || "LabKeel"} · ${Math.round(d.cpu.percent)}% CPU`;
   $("#host-sub").textContent = h.os || "";
   $("#uptime").textContent = `Up ${fmtDur(d.uptime)}`;
   $("#ov-cpu-model").textContent = h.cpu_model ? `${h.cpu_model} · ${h.cores_physical}C/${h.cores_logical}T` : "";
@@ -775,7 +776,7 @@ function renderPowerParts(p) {
             `<div class="pw-part" title="${esc(x.detail)}"><span>${esc(x.name)}</span><span class="bar"><i></i></span><b></b></div>`,
         )
         .join("") +
-      (parts.some(x => !x.measured) ? `<a href="#settings:server">≈ is an estimate. See what was found</a>` : "");
+      (parts.some(x => !x.measured) ? (ON ? "≈ is an estimate" : `<a href="#settings:server">≈ is an estimate. See what was found</a>`) : "");
   }
   el.querySelectorAll(".pw-part").forEach((row, i) => {
     const x = parts[i];

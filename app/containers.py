@@ -388,6 +388,9 @@ def api_container_action(cid: str, request: Request, body: dict = Body(...)):
     action = body.get("action")
     _check_action(action, request, body)
     c = _get(cid)
+    if request.scope.get("labkeel.forwarded") and SELF_ID and c.id == SELF_ID:
+        # from the LabKeel this machine reports to: without its agent, there'd be no way back from there
+        raise HTTPException(409, "That's LabKeel's agent, which is how you're reaching this server. Restart or stop it on the server itself.")
     if action == "stop" and SELF_ID and c.id == SELF_ID:
         sys.modules["security"].confirm_password(request, body.get("password"))   # the page can't undo this one
     try:

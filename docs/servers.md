@@ -2,19 +2,18 @@
 
 One LabKeel can show your other machines too: a NAS, a Raspberry Pi, a second server. Each runs LabKeel's small
 **agent**, which reports to your main LabKeel (the **hub**) over HTTPS. You see them all on the **Servers**
-page, and each has its own page with its figures, containers, storage and drive health. Their files are on
-the **Files** page, next to this machine's.
+page. Choose one in the menu at the top left and **Overview**, **Containers** and **Storage** become that
+machine's own (see [Managing another machine](#managing-another-machine)). The files of all of them are on the
+**Files** page, whichever is chosen.
 
-Other machines' containers and settings are **shown, not changed**. Their files can be changed only where you
-allow it on that machine (see [Files](#files-on-your-other-machines)). Starting, stopping and updating their
-containers from the hub is planned, and will be off by default like LabKeel's other powerful features.
+Looking works as soon as a machine has joined. Changing anything on it is off until you allow it on that machine.
 
 ## Adding a machine
 
 1. On your main LabKeel, open **Servers**, choose **+**, then **A server**. The arrow beside the machine's
    name (top left) has **Add a server** too. Give it a name, and check the
    address the other machine will reach LabKeel on: its Tailscale name works well. LabKeel asks for your
-   password again.
+   password again. **Let me make changes on it too** adds the setting that allows that to the command.
 2. It shows a command with a one-time **join code**. The code works once, for 15 minutes.
 3. On the other machine, with Docker and Git installed, run that command. It looks like this:
 
@@ -33,6 +32,43 @@ Once it has joined, the code isn't needed again: the agent keeps its own token i
 
 The agent needs no open port on the other machine: it only connects out, to the hub.
 
+## Managing another machine
+
+Press the machine's name at the top left and choose another. The name changes to that machine's, and:
+
+- **Overview** shows its processor, memory, network, power, history and busiest containers.
+- **Containers** lists its containers, with their logs, and buttons to start, stop, restart, update and remove them.
+- **Storage** shows its pools, drives and filesystems, with everything you can do to a pool here.
+- **Files**, **Servers**, **Services**, **Apps** and **Settings** stay your main LabKeel's own. Files has every machine's
+  folders whichever one is chosen.
+
+The choice is part of the page's address, so you can bookmark a machine, or have two open in two tabs. Any question
+about a change says which machine it's for. To come back, choose your main LabKeel's name in the same menu.
+
+### Allowing changes
+
+Each machine decides what can be done to it from your main LabKeel. These go in the `.env` file in its `labkeel-agent`
+folder, and are all off to begin with:
+
+| Setting | Allows |
+| --- | --- |
+| `LABKEEL_ALLOW_REMOTE_CHANGES=1` | Starting, stopping, restarting, updating and removing its containers, drive self-tests, and names |
+| `LABKEEL_ALLOW_ZFS_CHANGES=1` | Changing its pools, datasets and snapshots. Needs the one above too |
+| `LABKEEL_ALLOW_RESTART=1` | Shutting it down, for swapping a drive. Needs the first one too |
+
+For example, on that machine:
+
+```sh
+cd labkeel-agent
+echo LABKEEL_ALLOW_REMOTE_CHANGES=1 >> .env
+docker compose -f agent.compose.yml $([ -f agent.local.yml ] && echo -f agent.local.yml) up -d
+```
+
+Its page on **Servers** lists what's on and what's off. Where changes are off, the buttons for them aren't shown.
+
+Its agent needs to be 0.5.12 or later: see [updating the agent](#if-something-goes-wrong). An older one keeps
+reporting as before, and choosing it in the menu opens its details with the steps to update.
+
 ## How it stays safe
 
 - **Only your LabKeel.** The command includes your LabKeel's certificate key (`LABKEEL_HUB_KEY`). Before
@@ -42,10 +78,17 @@ The agent needs no open port on the other machine: it only connects out, to the 
 - **Only machines you added.** Joining takes a code that works once, for 15 minutes, made by an admin who gave
   their password again. After that, each agent has its own token. The hub keeps only a hash of it, the same
   way it keeps passwords.
-- **Only files, and only where you allow it.** The hub can ask an agent for one thing beyond its readings: the
-  same file requests the Files page makes here, from a fixed list, in the folders mounted under `/browse` on that
-  machine. They change nothing unless `LABKEEL_ALLOW_FILE_CHANGES=1` is set there. Nothing can reach its
-  containers, its settings or the rest of the machine.
+- **Only what's on a fixed list.** The hub can ask an agent for the requests the Overview, Containers, Storage and
+  Files pages make, and nothing else: not its settings, its accounts, its configuration files or a command of any
+  kind. The agent checks the list itself.
+- **Looking, unless you say otherwise.** Changing files, containers or pools and shutting down are separate settings, on
+  the machine itself, all off to begin with. They can't be turned on from the hub.
+- **What looking includes.** Admins on the hub can read a machine's container logs and its list of running programs,
+  which can hold private details, as they can on the hub itself. View-only accounts can't.
+- **Your password stays here.** Where a change asks for it, the hub checks it and tells the agent only that it was
+  given. It's never sent to the other machine.
+- **Everything's logged**, in both machines' activity logs, as "On nas: …" on the hub, with who did it.
+- **The agent can't be stopped, restarted or updated from here**, as that would cut the machine off. Do that on it.
 - Wrong codes are counted like wrong passwords, but separately, so a machine trying an old code can't stop
   anyone signing in.
 
@@ -54,7 +97,7 @@ The agent needs no open port on the other machine: it only connects out, to the 
 - **Servers**: a map of your machines, how they're connected and the [clusters](clusters.md) round them. Each machine
   shows its CPU and memory, or the figures you choose, and anything wrong. Select one for its details. If one stops
   reporting, the page says so at the top, and **Get it back** has steps to follow.
-- **A machine's page**: its figures, every container, filesystems, ZFS pools and drive health.
+- **A machine's page**: what you can do on it from here, **Open this server**, its figures, every container, filesystems, ZFS pools and drive health.
 - **Containers → All servers**: every container on every machine in one list.
 - **Alerts**: **Settings → Alerts → Another server has a problem** sends an
   alert (ntfy or Discord) when a machine hasn't reported for five minutes, or has a container that has
@@ -177,4 +220,5 @@ docker compose -f agent.compose.yml $([ -f agent.local.yml ] && echo -f agent.lo
 ```
 
 (The middle part keeps your `agent.local.yml`: without it, the agent would start again without its shared
-folders.) Agents older than 0.2.2 keep reporting, but their files don't appear on the Files page.
+folders.) Agents older than 0.5.12 keep reporting, but can't be chosen in the menu at the top left. Those older than
+0.2.2 don't appear on the Files page either.

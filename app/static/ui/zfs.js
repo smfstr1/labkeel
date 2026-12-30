@@ -175,7 +175,7 @@ const PoolV = {
     const d = this.d,
       p = SP.pools().find(x => x.name === this.name),
       shown = poolShown(this.name);
-    if (document.body.classList.contains("viewer")) $("#pv-title").textContent = shown || "Pool";
+    if (lookOnly()) $("#pv-title").textContent = shown || "Pool";
     else
       $("#pv-title").innerHTML = `<button type="button" class="sp-name" data-pv="rename" title="Rename">${esc(shown || "Pool")}${ICON_PEN}</button>`;
     const ban = p ? poolBanners(p) : "";
@@ -201,7 +201,7 @@ const PoolV = {
     const busy = d.scan && ["running", "paused"].includes(d.scan.state);
     const tools =
       (d.write ? `<button class="btn" type="button" data-pv="snapshot">Take a snapshot…</button>` : "") +
-      (busy ? "" : `<button class="btn admin-only" type="button" data-pv="scrub" data-arg="start">Check for errors</button>`) +
+      (busy || !d.write ? "" : `<button class="btn admin-only" type="button" data-pv="scrub" data-arg="start">Check for errors</button>`) +
       `<button class="btn f-sq admin-only" type="button" data-pv="menu" aria-haspopup="menu" aria-label="More for this pool" title="More">${ic("dots")}</button>`;
     if ($("#pv-tools")._html !== tools) $("#pv-tools").innerHTML = $("#pv-tools")._html = tools;
     const u = d.usage || {},
@@ -864,7 +864,7 @@ const PoolV = {
       case "destroy":
         return Disband.open(pool);
       case "rename":
-        if (document.body.classList.contains("viewer")) return;
+        if (lookOnly()) return;
         return Rename.open("pools", pool, poolShown(pool), async () => {
           await loadStorage();
           this.renderHead();
@@ -874,7 +874,7 @@ const PoolV = {
         this.renderTab();
         return this.refresh(false);
       case "nameds": {
-        if (document.body.classList.contains("viewer")) return;
+        if (lookOnly()) return;
         const g = this.groups().find(x => `${this.name}${x.key ? `/${x.key}` : ""}` === arg);
         const ds = this.ds?.items.find(x => x.name === arg);
         const real = arg.includes("//") ? arg.split("//")[1] : arg;
@@ -890,7 +890,7 @@ const PoolV = {
           "",
           [
             { i: "edit", t: "Rename…", run: () => this.act("rename") },
-            (d?.members || []).some(m => m.errors) && { i: "tick", t: "Clear error counts…", run: () => poolAction(pool, "clear") },
+            d?.write && (d.members || []).some(m => m.errors) && { i: "tick", t: "Clear error counts…", run: () => poolAction(pool, "clear") },
             d?.write && { i: "plus", t: "Add drives…", run: () => (location.hash = "#storage:add") },
             d?.write && null,
             d?.write && { i: "up", t: "Export…", n: "To move the drives", run: () => this.act("export") },

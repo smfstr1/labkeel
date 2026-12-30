@@ -31,7 +31,7 @@ import time
 from dataclasses import dataclass
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 import containers
 import db
@@ -467,10 +467,12 @@ def api_updates():
 
 
 @router.post("/api/updates/check")
-async def api_updates_check():
+async def api_updates_check(request: Request):
     """Check now (admins). Waits for the answer, up to MANUAL_WAIT seconds; after that it carries on in the
     background and the page picks the results up from GET /api/updates."""
     try:
+        if request.scope.get("labkeel.forwarded"):  # an agent runs each request in a loop of its own, which ends with it
+            return {"done": True, **await asyncio.wait_for(asyncio.to_thread(asyncio.run, check_all()), MANUAL_WAIT)}
         return {"done": True, **await asyncio.wait_for(asyncio.shield(check_now()), MANUAL_WAIT)}
     except TimeoutError:
         return {"done": False}

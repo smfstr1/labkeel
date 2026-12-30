@@ -55,6 +55,7 @@
     <div id="transfers" class="xfer" role="status" aria-live="polite" hidden></div>
     <div id="global-banner"></div>
     <div id="auth-banner"></div>
+    <div id="on-note" role="status"></div>
 
     <!-- OVERVIEW -->
     <div class="view" id="view-overview">
@@ -144,7 +145,7 @@
 
       <div class="cols">
         <div>
-          <section>
+          <section id="ov-services-sec">
             <h2>Services</h2>
             <div class="list" id="ov-services"><div class="li muted">Checking services…</div></div>
           </section>
@@ -720,7 +721,7 @@
 
     <!-- ONE SERVER (an agent's) -->
     <div class="view hidden" id="view-server">
-      <div class="view-head"><h1 id="sv-title">Server</h1><div class="toolbar admin-only"><button class="btn" type="button" id="sv-rename">Rename</button><button class="btn danger" type="button" id="sv-remove">Remove</button></div></div>
+      <div class="view-head"><h1 id="sv-title">Server</h1><div class="toolbar"><a class="btn primary" id="sv-open" href="#servers" hidden>Open this server</a><button class="btn admin-only" type="button" id="sv-rename">Rename</button><button class="btn danger admin-only" type="button" id="sv-remove">Remove</button></div></div>
       <p class="view-sub" id="sv-sub"></p>
       <div id="sv-body"></div>
     </div>
@@ -779,6 +780,7 @@
 </dialog>
 <dialog id="confirm-dlg" class="dlg" aria-labelledby="cf-title">
   <form method="dialog">
+    <span class="on-tag" id="cf-on" hidden></span>
     <h2 id="cf-title"></h2>
     <div id="cf-body" class="muted fs-14-5 d-flex flex-col gap-8"></div>
     <label class="typed-line" id="cf-typed-wrap" hidden><span id="cf-typed-label"></span><input class="input" id="cf-typed" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
@@ -789,6 +791,7 @@
 </dialog>
 <dialog id="pw-dlg" class="dlg" aria-labelledby="pw-title">
   <form id="pw-form" method="dialog">
+    <span class="on-tag" id="pw-on" hidden></span>
     <h2 id="pw-title">Enter your password</h2>
     <p class="muted fs-14" id="pw-why">This is a big change (or hard to undo), so the dashboard checks it's really you. It won't ask again for 10 minutes on this device.</p>
     <input type="text" name="username" autocomplete="username" hidden>
@@ -822,12 +825,14 @@
 <dialog id="srv-dlg" class="dlg wide" aria-labelledby="srv-dlg-title">
   <form id="srv-form" method="dialog">
     <h2 id="srv-dlg-title">Add a server</h2>
-    <p class="muted">Run LabKeel's small agent on the other machine. It connects out to this LabKeel over HTTPS, so that machine needs no open port, and for now it only reports: it changes nothing.</p>
+    <p class="muted">Run LabKeel's small agent on the other machine. It connects out to this LabKeel over HTTPS, so that machine needs no open port. Then choose it in the menu at the top left to see its Overview, Containers and Storage.</p>
     <div id="srv-step1">
       <div class="fields">
         <label class="field"><span>Name it</span><input class="input" id="srv-name" maxlength="40" placeholder="nas" required></label>
         <label class="field grow"><span>This LabKeel's address, as the other machine reaches it</span><input class="input" id="srv-hub" spellcheck="false" required></label>
       </div>
+      <label class="switch srv-sw"><input type="checkbox" role="switch" id="srv-changes" aria-describedby="srv-changes-p"><span class="switch-ui" aria-hidden="true"></span><span>Let me make changes on it too</span></label>
+      <p class="muted small m-0 mt-8" id="srv-changes-p">Start, stop, update and remove its containers from here. Off, you can only look. Changing its pools is a separate setting on that machine.</p>
     </div>
     <div id="srv-step2" hidden>
       <div class="field"><span>On the other machine, in a terminal, run</span><pre class="code-box" id="srv-cmd"></pre><span class="toolbar"><button class="btn" type="button" id="srv-copy">Copy</button></span></div>

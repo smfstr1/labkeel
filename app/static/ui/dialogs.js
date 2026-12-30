@@ -16,6 +16,7 @@ function alertBanner(msg) {
 const Confirm = {
   open({ title, body, ok, onOk, typed, typedLabel, safe }) {
     $("#cf-title").textContent = title;
+    OnMachine.tag("#cf-on");
     $("#cf-body").innerHTML = body;
     $("#cf-ok").textContent = ok;
     $("#cf-ok").disabled = !!typed;
@@ -64,6 +65,7 @@ const Pw = {
       this.open = true;
       if (!err) $("#pw-error").textContent = "";
       $("#pw-input").value = "";
+      OnMachine.tag("#pw-on");
       $("#pw-passkey").hidden = !(window.PublicKeyCredential && Passkeys.here);
       $("#pw-dlg").showModal();
       $("#pw-input").focus();
@@ -302,13 +304,13 @@ $("#pw-dlg").addEventListener("close", () => Pw.done(null));
 async function apiSend(url, body = {}, method = "POST") {
   let pw = null;
   for (let tries = 0; tries < 8; tries++) {
-    const r = await fetch(url, {
+    const r = await fetch(onUrl(url), {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(pw ? { ...body, password: pw } : body),
     });
     if (r.status === 401) {
-      location.href = "/login?next=" + encodeURIComponent(location.pathname) + location.hash;
+      toSignIn();
       throw new Error("Signed out");
     }
     let j = null;

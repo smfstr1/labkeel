@@ -40,9 +40,11 @@
 
 ## What's new
 
-The last few versions tidied up Settings, added gauges to the Overview, rebuilt the Servers, Storage and Files pages, and made power use work
+The last few versions let you manage your other machines from one page, tidied up Settings, added gauges to the Overview, rebuilt the Servers, Storage and Files pages, and made power use work
 itself out.
 
+- **Your other machines** (0.5.12): choose one at the top left, and Overview, Containers and Storage become its own. Each
+  machine decides whether it can be changed from here, and starts off as look only.
 - **Settings** (0.5.10): ten plain-English tabs, a box to find any setting, and no Save button. A change is saved as you
   make it, with an Undo.
 - **Overview** (0.5.9): draw each reading as a line, columns, a level bar, a modern gauge, a rev counter, a VU meter or just
@@ -70,7 +72,8 @@ agent on your other machines to see their photo thumbnails. Everything that chan
 - **Services**: links to everything you run, each with a live up/down check
 - **Apps**: add Jellyfin, Immich, Home Assistant and more in a couple of clicks, as ordinary Docker Compose
 - **Clusters**: name machines you look after together, and see (and, if you turn it on, run) a Docker Swarm across them
-- **Several servers**: your NAS, Raspberry Pi or second server on the same dashboard, through a small agent,
+- **Several servers**: your NAS, Raspberry Pi or second server on the same dashboard, through a small agent. Choose one
+  at the top left to see and manage its containers, pools and drives (changes only where that machine allows them),
   with their files on the Files page too: copy and move between machines, side by side, every file checked
 - **Alerts**: to ntfy or Discord when something needs attention
 - **Set-up in the browser**: one install script, then LabKeel finds your drives, ZFS pools, RAID arrays

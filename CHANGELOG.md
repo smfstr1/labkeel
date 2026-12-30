@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.5.12-alpha
+
+### Added
+
+- **Manage your other machines.** Choose one in the menu at the top left and Overview, Containers and Storage become
+  that machine's own: its figures and history, its containers and their logs, its pools, drives and snapshots. The
+  choice is part of the address, so you can bookmark a machine or open two side by side.
+- **Changes from here, where a machine allows them**: start, stop, update and remove its containers, and (with a setting
+  of its own) change its pools. Off to begin with. **Add a server** has a switch for it, and each machine's page lists
+  what's on and how to turn on the rest.
+- **Which machine a question is about** is shown on every question and password box while another one is chosen.
+
+### Changed
+
+- **Files** still shows every machine's folders, whichever one is chosen. Services, Apps and Settings stay this
+  LabKeel's own, and say so.
+- The activity log includes what's done to other machines' containers and pools, as "On nas: …".
+- Other machines' agents now keep history and check for container updates and failing drives, following the times and
+  limits in your main LabKeel's Settings.
+
+### Fixed
+
+- **Check for errors** and **Clear error counts** no longer show on a pool where pool changes are turned off.
+
+### Security
+
+- An agent now answers requests to look at its machine as soon as it's updated, from a fixed list. For admins that
+  includes container logs and running programs. It never answers for settings, accounts or configuration files.
+- Changing anything needs `LABKEEL_ALLOW_REMOTE_CHANGES=1` on that machine, and pools or shutting down need a second
+  setting there. The machine itself checks, and none of them can be turned on from your main LabKeel.
+- Your password is checked here and never sent to the other machine.
+
+### Updating
+
+- Update LabKeel first, then the agent on each other machine ([INSTALL.md](INSTALL.md#keeping-it-up-to-date)). Older
+  agents carry on reporting as before.
+
 ## 0.5.11-alpha
 
 ### Added

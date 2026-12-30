@@ -34,6 +34,18 @@ applyTheme();
         `<div class="banner bad">Sign-in is off, so anyone who can reach this address can use the dashboard. Remove <span class="mono">LABKEEL_ALLOW_NO_SIGN_IN</span> from docker-compose.yml and restart it to set up an account.</div>`;
   } catch {}
   applyRefresh(S.meta?.refresh_ms || 2000);
+  if (ON) {
+    // another machine is chosen: check it's still one of ours, and what it allows, before asking it for anything
+    document.body.classList.add("looking");
+    $("#ov-services-sec").classList.add("hidden"); // those are this server's
+    try {
+      await loadServers();
+      if (!OnMachine.s) return location.replace("/#servers");
+      if (!OnMachine.s.manage?.look) return location.replace(`/#server:${ON}`);
+      $("#host-name").textContent = OnMachine.name();
+      document.title = OnMachine.name();
+    } catch {}
+  }
   Polls.system = poll(loadSystem, systemEvery);
   poll(loadAttention, 15000);
   poll(loadDriveCare, 10000);

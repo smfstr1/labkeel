@@ -918,7 +918,7 @@ const Uploads = {
         continue;
       }
       if (r.status === 401) {
-        location.href = "/login?next=" + encodeURIComponent(location.pathname) + location.hash;
+        toSignIn();
         throw new Error("Signed out");
       }
       if ([404, 413, 507].includes(r.status)) throw bad(r);

@@ -119,6 +119,7 @@ const Rename = {
       if (this.saveFn) await this.saveFn(name.trim());
       else
         await api("/api/names", {
+          here: this.kind === "services", // those are this LabKeel's own, whichever machine is chosen
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ kind: this.kind, key: this.key, name }),

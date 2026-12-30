@@ -435,7 +435,7 @@ const SP = {
     const go = h => () => (location.hash = h);
     PopMenu.open(
       "Add or manage storage",
-      w || !S.dc?.zfs?.available ? "" : `<span class="fm-note"><b>Pool changes are off</b><small>Turn them on with LABKEEL_ALLOW_ZFS_CHANGES=1</small></span>`,
+      w || !S.dc?.zfs?.available ? "" : `<span class="fm-note"><b>Pool changes are off</b><small>${ON ? "Turn them on at the server itself, with" : "Turn them on with"} LABKEEL_ALLOW_ZFS_CHANGES=1</small></span>`,
       [
         w && { i: "plus", t: "New pool…", n: "Combine free drives", run: go("#storage:new") },
         w && S.storage?.pools.length && { i: "newfolder", t: "Add drives to a pool…", n: "More space or a spare", run: go("#storage:add") },
@@ -1186,7 +1186,7 @@ function drivePane(key) {
     root.querySelector("[data-dp=pool]")?.addEventListener("click", () => (location.hash = `#storage:new=${encodeURIComponent(x.serial || "")}`));
     root.querySelector("[data-dp=hide]")?.addEventListener("click", () => hideDrive(key));
     root.querySelector("[data-dp=rename]").addEventListener("click", () => {
-      if (document.body.classList.contains("viewer")) return;
+      if (lookOnly()) return;
       if (!x) return toast("It can be renamed once the server can see it");
       Rename.open("drives", driveKey(x), driveName(x), () => loadDrives(), driveDev(x));
     });

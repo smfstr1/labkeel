@@ -269,7 +269,7 @@ const ClusterV = {
         <div class="toolbar admin-only"><button class="btn" type="button" data-cl="edit-group">Rename and choose machines…</button><button class="btn danger" type="button" data-cl="delete-group">Delete this group…</button></div></section>`;
     const rows = d.nodes
       .map(n => {
-        const link = n.id === "this" ? "#overview" : `#server:${encodeURIComponent(n.id)}`;
+        const link = n.id === "this" ? (ON ? "/#overview" : "#overview") : `#server:${encodeURIComponent(n.id)}`;
         const st =
           n.state === "online"
             ? ["good", "Reporting"]

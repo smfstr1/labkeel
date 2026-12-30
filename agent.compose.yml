@@ -28,8 +28,8 @@ services:
 
     # The same three as LabKeel itself, for the same readings: the machine's real network cards (host),
     # every process and the machine's own commands (pid), and drive health and ZFS (privileged).
-    # The agent opens no port. It only reads, except files in the folders under /browse, and only if
-    # LABKEEL_ALLOW_FILE_CHANGES=1 (agent.local.yml).
+    # The agent opens no port. It only reads, unless you turn on a setting below (or LABKEEL_ALLOW_FILE_CHANGES=1
+    # in agent.local.yml, for files in the folders under /browse).
     network_mode: host
     pid: host
     privileged: true
@@ -38,6 +38,11 @@ services:
       - LABKEEL_HUB=${LABKEEL_HUB:-}
       - LABKEEL_JOIN_CODE=${LABKEEL_JOIN_CODE:-}
       - LABKEEL_HUB_KEY=${LABKEEL_HUB_KEY:-}
+      # What your main LabKeel may change on this machine. All off to start with. To turn one on, put it in a file
+      # called .env in this folder (LABKEEL_ALLOW_REMOTE_CHANGES=1, say) and start the agent again.
+      - LABKEEL_ALLOW_REMOTE_CHANGES=${LABKEEL_ALLOW_REMOTE_CHANGES:-0}   # start, stop, update and remove containers
+      - LABKEEL_ALLOW_ZFS_CHANGES=${LABKEEL_ALLOW_ZFS_CHANGES:-0}         # and change its ZFS pools and datasets
+      - LABKEEL_ALLOW_RESTART=${LABKEEL_ALLOW_RESTART:-0}                 # and shut it down
 
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock   # its containers

@@ -5,10 +5,11 @@ Servers page, and its files on the Files page. See docs/servers.md.
 It uses the same readings as LabKeel itself (figures, containers, filesystems, pools, drive health) and sends
 them every few seconds. It only connects out, so it needs no open port.
 
-Files: the hub hands it requests from its Files page (a few are always waiting at the hub, remote.py), and it
-runs them with LabKeel's own file code (filesapp.py) against the folders mounted under /browse here, and nothing
-else. They can only change anything if LABKEEL_ALLOW_FILE_CHANGES=1 is set here; otherwise they only read.
-Containers, settings and everything else on this machine are never changed from the hub.
+The hub hands it requests (a few are always waiting at the hub, remote.py), and it runs them with LabKeel's own code
+(filesapp.py). Only two kinds, each on a fixed list, and everything that changes this machine is off to start with:
+  - Files, in the folders mounted under /browse here. They only read, unless LABKEEL_ALLOW_FILE_CHANGES=1 is set here.
+  - This machine's Overview, Containers and Storage pages (machine.py). They only read, unless
+    LABKEEL_ALLOW_REMOTE_CHANGES=1 is set here.
 
 Settings (agent.compose.yml passes them in):
   LABKEEL_HUB         the hub's address, https://homelab:8787
@@ -17,6 +18,9 @@ Settings (agent.compose.yml passes them in):
                       talking to your LabKeel even when its certificate is self-signed.
   LABKEEL_DATA_DIR    where it keeps its token (/data)
   LABKEEL_ALLOW_FILE_CHANGES   1 = the hub's Files page may change files in the folders under /browse here
+  LABKEEL_ALLOW_REMOTE_CHANGES 1 = the hub may change this machine: start, stop and update containers, and so on
+  LABKEEL_ALLOW_ZFS_CHANGES    1 = ...and its pools and datasets
+  LABKEEL_ALLOW_RESTART        1 = ...and shut it down (when swapping a drive)
 
   python agent.py            run
   python agent.py --health   Docker's health check: did the last report get through?
@@ -229,6 +233,7 @@ def _num(x):
 def report():
     """This machine, as the hub's Servers page shows it."""
     import containers
+    import machine
     import main
     with main._sys_lock:
         cur = dict(main._sys.get("current") or {})
@@ -261,7 +266,7 @@ def report():
     return {"version": version(), "host": main.HOST_INFO, "system": system,
             "power": {"total": live["power"].get("total")} if live["power"].get("available") else {},
             "containers": ctrs, "filesystems": fss, "pools": pools, "drives": drives, "gpus": gpus,
-            "files": files_info(), "error": containers.state.get("error") or stg.get("error")}
+            "files": files_info(), "manage": machine.allows(), "error": containers.state.get("error") or stg.get("error")}
 
 
 def files_info():
@@ -278,10 +283,11 @@ def files_info():
 
 
 def new_events(state):
-    """File changes made here since the last report, for the hub's activity log too (oldest first)."""
+    """What's been changed here since the last report, for the hub's activity log too (oldest first): every change to
+    files, and anything else someone did from the hub (those carry their name)."""
     import db
     try:
-        rows = db.events(limit=100, kind="files")
+        rows = db.events(limit=100)
     except Exception:
         return []
     top = max((r["id"] for r in rows), default=0)
@@ -289,23 +295,56 @@ def new_events(state):
     if last is None or last > top:  # first time (or the database was reset): only what happens from now on
         state["events_sent"] = top
         return []
-    return [{"id": r["id"], "text": r["text"], "user": r["user"]} for r in reversed(rows) if r["id"] > last]
+    return [{"id": r["id"], "text": r["text"], "user": r["user"], "kind": r["kind"]} for r in reversed(rows)
+            if r["id"] > last and (r["kind"] == "files" or r["user"])]
+
+
+def follow(settings):
+    """Take up the hub's settings that agents share (servers.for_agents): update checks and drive limits. They go
+    through the same checks as the Settings page, and anything else sent is ignored."""
+    import storage
+    import upkeep
+    if not isinstance(settings, dict):
+        return
+    mine = {k: settings[k] for k in ("updates", "drivecare") if isinstance(settings.get(k), dict)}
+    if "drivecare" in mine:
+        mine["drivecare"] = {k: v for k, v in mine["drivecare"].items() if k in storage.DRIVE_LIMITS}
+    cur = upkeep.load_settings()
+    try:
+        new = upkeep._clean(mine, cur)
+    except Exception:
+        return  # not settings this version knows
+    if new != cur:
+        upkeep._write("settings.json", new)
+        if new["drivecare"] != cur["drivecare"]:
+            storage._smart_event.set()  # judge the drives again with the new limits
+
+
+def _look_for_updates():
+    """Look for newer container images now and then, as LabKeel does (updates.scheduler, in a loop of its own)."""
+    import updates
+    asyncio.run(updates.scheduler())
 
 
 def _start_readings():
     import containers
+    import drivecare
     import fileops
+    import machine
     import main
     import metrics
-    for fn in (main.system_sampler, containers.poller, main.smart_poller):
+    import zfsmgr
+    for fn in (main.system_sampler, containers.poller, main.smart_poller, _look_for_updates):
         threading.Thread(target=fn, daemon=True, name=fn.__name__).start()
-    for fn in (metrics.gpu_loop, metrics.sample_loop):
-        threading.Thread(target=fn, daemon=True, name=fn.__name__).start()
+    metrics.start()
+    drivecare.start()  # the drives in the pools, and a replacement as it rebuilds
+    if machine.allows()["pools"]:
+        zfsmgr.start()  # the snapshots, scrubs and TRIMs scheduled from the hub
     fileops.start()  # the Bin's clear-out, unfinished uploads, and moves between drives here
 
 
-# --------------------------------------------------------------------------- file requests from the hub
-WORKERS = 6       # requests the hub can have this machine working on at once
+# --------------------------------------------------------------------------- requests from the hub
+WORKERS = 10      # requests the hub can have this machine working on at once
 WAIT_FOR = 45     # seconds to wait for the hub's answer to a wait (it answers within 25)
 _workers = []
 _link_state = {"up": None, "fails": 0}  # the file connection, as last said in the log
@@ -323,25 +362,37 @@ def sharing():
     return f"Sharing {len(f['roots'])} folder{'s' if len(f['roots']) != 1 else ''} with the hub's Files page: {names} ({how})."
 
 
+def managing():
+    """What the hub may do with this machine itself, in a sentence for the log."""
+    import machine
+    can = machine.allows()
+    if not can["changes"]:
+        return ("The hub can look at this machine, not change it. LABKEEL_ALLOW_REMOTE_CHANGES=1 in the .env file here "
+                "allows changes.")
+    also = [w for k, w in (("pools", "change its pools"), ("shutdown", "shut it down")) if can[k]]
+    return "The hub can manage this machine's containers" + "".join(f", and {w}" for w in also) + "."
+
+
 def _link_went(up, why=""):
     """Say when the file connection comes up, and why it can't (the first time, then now and then)."""
     with _link_lock:
         st = _link_state
         if up:
             if st["up"] is not True:
-                say("Taking file requests from the hub.")
+                say("Taking requests from the hub.")
             st.update(up=True, fails=0)
             return
         st["fails"] += 1
         if st["up"] is not False or st["fails"] % 100 == 0:
-            say(f"Can't take file requests from the hub: {why}. Trying again.")
+            say(f"Can't take requests from the hub: {why}. Trying again.")
         st["up"] = False
 
 
 def _channel(state):
-    """Keep WORKERS threads waiting for file requests from the hub (remote.py)."""
+    """Keep WORKERS threads waiting for requests from the hub (remote.py)."""
     if not _workers:
         say(sharing())
+        say(managing())
     alive = [t for t in _workers if t.is_alive()]
     _workers[:] = alive
     for _ in range(WORKERS - len(alive)):
@@ -373,7 +424,7 @@ def _work(state):
             try:
                 _serve(state, req, link)
             except Exception as e:
-                say(f"A file request ({req.get('method')} {req.get('path')}) failed: {type(e).__name__}: {e}")
+                say(f"A request ({req.get('method')} {req.get('path')}) failed: {type(e).__name__}: {e}")
 
 
 def _fetch_body(state, cid, size, link):
@@ -401,7 +452,7 @@ def _working(state, cid, started):
 
 
 def _serve(state, req, link=None):
-    """Run one request with LabKeel's own file code (filesapp.py) and send the answer back as it comes."""
+    """Run one request with LabKeel's own code (filesapp.py) and send the answer back as it comes."""
     link = link or Link(state)
     cid = str(req["id"])
     body = None
@@ -424,7 +475,12 @@ def _serve(state, req, link=None):
 async def _answer(state, req, cid, body, started, link):
     import filesapp
     fw = req.get("forwarded") if isinstance(req.get("forwarded"), dict) else {}
+    given = fw
     fw = {"user": fw.get("user"), "via": str(fw.get("via") or "the hub")[:64], "session": str(fw.get("session") or "")[:64]}
+    if (str(req.get("method")), str(req.get("path"))) not in filesapp.FILE_ROUTES:
+        # managing this machine: who's asking, and whether they've given their password again. Anything unclear is a no
+        fw["role"] = "admin" if given.get("role") == "admin" else "viewer"
+        fw["confirm"] = given["confirm"] if given.get("confirm") in ("yes", "now") else "no"
     status, hdrs, chunks = await filesapp.call(str(req.get("method")), str(req.get("path")), str(req.get("query") or ""),
                                                req.get("headers") if isinstance(req.get("headers"), dict) else {}, body,
                                                forwarded=fw)
@@ -498,6 +554,7 @@ def run():
             if rep["events"]:
                 state["events_sent"] = rep["events"][-1]["id"]
                 save(state)
+            follow(got.get("settings"))
             _channel(state)
             interval = max(5, min(300, int(got.get("interval") or interval)))
             if failures:

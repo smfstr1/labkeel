@@ -8,10 +8,11 @@ How a machine joins:
   3. It sends the code to POST /api/agent/join and gets its own secret token back. From then on it sends a
      report every few seconds to POST /api/agent/report: figures, containers, filesystems, pools and drives.
 
-The agent connects out to the hub, so the other machine needs no port opened. Beyond its reports, the hub can
-only ask it for files (remote.py): the Files page's own requests, in the folders shared under /browse there, and
-changes only if LABKEEL_ALLOW_FILE_CHANGES=1 is set there. Its containers and settings are shown, not changed.
-A machine is removed by deleting its token, after which its reports and file requests are refused.
+The agent connects out to the hub, so the other machine needs no port opened. Beyond its reports, the hub can ask it
+for two things, each from a fixed list of requests: files (remote.py), in the folders shared under /browse there, with
+changes only if LABKEEL_ALLOW_FILE_CHANGES=1 is set there; and what its Overview, Containers and Storage pages need
+(machine.py), with changes only if LABKEEL_ALLOW_REMOTE_CHANGES=1 is set there.
+A machine is removed by deleting its token, after which its reports and answers are refused.
 
 Stored in data/servers.json: each machine's name, a hash of its token (never the token), when it joined and was
 last heard from, and its latest report (so an offline machine still shows what it looked like).
@@ -149,6 +150,22 @@ def own_report():
             "pools": stg.get("pools") or []}
 
 
+def _report(sid, s):
+    """A machine's latest report: from this run, or the last one saved."""
+    return (_reports.get(sid) or {}).get("data") or s.get("last") or {}
+
+
+def manage(sid, s):
+    """What a machine's agent lets this LabKeel do there (machine.allows, from its report). Empty: an agent from
+    before 0.5.12, which can only be asked for files."""
+    return _report(sid, s).get("manage") or {}
+
+
+def _reachable(sid):
+    """Its agent is waiting for requests, so its pages can be opened."""
+    return "remote" in sys.modules and sys.modules["remote"].connected(sid)
+
+
 def _state(t):
     if not t:
         return "waiting"
@@ -164,6 +181,7 @@ def listing(with_containers=False):
         t = (r or {}).get("t") or s.get("last_seen")
         out.append({"id": sid, "name": s.get("name"), "joined": s.get("joined"), "last_seen": t,
                     "state": _state(t), "agent_version": s.get("agent_version"), "ip": s.get("ip"),
+                    "manage": manage(sid, s), "connected": _reachable(sid),
                     "problems": len(conditions_for(sid, s, r, now)), **summarise((r or {}).get("data"))})
         if with_containers:
             out[-1]["container_list"] = [{k: c.get(k) for k in ("name", "image", "state", "health", "exit_code", "uptime", "cpu", "mem")}
@@ -244,6 +262,7 @@ def api_server(sid: str, request: Request):
         rep["files_connected"] = sys.modules["remote"].connected(sid) if "remote" in sys.modules else False
     return {"id": sid, "name": s.get("name"), "joined": s.get("joined"), "last_seen": t, "state": _state(t),
             "agent_version": s.get("agent_version"), "ip": s.get("ip"), "report": rep,
+            "manage": manage(sid, s), "connected": _reachable(sid),
             "problems": [{"level": v[0], "title": v[1], "detail": v[2]} for v in conditions_for(sid, s, r, time.time()).values()]}
 
 
@@ -272,13 +291,14 @@ def hub_url(request, given=None):
     return f"https://{host}" if host else ""
 
 
-def command(hub, code, key):
-    """What to run on the other machine."""
+def command(hub, code, key, changes=False):
+    """What to run on the other machine. `changes`: let this LabKeel change things there, not only look. That's kept
+    in the agent's .env, so it's still set after an update, and is one line to change on that machine."""
     envs = f"LABKEEL_HUB={hub} LABKEEL_JOIN_CODE={code}" + (f" LABKEEL_HUB_KEY={key}" if key else "")
     # safe to run again on a machine that has it already (to join afresh with a new code, say)
     # and agent.local.yml, if it's there: the folders this machine shares with Files (git leaves that file alone)
     return (f"[ -d labkeel-agent ] || git clone {REPO} labkeel-agent\n"
-            f"cd labkeel-agent && {envs} \\\n"
+            f"cd labkeel-agent && {'echo LABKEEL_ALLOW_REMOTE_CHANGES=1 >> .env && ' if changes else ''}{envs} \\\n"
             f"  docker compose -f agent.compose.yml $([ -f agent.local.yml ] && echo -f agent.local.yml) up -d --build")
 
 
@@ -305,7 +325,7 @@ def api_code(request: Request, body: dict = Body(...)):
         _save(d)
     U().log("settings", f"Made a join code for a new server, {name}")
     key = hub_key()
-    return {"name": name, "code": code, "expires": now + CODE_FOR, "hub": hub, "key": key, "command": command(hub, code, key)}
+    return {"name": name, "code": code, "expires": now + CODE_FOR, "hub": hub, "key": key, "command": command(hub, code, key, body.get("changes") is True)}
 
 
 @router.post("/api/servers/code/cancel")
@@ -354,7 +374,7 @@ _relayed = {}  # server id -> [hour, lines repeated in it, said so when it ran o
 
 
 def _repeat_events(sid, name, events):
-    """File changes made on another machine (through Files here, or there by a copy) also go in this machine's
+    """Changes made on another machine from here (or to its files, by a copy there) also go in this machine's
     activity log, under whoever made them. At most RELAY_PER_HOUR an hour from each machine, so one that
     misbehaves can't push everything else out of the log."""
     actor = S().ACTOR
@@ -366,12 +386,12 @@ def _repeat_events(sid, name, events):
     seen[1] += len(keep)
     if len(keep) < len(events) and not seen[2]:
         seen[2] = True
-        U().log("files", f"On {name}: more file changes this hour than are repeated here. Its own activity log has them all.")
+        U().log("files", f"On {name}: more changes this hour than are repeated here. Its own activity log has them all.")
     events = keep
     for e in events:
         token = actor.set({"user": e["user"], "ip": name})
         try:
-            U().log("files", f"On {name}: {e['text']}")
+            U().log(e.get("kind") or "files", f"On {name}: {e['text']}")
         finally:
             actor.reset(token)
 
@@ -407,12 +427,28 @@ def _clean_files(f):
     return {"write": f.get("write") is True, "roots": [r for r in roots if "/" not in r["name"]]}
 
 
+EVENT_KINDS = ("files", "container", "zfs", "drive", "error", "restart")
+
+
+def _clean_manage(m):
+    """What the machine lets this LabKeel do there (machine.allows)."""
+    return {k: m.get(k) is True for k in ("look", "changes", "pools", "shutdown")} if isinstance(m, dict) else None
+
+
+def for_agents():
+    """The settings here that agents follow too, sent with the answer to each report: how often to look for newer
+    container images, and when a drive counts as hot or worn. Nothing that changes a machine."""
+    s = U().load_settings()
+    return {"updates": s["updates"], "drivecare": {k: s["drivecare"][k] for k in ("nvme_hot", "hdd_hot", "wear_warn", "wear_bad")}}
+
+
 def _clean_events(ev):
-    """Lines from the machine's own activity log (its file changes), to repeat in this one's."""
+    """Lines from the machine's own activity log (what was changed there from here), to repeat in this one's."""
     out = []
     for e in (ev if isinstance(ev, list) else [])[:100]:
         if isinstance(e, dict) and isinstance(e.get("id"), int) and _text(e.get("text"), 500):
-            out.append({"id": e["id"], "text": " ".join(e["text"][:500].split()), "user": _text(e.get("user"), 64)})
+            out.append({"id": e["id"], "text": " ".join(e["text"][:500].split()), "user": _text(e.get("user"), 64),
+                        "kind": e.get("kind") if e.get("kind") in EVENT_KINDS else "files"})
     return out
 
 
@@ -463,6 +499,9 @@ def _clean_report(body):
     files = _clean_files(body.get("files"))
     if files is not None:
         keep["files"] = files
+    can = _clean_manage(body.get("manage"))
+    if can is not None:
+        keep["manage"] = can
     return keep
 
 
@@ -516,5 +555,5 @@ async def api_agent_report(request: Request):
                 d["servers"][sid].update(last_seen=now, last=rep, agent_version=rep.get("version"), ip=S().client_ip(request))
                 _save(d)
         _saved[sid] = now
-    return {"ok": True, "interval": INTERVAL, "name": s.get("name")}
+    return {"ok": True, "interval": INTERVAL, "name": s.get("name"), "settings": for_agents()}
 

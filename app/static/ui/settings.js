@@ -272,7 +272,7 @@ const Settings = {
     Passkeys.load();
     AppIcon.load();
     SelfUpdate.load();
-    $("#st-power").innerHTML = powerParts(S.sys?.power);
+    $("#st-power").innerHTML = powerParts(ownSystem()?.power);
     try {
       const d = await api("/api/settings");
       if (!this.busy()) this.got(d);
@@ -318,7 +318,7 @@ const Settings = {
   renderPauseList(selected) {
     const el = $("#st-pause-list"),
       chosen = new Set(selected);
-    const items = (S.containers?.items || []).filter(c => !c.is_self).map(c => [c.name, c.display || c.name]);
+    const items = ownContainers().filter(c => !c.is_self).map(c => [c.name, c.display || c.name]);
     for (const n of chosen) if (!items.some(([k]) => k === n)) items.push([n, n]);
     items.sort((a, b) => a[1].localeCompare(b[1]));
     const html = items.length
@@ -546,7 +546,7 @@ const Settings = {
       : "";
     // new containers may have appeared since the list was drawn
     const shown = new Set((this.pauseKey || "").split("|"));
-    if (!this.busy() && (S.containers?.items || []).some(c => !c.is_self && !shown.has(c.name)))
+    if (!this.busy() && ownContainers().some(c => !c.is_self && !shown.has(c.name)))
       this.renderPauseList(s.drivecare.pause_containers || []);
     const last = st.cleanup_last;
     $("#st-cleanup-last").textContent =

@@ -544,6 +544,16 @@ def api_gpu():
 
 
 # --------------------------------------------------------------------------- API
+def costs(kwh, avg_w):
+    """What that much power cost, at the price in Settings (nothing without one, or without a reading)."""
+    st = _settings()
+    price = float(st.get("price") or 0)
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)  # noqa: E731  (kwh may be another machine's)
+    return {"cost": round(kwh * price, 4) if price and num(kwh) else None,
+            "month_cost": round(avg_w * 730 / 1000 * price, 2) if price and num(avg_w) else None,
+            "price": price or None, "currency": st.get("currency", "£")}
+
+
 @router.get("/api/history")
 def api_history(range: str = Query("day", pattern="^(hour|day|week|month)$")):
     """The Overview charts: power, and CPU and memory (or GPU load), over the last hour, day, week or month, with
@@ -567,15 +577,11 @@ def api_history(range: str = Query("day", pattern="^(hour|day|week|month)$")):
     series = {}
     for k, b, avg, mx in rows:
         series.setdefault(k, []).append([b, round(avg, 3), round(mx, 3)])
-    st = _settings()
-    price = float(st.get("price") or 0)
     kwh = wsum / 60 / 1000
     avg_w = wsum / minutes if minutes else None
     summary = {"minutes": minutes, "kwh": round(kwh, 4), "avg_w": round(avg_w, 2) if avg_w is not None else None,
                "peak_w": round(wmax, 2) if wmax is not None else None,
-               "cost": round(kwh * price, 4) if price else None,
-               "month_cost": round(avg_w * 730 / 1000 * price, 2) if price and avg_w is not None else None,
-               "price": price or None, "currency": st.get("currency", "£")}
+               **costs(kwh, avg_w)}
     gpus = [{"index": g["index"], "name": g["name"]} for g in gpu["items"]]
     # data moved in the range: each bucket's average rate times its length
     moved = {k: round(sum(v for _, v, _ in series.get(k, [])) * step) for k in ("n_rx_bps", "n_tx_bps")}

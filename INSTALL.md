@@ -433,7 +433,10 @@ Windows Hello or a phone instead of typing a password.
 
 Got a NAS, a Raspberry Pi or a second server? Open **Servers**, choose **+** and then
 **A server**, and LabKeel gives you one command to run on the other machine. It installs LabKeel's small
-agent, which reports back here over HTTPS, and the machine joins your fleet within seconds.
+agent, which reports back here over HTTPS, and the machine joins your fleet within seconds. Then choose it in the
+menu at the top left to see its Overview, Containers and Storage. To change things on it from here as well, turn on
+**Let me make changes on it too** when you add it, or later with a setting on that machine
+([docs/servers.md](docs/servers.md#allowing-changes)).
 
 To see its files on the Files page too, copy `agent.local.example.yml` to `agent.local.yml` in the
 `labkeel-agent` folder there and list its folders in it. They're read only unless you also set
@@ -470,7 +473,7 @@ git pull
 docker compose -f agent.compose.yml $([ -f agent.local.yml ] && echo -f agent.local.yml) up -d --build
 ```
 
-Agents older than 0.2.2 still report in, but their files don't show on the Files page.
+Agents older than 0.5.12 still report in, but can't be chosen in the menu at the top left to manage them.
 
 Docker and git update with the rest of your system (`sudo apt upgrade`, or `sudo dnf upgrade` on Fedora).
 Since Docker now comes from Docker's own repository, that keeps you on the latest version too.

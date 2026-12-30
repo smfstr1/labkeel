@@ -27,13 +27,31 @@ const esc = s =>
     c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
 
+/* ---------- which machine these pages are for ---------- */
+// Choosing a server in the menu at the top left opens this page again as /?on=<its id>, and from then on Overview,
+// Containers and Storage ask for that machine's figures (/api/on/<id>/..., see app/machine.py). It's part of the
+// address, so it can't change under a page that's open: a button always acts on the machine whose name is showing,
+// two tabs can have two machines, and a bookmark opens the one it was made for.
+const ON = /^[0-9a-f]{12}$/.exec(new URLSearchParams(location.search).get("on") || "")?.[0] || null;
+const ON_VIEWS = ["overview", "containers", "storage", "pool"]; // the pages that follow it. The rest are this LabKeel's own
+const ON_PATHS =
+  /^\/api\/(?=(system|attention|history|processes|gpu|network|containers|updates|storage|drives|drivecare|pools|zfs|names|filesystems|shutdown)([/?]|$))/;
+const onUrl = path => (ON ? path.replace(ON_PATHS, `/api/on/${ON}/`) : path);
+// Only looking: a view-only account, or a machine that doesn't allow changes from here
+const lookOnly = () => ["viewer", "looking"].some(c => document.body.classList.contains(c));
+const toSignIn = () =>
+  (location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search) + location.hash);
+
 // Every request to the dashboard's own API goes through here. Answers with the parsed JSON (or text);
 // an error becomes an Error carrying the server's own message, and being signed out goes to the sign-in page.
+// It goes to the chosen machine where that applies, unless opts.here says it's for this LabKeel itself.
 async function api(path, opts) {
-  const r = await fetch(path, opts);
+  const url = opts?.here ? path : onUrl(path),
+    r = await fetch(url, opts);
+  if (url !== path) OnMachine.heard(r);
   if (r.status === 401) {
     // session ended: go to the sign-in page and come back here afterwards
-    location.href = "/login?next=" + encodeURIComponent(location.pathname) + location.hash;
+    toSignIn();
     throw new Error("Signed out");
   }
   if (!r.ok) {
@@ -474,6 +492,8 @@ function route() {
   if (currentView === "apps") Apps.load();
   if (currentView === "setup") Setup.open();
   NavPrefs.mark();
+  OnMachine.render();
+  if (ON && ["settings", "apps"].includes(currentView)) loadOwn();
   if (currentView === "servers" || currentView === "containers") Polls.servers?.now();
   if (currentView === "servers") {
     Polls.clusters?.now();
@@ -561,7 +581,7 @@ async function loadSystem() {
   while (S.hist.length && S.hist[0].t < cut) S.hist.shift();
   renderSystem();
   if (SP.here()) renderCache();
-  if (currentView === "settings") $("#st-power").innerHTML = powerParts(d.power);
+  if (currentView === "settings") $("#st-power").innerHTML = powerParts(ownSystem()?.power);
 }
 // back on this tab (or back from another site): catch up straight away rather than at the next tick
 function catchUp() {
@@ -583,6 +603,17 @@ function changed(key, d) {
   if (_sig[key] === sig) return false;
   _sig[key] = sig;
   return true;
+}
+// Settings and Apps are always this LabKeel's own, so with another machine chosen they need this machine's
+// containers and power figures as well.
+const ownContainers = () => (ON ? S.own?.containers : S.containers)?.items || [];
+const ownSystem = () => (ON ? S.own?.system : S.sys);
+async function loadOwn() {
+  if (!ON) return;
+  const [containers, system] = await Promise.all(["/api/containers", "/api/system"].map(p => api(p, { here: true })));
+  S.own = { containers, system };
+  if (currentView === "settings") $("#st-power").innerHTML = powerParts(system.power);
+  if (currentView === "apps" && Apps.data) Apps.render();
 }
 async function loadContainers() {
   S.containers = await api("/api/containers");

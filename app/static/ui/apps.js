@@ -43,7 +43,7 @@ const Apps = {
     $("#apps-added").innerHTML = added
       .map(([slug, a]) => {
         const url = this.link(a),
-          ctr = (S.containers?.items || []).find(c => c.name === a.container),
+          ctr = ownContainers().find(c => c.name === a.container),
           st = ctr ? (ctr.state === "running" ? "Running" : `Container ${ctr.state}`) : "Not running",
           upd = ctr && cUpdate(ctr)?.status === "update";
         return `<div class="li app-row">${this.icon(a.name, "svc-mini")}<span class="grow"><b>${esc(a.name)}</b>
@@ -119,7 +119,7 @@ const Apps = {
         }
         this.data.jobs = { ...(this.data.jobs || {}), [slug]: j };
         if (j.state !== "running") {
-          await loadContainers().catch(() => {}); // first, so the list below shows the new containers running
+          await (ON ? loadOwn : loadContainers)().catch(() => {}); // first, so the list below shows the new containers running
           await Promise.all([this.load(), loadServices(true).catch(() => {})]);
           toast(j.state === "done" ? "Done" : "That didn't work", j.state === "done" ? "good" : "bad");
           break;

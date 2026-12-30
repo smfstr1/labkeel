@@ -11,6 +11,70 @@ async function loadServers() {
   renderServers();
 }
 
+// ---------- the machine chosen in the menu (ON, in core.js)
+// Where a machine's name in the menu leads: to its own Overview, Containers or Storage, keeping the page you're on. One
+// that's offline, or whose agent is too old for that, has its details page instead, which says what to do.
+function machineHref(s) {
+  const v = currentView === "pool" ? "storage" : currentView,
+    page = ON_VIEWS.includes(v) ? v : "overview";
+  if (s.id === "this") return ON ? `/#${page}` : `#${page}`;
+  if (!s.manage?.look || s.state === "offline") return `#server:${encodeURIComponent(s.id)}`;
+  return `/?on=${encodeURIComponent(s.id)}#${page}`;
+}
+const OnMachine = {
+  down: null, // why it isn't answering, from the last request to it
+  get s() {
+    return S.servers?.servers?.find(x => x.id === ON) || null;
+  },
+  name() {
+    return ON ? this.s?.name || "" : "";
+  },
+  // the address its containers' ports are on
+  host() {
+    const ip = this.s?.ip;
+    return !ON || !ip ? location.hostname : ip.includes(":") ? `[${ip}]` : ip;
+  },
+  heard(r) {
+    const down = [502, 503, 504].includes(r.status);
+    if (down === !!this.down) return;
+    this.down = down;
+    this.render();
+  },
+  // on a question about to be answered: which machine it's about
+  tag(sel) {
+    const el = $(sel);
+    el.hidden = !(ON && ON_VIEWS.includes(currentView));
+    el.textContent = `On ${this.name() || "another server"}`;
+  },
+  render() {
+    const el = $("#on-note"),
+      s = this.s;
+    if (!ON) return;
+    document.body.classList.toggle("looking", !s?.manage?.changes);
+    let html = "";
+    if (S.servers && s) {
+      const own = S.servers.this.name,
+        page = `#server:${encodeURIComponent(ON)}`,
+        admin = !document.body.classList.contains("viewer"),
+        what = {
+          services: `These are ${esc(own)}'s services.`,
+          apps: `Apps are added to ${esc(own)}.`,
+          settings: `These are the settings of LabKeel on ${esc(own)}.`,
+          setup: `This sets up ${esc(own)}.`,
+        }[currentView];
+      if (what)
+        html = `<div class="banner info"><div>${what} ${esc(s.name)} is still chosen for Overview, Containers and Storage.</div></div>`;
+      else if (ON_VIEWS.includes(currentView)) {
+        if (this.down || s.state === "offline")
+          html = `<div class="banner bad"><div><b>${esc(s.name)} isn't answering.</b> ${s.state === "offline" ? `Last heard from ${ago(s.last_seen)}. ` : ""}What's below may be out of date, and this page catches up by itself once it's back. <a href="${page}">What to check</a> · <a href="/#overview">Back to ${esc(own)}</a></div></div>`;
+        else if (!s.manage?.changes && admin)
+          html = `<div class="banner info"><div><b>Look only.</b> ${esc(s.name)} doesn't allow changes from here. <a href="${page}">How to allow them</a></div></div>`;
+      }
+    }
+    if (el._html !== html) el.innerHTML = el._html = html;
+  },
+};
+
 function srvState(s) {
   if (s.state === "offline") return "offline";
   if (s.state === "waiting") return "";
@@ -27,6 +91,7 @@ function renderServers() {
     admin = !document.body.classList.contains("viewer");
   $("#host-switch").hidden = !others.length && !admin;
   renderSrvMenu();
+  OnMachine.render();
   if (currentView === "containers") renderAllContainers();
   ServerMap.render();
 }
@@ -35,12 +100,12 @@ function renderServers() {
 function renderSrvMenu() {
   const d = S.servers;
   if (!d) return;
-  const here = currentView === "server" ? ServerV.id : "this";
+  const here = ON || "this";
   const row = (s, href, own) =>
     `<a role="menuitem" href="${href}"${(own ? "this" : s.id) === here ? ' aria-current="true"' : ""}><span class="sdot ${srvState(s)}"></span>${esc(s.name)}<small>${own ? "this server" : s.state === "offline" ? "offline" : s.problems ? `${s.problems} problem${s.problems > 1 ? "s" : ""}` : ""}</small></a>`;
   $("#srv-menu").innerHTML =
-    row(d.this, "#overview", true) +
-    (d.servers || []).map(s => row(s, `#server:${encodeURIComponent(s.id)}`)).join("") +
+    row(d.this, machineHref(d.this), true) +
+    (d.servers || []).map(s => row(s, machineHref(s))).join("") +
     `<hr><a role="menuitem" href="#servers">All servers and clusters</a><a role="menuitem" href="#servers" class="admin-only" data-srv-add>Add a server…</a>`;
 }
 function toggleSrvMenu(open = $("#srv-menu").hidden) {
@@ -105,6 +170,9 @@ const ServerV = {
     ]
       .filter(Boolean)
       .join(" · ");
+    const open = d.manage?.look && d.state !== "offline";
+    $("#sv-open").hidden = !open;
+    if (open) $("#sv-open").href = `/?on=${encodeURIComponent(d.id)}#overview`;
     const mem = sys.memory || {};
     const vit = [
       [
@@ -149,12 +217,41 @@ const ServerV = {
           ),
         ].join("") || `<div class="li muted">Nothing reported.</div>`
       }</div></section>
+      ${manageSection(d)}
       ${filesSection(d, r)}
       ${(r.drives || []).length ? `<section class="sv-section"><h2 class="sub-h">Drive health</h2><div class="list">${r.drives.map(dr => `<div class="li"><span class="dot ${dr.status === "ok" ? "good" : dr.status === "bad" ? "bad" : dr.status === "warn" ? "warn" : ""}"></span><span class="grow"><b>${esc(dr.name)}</b> <span class="faint">${esc(dr.model || "")}</span></span><span class="end">${dr.temp != null ? `${dr.temp}°C · ` : ""}${esc(dr.issues?.[0] || (dr.status === "ok" ? "Healthy" : dr.status || ""))}</span></div>`).join("")}</div></section>` : ""}
-      <p class="faint fs-13 mt-14">Joined ${d.joined ? new Date(d.joined * 1000).toLocaleDateString() : ""}. Its containers and settings are shown here, not changed; its files can be, if it allows it.</p>`;
+      <p class="faint fs-13 mt-14">Joined ${d.joined ? new Date(d.joined * 1000).toLocaleDateString() : ""}.</p>`;
     renderSrvMenu();
   },
 };
+// what this LabKeel may do on the machine, and how to change that (only on the machine itself, on purpose)
+function manageSection(d) {
+  if (document.body.classList.contains("viewer")) return "";
+  const m = d.manage || {},
+    head = `<section class="sv-section"><h2 class="sub-h">What you can do from here</h2>`,
+    start = `docker compose -f agent.compose.yml $([ -f agent.local.yml ] && echo -f agent.local.yml) up -d`;
+  if (!m.look)
+    return `${head}<p class="muted">Its agent${d.agent_version ? ` (${esc(d.agent_version)})` : ""} is from before 0.5.12, so its Overview, Containers and Storage can't be opened from here yet. To update it, on ${esc(d.name)}, in the folder that holds <span class="mono">labkeel-agent</span>:</p><pre class="code-box">cd labkeel-agent && git pull
+${start} --build</pre></section>`;
+  const row = (on, name, note, env) =>
+    `<div class="li"><span class="dot ${on ? "good" : ""}"></span><span class="grow"><b>${name}</b> <span class="faint">${note}</span></span><span class="end">${on ? "On" : `Off · <span class="mono">${env}=1</span>`}</span></div>`;
+  const first = !m.changes
+    ? "LABKEEL_ALLOW_REMOTE_CHANGES"
+    : !m.pools
+      ? "LABKEEL_ALLOW_ZFS_CHANGES"
+      : "LABKEEL_ALLOW_RESTART";
+  return `${head}<div class="list">${
+    row(true, "Look", "its Overview, Containers and Storage") +
+    row(m.changes, "Make changes", "start, stop, update and remove containers", "LABKEEL_ALLOW_REMOTE_CHANGES") +
+    row(m.pools, "Change its pools", "needs Make changes too", "LABKEEL_ALLOW_ZFS_CHANGES") +
+    row(m.shutdown, "Shut it down", "to swap a drive; needs Make changes too", "LABKEEL_ALLOW_RESTART")
+  }</div>${
+    m.changes && m.pools && m.shutdown
+      ? ""
+      : `<p class="muted mt-14">These are turned on at ${esc(d.name)} itself, so nobody can do it from here. In a terminal there, in its <span class="mono">labkeel-agent</span> folder:</p><pre class="code-box">echo ${first}=1 >> .env
+${start}</pre>`
+  }</section>`;
+}
 // what the machine shares with Files (admins only: the server leaves it out for viewers)
 function filesSection(d, r) {
   if (!r.files)
@@ -217,6 +314,7 @@ $("#sv-remove").addEventListener("click", async () => {
     await apiSend(`/api/servers/${encodeURIComponent(d.id)}/remove`, {});
     toast(`Removed ${d.name}`, "good");
     location.hash = "#servers";
+    if (d.id === ON) return location.replace("/#servers"); // it was the one chosen
     loadServers().catch(() => {});
   } catch (e) {
     if (!e.cancelled) toast(e.message, "bad");
@@ -225,8 +323,8 @@ $("#sv-remove").addEventListener("click", async () => {
 
 // ---------- Containers → All servers
 function renderAllContainers() {
-  const all = $("#c-scope").value === "all" && S.servers?.servers?.length;
-  $("#c-scope").hidden = !S.servers?.servers?.length;
+  const all = !ON && $("#c-scope").value === "all" && S.servers?.servers?.length;
+  $("#c-scope").hidden = ON || !S.servers?.servers?.length;
   $("#c-table").hidden = !!all;
   $("#c-all").hidden = !all;
   $("#c-bulk").classList.toggle("hidden", !!all || $("#c-bulk").classList.contains("hidden"));
@@ -281,6 +379,7 @@ const AddServer = {
     $("#srv-cancel").textContent = "Cancel";
     $("#srv-name").value = "";
     $("#srv-hub").value = location.origin;
+    $("#srv-changes").checked = false;
     $("#srv-dlg").showModal();
     $("#srv-name").focus();
   },
@@ -289,6 +388,7 @@ const AddServer = {
       const r = await apiSend("/api/servers/code", {
         name: $("#srv-name").value.trim(),
         hub: $("#srv-hub").value.trim(),
+        changes: $("#srv-changes").checked,
       });
       $("#srv-step1").hidden = true;
       $("#srv-step2").hidden = false;
@@ -315,7 +415,7 @@ const AddServer = {
         if (s) {
           $("#srv-wait").className = "banner info m-0";
           $("#srv-wait").innerHTML =
-            `<div><b>${esc(name)} has joined.</b> <a href="#server:${encodeURIComponent(s.id)}">Open it</a></div>`;
+            `<div><b>${esc(name)} has joined.</b> <a href="${machineHref({ ...s, state: "online" })}">Open it</a></div>`;
           toast(`${name} has joined`, "good");
           return;
         }

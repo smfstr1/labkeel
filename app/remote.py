@@ -1,5 +1,6 @@
 """
-Files on your other machines, through their agents (docs/servers.md).
+Asking your other machines for things, through their agents (docs/servers.md): their files, for the Files page, and
+(machine.py) their figures, containers and storage, when one is chosen in the menu at the top left.
 
 An agent only ever connects out, so LabKeel can't call it. Instead each agent keeps a few requests open here
 (POST /api/agent/wait, answered within WAIT seconds). When you open a folder on that machine, the request is
@@ -8,7 +9,7 @@ folders mounted into it, and sends the answer back (POST /api/agent/reply/<id>),
 never sits in memory. A bigger request body (a piece of an upload) waits here until the agent fetches it
 (GET /api/agent/body/<id>).
 
-Only the routes in filesapp.FILE_ROUTES go through, checked here and again on the agent. Where the Files page
+Only the routes in filesapp.FILE_ROUTES and machine.ROUTES go through, checked here and again on the agent. Where the Files page
 here would ask for your password again, it's asked here, and it's never sent to the other machine. As with
 Files on this machine, only admins can use any of it.
 """
@@ -27,6 +28,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
 import filesapp
+import machine
 
 router = APIRouter()
 WAIT = 25           # seconds an agent's waiting request is held open
@@ -38,7 +40,7 @@ STALL = 130         # an answer that stops arriving for this long is given up on
 PER_SERVER = 24     # requests waiting or running at once, per machine
 INLINE = 256 * 1024  # request bodies up to this go along with the request; bigger ones wait to be fetched
 SEEN_FOR = 40       # a machine counts as connected for this long after its last waiting request
-WAITS_MAX = 16      # waiting requests one agent may hold open at once (agent.WORKERS is 6)
+WAITS_MAX = 16      # waiting requests one agent may hold open at once (agent.WORKERS is 10)
 SID = re.compile(r"[0-9a-f]{12}")
 CID = re.compile(r"[0-9a-f]{32}")
 
@@ -97,14 +99,14 @@ def _name(sid):
 
 
 async def call(sid, method, path, query="", headers=None, body=None, *, forwarded):
-    """One file request on another machine (`sid`), or on this one (sid ""): (status, headers, chunks), where
+    """One request on another machine (`sid`), or on this one (sid ""): (status, headers, chunks), where
     chunks is an async iterator of the answer's bytes. Raises Unavailable when the machine can't be asked."""
     if not sid:
         return await filesapp.call(method, path, query, headers, body, forwarded=forwarded)
-    if (method, path) not in filesapp.FILE_ROUTES:
+    if (method, path) not in filesapp.FILE_ROUTES and not machine.find(method, path):
         raise Unavailable("Not something another machine can be asked for", 404)
     if not connected(sid):
-        raise Unavailable(f"{_name(sid)} isn't connected. Check it's on and its LabKeel agent is version 0.2.2 or later.")
+        raise Unavailable(f"{_name(sid)} isn't connected. Check it's on and its LabKeel agent is running (0.2.2 or later).")
     if sum(1 for c in _calls.values() if c.sid == sid) >= PER_SERVER:
         raise Unavailable(f"{_name(sid)} is busy with {PER_SERVER} requests already. Try again in a moment.", 429)
     c = Call(sid, method, path, query, headers, body, forwarded)

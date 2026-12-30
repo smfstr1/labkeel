@@ -703,9 +703,16 @@ const ServerMap = {
             ? `<li><b>Is Docker running on it?</b> In a terminal there:${cmd("sudo systemctl restart docker")}</li>`
             : `<li><b>Is its agent running?</b> In a terminal on ${esc(n.name)}, in the folder that holds <span class="mono">labkeel-agent</span>:${cmd("cd labkeel-agent && docker compose -f agent.compose.yml $([ -f agent.local.yml ] && echo -f agent.local.yml) up -d")}</li><li><b>Still not back?</b> The agent's log says why:${cmd("docker logs --tail 20 labkeel-agent")}</li>`
         }</ol><p class="muted">This page updates by itself once it's back.</p>`;
+    const srv = n.own ? S.servers?.this : S.servers?.servers?.find(x => x.id === id),
+      open = srv ? machineHref(srv) : "",
+      details = `#server:${encodeURIComponent(id)}`;
     const actions = n.nodeOnly
       ? `<a class="btn primary" href="#cluster:swarm/nodes">Open its cluster</a>`
-      : `<a class="btn primary" href="${n.own ? "#overview" : `#server:${encodeURIComponent(id)}`}">${n.own ? "Open the Overview" : "Open its page"}</a>`;
+      : n.own
+        ? `<a class="btn primary" href="${open || "#overview"}">Open the Overview</a>`
+        : open && open !== details
+          ? `<a class="btn primary" href="${open}">Open ${esc(n.name)}</a><a class="btn" href="${details}">Details</a>`
+          : `<a class="btn primary" href="${details}">Open its page</a>`;
     const sub = [n.own ? "This server" : n.nodeOnly ? "In the Swarm only" : "", n.os, n.cpu_model]
       .filter(Boolean)
       .map(esc);

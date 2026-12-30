@@ -1,9 +1,10 @@
 """
-LabKeel's file browser, run from inside this process: by an agent, for the LabKeel it reports to (agent.py,
-remote.py), and by LabKeel itself, for its own side of a copy to or from another machine (crosscopy.py).
+LabKeel's own routes, run from inside this process: by an agent, for the LabKeel it reports to (agent.py,
+remote.py, machine.py), and by LabKeel itself, for its own side of a copy to or from another machine (crosscopy.py).
 
-It's the very same code the Files page uses (browse.py, thumbs.py and fileops.py), with the same checks on every path, but
-only the file routes (FILE_ROUTES) and no browser session: the LabKeel that sent the request has already
+It's the very same code the pages use (browse.py, thumbs.py and fileops.py for Files; containers.py, storage.py, zfsmgr.py
+and so on for managing a machine), with the same checks, but only the routes on a fixed list (FILE_ROUTES here, and
+machine.ROUTES, which this machine has the last word on: machine.refusal) and no browser session: the LabKeel that sent the request has already
 checked who's asking and, where it's needed, their password. The request says so in its ASGI scope
 ("labkeel.forwarded"), which only code in this process can set; nothing arriving over the network can.
 """
@@ -14,6 +15,8 @@ import sys
 
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
+
+import machine
 
 CHUNK_PATH = "/api/files/upload/chunk"
 FILE_ROUTES = {
@@ -36,22 +39,24 @@ PASSWORD_ROUTES = {
 IN_HEADERS = ("content-type", "range")
 OUT_HEADERS = ("content-type", "content-length", "content-disposition", "content-range", "accept-ranges", "last-modified",
                "etag", "content-security-policy", "x-content-type-options", "x-received", "x-password", "retry-after")
+MODULES = ("browse", "thumbs", "fileops", "system", "storage", "containers", "metrics", "nics", "updates", "ctrupdate",
+           "drivecare", "zfsmgr", "zfscache", "upkeep")
 _app = None
 
 
 def app():
-    """The file routes alone, built once from the main app's (so they're exactly the same code)."""
+    """The routes on the list alone, built once from the main app's (so they're exactly the same code)."""
     global _app
     if _app is None:
         main = sys.modules["main"]
         a = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
-        # the file routes live in browse.py, thumbs.py and fileops.py (an included router isn't copied into main.app.routes)
-        candidates = [*sys.modules["browse"].router.routes, *sys.modules["thumbs"].router.routes, *sys.modules["fileops"].router.routes]
-        a.router.routes = [r for r in candidates if isinstance(r, APIRoute)
-                           and any((m, r.path) in FILE_ROUTES for m in r.methods)]
-        missing = FILE_ROUTES - {(m, r.path) for r in a.router.routes for m in r.methods}
+        # most live in their own modules' routers (an included router isn't copied into main.app.routes)
+        wanted = FILE_ROUTES | machine.ROUTES
+        candidates = [r for name in MODULES for r in sys.modules[name].router.routes] + list(main.app.routes)
+        a.router.routes = [r for r in candidates if isinstance(r, APIRoute) and any((m, r.path) in wanted for m in r.methods)]
+        missing = wanted - {(m, r.path) for r in a.router.routes for m in r.methods}
         if missing:
-            raise RuntimeError(f"file routes not found: {sorted(missing)}")
+            raise RuntimeError(f"routes not found: {sorted(missing)}")
         a.exception_handlers.update(main.app.exception_handlers)
         _app = a
     return _app
@@ -71,11 +76,17 @@ async def _bytes(data):
 
 
 async def call(method, path, query="", headers=None, body=None, *, forwarded):
-    """Run one file request here, for someone already checked elsewhere (`forwarded`: {"user", "via", "session"}).
+    """Run one request here, for someone already checked elsewhere (`forwarded`: {"user", "via", "session"}, and for
+    managing the machine also "role" and "confirm": whether they've given their password again, see security.py).
     `body` is bytes or an async iterator of bytes. Returns (status, headers, chunks): `chunks` is an async iterator
     of the answer's bytes. Stop reading it early (aclose) and the request is stopped too."""
     if (method, path) not in FILE_ROUTES:
-        return _error(404, "Not something another machine can ask for")
+        route = machine.find(method, path)
+        if not route:
+            return _error(404, "Not something another machine can ask for")
+        no = machine.refusal(route)
+        if no:
+            return _error(403, no)
     if not isinstance(forwarded, dict) or not forwarded:
         raise ValueError("forwarded is required")
     loop = asyncio.get_running_loop()

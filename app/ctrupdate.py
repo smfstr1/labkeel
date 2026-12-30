@@ -166,7 +166,8 @@ def api_update(cid: str, request: Request, body: dict = Body(default={})):
     follows it with GET /api/containers/{cid}/update."""
     c = containers._get(cid)
     if c.id == containers.SELF_ID or (containers.SELF_ID and c.id.startswith(containers.SELF_ID)):
-        raise HTTPException(409, "LabKeel updates itself from Settings → General.")
+        raise HTTPException(409, "That's LabKeel's agent. Update it on the server itself (docs/servers.md)."
+                            if request.scope.get("labkeel.forwarded") else "LabKeel updates itself from Settings → General.")
     try:
         info = compose_info(c)
     except Refused as e:

@@ -30,8 +30,9 @@ configfiles.py Settings → Advanced: compose files and config.json, checked, ke
 servers.py     other machines, each running LabKeel's agent (agent.py) and reporting in to this one.
 servermap.py   how the map on the Servers page looks: symbols, figures, colours and places (data/map.json).
 graphs.py      how the Overview's graphs look, for each person: gauges, lines, colours (data/graphs.json).
-remote.py      their files, for the Files page: requests handed to their agents, which run filesapp.py.
-filesapp.py    LabKeel's own file routes, run from inside (by an agent, or for this machine's side of a copy).
+remote.py      asking them for things: requests handed to their agents, which run filesapp.py. Files, and:
+machine.py     managing one from here (its Overview, Containers and Storage), and what that may do.
+filesapp.py    LabKeel's own routes, run from inside (by an agent, or for this machine's side of a copy).
 crosscopy.py   copying and moving files and folders between machines, checked file by file.
 drivecare.py   the pools' drives: failing drives, replacing them, scrubs and SMART self-tests.
 zfsmgr.py      pool and dataset management, snapshots, scheduled scrubs and TRIMs.
@@ -641,6 +642,8 @@ import graphs  # noqa: E402  (how the Overview's graphs look, for each person)
 app.include_router(graphs.router)
 import remote  # noqa: E402  (their files, through their agents)
 app.include_router(remote.router)
+import machine  # noqa: E402  (managing one of them from here)
+app.include_router(machine.router)
 import crosscopy  # noqa: E402  (copying and moving between machines)
 app.include_router(crosscopy.router)
 crosscopy.load()
