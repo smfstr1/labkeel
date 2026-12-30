@@ -31,6 +31,7 @@ import time
 from pathlib import PurePosixPath
 
 from fastapi import APIRouter, Body, HTTPException, Request
+from fastapi.responses import FileResponse
 
 import containers
 import env
@@ -69,6 +70,8 @@ def U():
 #            "{appdir}/.env"; "{secret}" is a new password. Kept when the app is added again, so a database
 #            still opens. In env, "{https_host}", "{https_port}" and "{https_url}" are how it's reached.
 #   owned_by: {"uid", "gid", "folders": [keys]}: folders made for the user the image runs as
+#   short:   one plain line for its card. keeps: what the install window asks about ("Where should it keep your
+#            photos?"). library: it can grow big, so it's better on roomy drives than on fast ones
 #   fields:  [{"key", "label", "default"?, "secret"?, "optional"?, "help"?}] → environment variables
 #   web_path: added to the link (Plex's page is at /web)
 #   host_network: uses the machine's network directly (finds devices, needs many ports)
@@ -83,7 +86,9 @@ def U():
 #   run_as_owner: folder keys it runs as your user for: they're made first, owned by that user
 LS = {"PUID": "{uid}", "PGID": "{gid}", "TZ": "{tz}"}  # what every linuxserver.io image takes
 CATALOGUE = [
-    {"id": "jellyfin", "name": "Jellyfin", "category": "Media", "image": "jellyfin/jellyfin:latest",
+    {"id": "jellyfin", "name": "Jellyfin", "category": "Media",
+     "short": "Your films, shows and music, on any screen",
+     "image": "jellyfin/jellyfin:latest",
      "description": "Stream your films, shows and music to any device. Free and open source.",
      "ports": [{"name": "Web page", "container": 8096, "default": 8096, "web": True}],
      "folders": [{"key": "config", "label": "Settings folder", "to": "/config", "default": "{dir}/config"},
@@ -91,7 +96,9 @@ CATALOGUE = [
                  {"key": "media", "label": "Media folder", "to": "/media", "default": "", "ro": True}],
      "env": {"TZ": "{tz}"}, "detect": ["jellyfin/jellyfin", "lscr.io/linuxserver/jellyfin", "linuxserver/jellyfin"],
      "next": "Open it to create your account and add your libraries (they're under /media)."},
-    {"id": "plex", "name": "Plex", "category": "Media", "image": "lscr.io/linuxserver/plex:latest",
+    {"id": "plex", "name": "Plex", "category": "Media",
+     "short": "Your films and shows, with an app for every TV",
+     "image": "lscr.io/linuxserver/plex:latest",
      "description": "Stream your media library at home and away, with apps for every TV and phone.",
      "host_network": True, "web_path": "/web",
      "ports": [{"name": "Web page", "container": 32400, "default": 32400, "web": True, "fixed": True}],
@@ -102,7 +109,9 @@ CATALOGUE = [
      "env": {**LS, "VERSION": "docker"},
      "detect": ["plexinc/pms-docker", "lscr.io/linuxserver/plex", "linuxserver/plex"],
      "next": "Open it to sign in and add your libraries (they're under /media)."},
-    {"id": "immich", "name": "Immich", "category": "Photos", "upstream": "immich",
+    {"id": "immich", "name": "Immich", "category": "Photos",
+     "short": "Backs up your phone's photos", "keeps": "your photos", "library": True,
+     "upstream": "immich",
      "description": "Back up the photos and videos on your phone, with faces, places and search.",
      "ports": [{"name": "Web page", "container": 2283, "default": 2283, "web": True}],
      "folders": [{"key": "UPLOAD_LOCATION", "label": "Photos folder", "to": "", "default": "{dir}/library"},
@@ -111,6 +120,7 @@ CATALOGUE = [
      "detect": ["ghcr.io/immich-app/immich-server", "altran1502/immich-server"],
      "next": "Open it to create the admin account, then install the Immich app on your phone."},
     {"id": "home-assistant", "name": "Home Assistant", "category": "Home",
+     "short": "Lights, heating and sensors in one place",
      "image": "ghcr.io/home-assistant/home-assistant:stable",
      "description": "Lights, heating and sensors in one place, with automations.",
      "host_network": True,
@@ -120,7 +130,9 @@ CATALOGUE = [
      "extra": {"privileged": True, "volumes": ["/etc/localtime:/etc/localtime:ro", "/run/dbus:/run/dbus:ro"]},
      "full_control": True, "detect": ["ghcr.io/home-assistant/home-assistant", "homeassistant/home-assistant"],
      "next": "Open it to name your home and create an account. It finds devices on your network by itself."},
-    {"id": "sonarr", "name": "Sonarr", "category": "Downloads", "image": "lscr.io/linuxserver/sonarr:latest",
+    {"id": "sonarr", "name": "Sonarr", "category": "Downloads",
+     "short": "Finds and sorts new TV episodes",
+     "image": "lscr.io/linuxserver/sonarr:latest",
      "description": "Finds, downloads and sorts new episodes of the shows you follow.",
      "ports": [{"name": "Web page", "container": 8989, "default": 8989, "web": True}],
      "folders": [{"key": "config", "label": "Settings folder", "to": "/config", "default": "{dir}/config"},
@@ -128,7 +140,9 @@ CATALOGUE = [
                  {"key": "downloads", "label": "Downloads folder", "to": "/downloads", "default": ""}],
      "env": LS, "detect": ["lscr.io/linuxserver/sonarr", "linuxserver/sonarr"],
      "next": "Open it to add your download client and an indexer (or Prowlarr)."},
-    {"id": "radarr", "name": "Radarr", "category": "Downloads", "image": "lscr.io/linuxserver/radarr:latest",
+    {"id": "radarr", "name": "Radarr", "category": "Downloads",
+     "short": "Finds and sorts films",
+     "image": "lscr.io/linuxserver/radarr:latest",
      "description": "Sonarr for films: finds, downloads and sorts them for you.",
      "ports": [{"name": "Web page", "container": 7878, "default": 7878, "web": True}],
      "folders": [{"key": "config", "label": "Settings folder", "to": "/config", "default": "{dir}/config"},
@@ -136,12 +150,17 @@ CATALOGUE = [
                  {"key": "downloads", "label": "Downloads folder", "to": "/downloads", "default": ""}],
      "env": LS, "detect": ["lscr.io/linuxserver/radarr", "linuxserver/radarr"],
      "next": "Open it to add your download client and an indexer (or Prowlarr)."},
-    {"id": "prowlarr", "name": "Prowlarr", "category": "Downloads", "image": "lscr.io/linuxserver/prowlarr:latest",
+    {"id": "prowlarr", "name": "Prowlarr", "category": "Downloads",
+     "short": "One list of sources for Sonarr and Radarr",
+     "image": "lscr.io/linuxserver/prowlarr:latest",
      "description": "Keeps the indexers for Sonarr and Radarr in one place.",
      "ports": [{"name": "Web page", "container": 9696, "default": 9696, "web": True}],
      "folders": [{"key": "config", "label": "Settings folder", "to": "/config", "default": "{dir}/config"}],
-     "env": LS, "detect": ["lscr.io/linuxserver/prowlarr", "linuxserver/prowlarr"]},
-    {"id": "qbittorrent", "name": "qBittorrent", "category": "Downloads", "image": "lscr.io/linuxserver/qbittorrent:latest",
+     "env": LS, "detect": ["lscr.io/linuxserver/prowlarr", "linuxserver/prowlarr"],
+     "next": "Open it and choose how you'll sign in, then add your indexers."},
+    {"id": "qbittorrent", "name": "qBittorrent", "category": "Downloads",
+     "short": "Downloads files, for Sonarr and Radarr too",
+     "image": "lscr.io/linuxserver/qbittorrent:latest",
      "description": "A download client with a web page, for Sonarr and Radarr to send downloads to.",
      "ports": [{"name": "Web page", "container": 8080, "default": 8080, "web": True, "follow": True},
                {"name": "Downloads", "container": 6881, "default": 6881, "follow": True},
@@ -151,26 +170,37 @@ CATALOGUE = [
      "env": {**LS, "WEBUI_PORT": "{port0}", "TORRENTING_PORT": "{port1}"},
      "detect": ["lscr.io/linuxserver/qbittorrent", "linuxserver/qbittorrent"],
      "next": "Its first password is in its log (Containers → qbittorrent → Logs). Change it straight away."},
-    {"id": "jellyseerr", "name": "Jellyseerr", "category": "Media", "image": "fallenbagel/jellyseerr:latest",
+    {"id": "jellyseerr", "name": "Jellyseerr", "category": "Media",
+     "short": "Lets the family ask for films and shows",
+     "image": "fallenbagel/jellyseerr:latest",
      "description": "Lets family and friends ask for films and shows, then sends them to Sonarr and Radarr.",
      "ports": [{"name": "Web page", "container": 5055, "default": 5055, "web": True}],
      "folders": [{"key": "config", "label": "Settings folder", "to": "/app/config", "default": "{dir}/config"}],
-     "env": {"TZ": "{tz}"}, "detect": ["fallenbagel/jellyseerr"]},
-    {"id": "audiobookshelf", "name": "Audiobookshelf", "category": "Media", "image": "ghcr.io/advplyr/audiobookshelf:latest",
+     "env": {"TZ": "{tz}"}, "detect": ["fallenbagel/jellyseerr"],
+     "next": "Open it and sign in with your Jellyfin or Plex account."},
+    {"id": "audiobookshelf", "name": "Audiobookshelf", "category": "Media",
+     "short": "Audiobooks and podcasts that keep your place", "keeps": "its library", "library": True,
+     "image": "ghcr.io/advplyr/audiobookshelf:latest",
      "description": "Audiobooks and podcasts, with apps that remember where you got to.",
      "ports": [{"name": "Web page", "container": 80, "default": 13378, "web": True}],
      "folders": [{"key": "config", "label": "Settings folder", "to": "/config", "default": "{dir}/config"},
                  {"key": "metadata", "label": "Covers and caches folder", "to": "/metadata", "default": "{dir}/metadata"},
                  {"key": "audiobooks", "label": "Audiobooks folder", "to": "/audiobooks", "default": ""},
                  {"key": "podcasts", "label": "Podcasts folder", "to": "/podcasts", "default": "{dir}/podcasts"}],
-     "env": {"TZ": "{tz}"}, "detect": ["ghcr.io/advplyr/audiobookshelf", "advplyr/audiobookshelf"]},
-    {"id": "navidrome", "name": "Navidrome", "category": "Media", "image": "deluan/navidrome:latest",
+     "env": {"TZ": "{tz}"}, "detect": ["ghcr.io/advplyr/audiobookshelf", "advplyr/audiobookshelf"],
+     "next": "Open it to create your account, then add a library. Your audiobooks are under /audiobooks."},
+    {"id": "navidrome", "name": "Navidrome", "category": "Media",
+     "short": "Your music collection, streamed",
+     "image": "deluan/navidrome:latest",
      "description": "Your music collection, streamed to the browser and to Subsonic apps on your phone.",
      "ports": [{"name": "Web page", "container": 4533, "default": 4533, "web": True}],
      "folders": [{"key": "data", "label": "Settings folder", "to": "/data", "default": "{dir}/data"},
                  {"key": "music", "label": "Music folder", "to": "/music", "default": "", "ro": True}],
-     "detect": ["deluan/navidrome"]},
-    {"id": "paperless", "name": "Paperless-ngx", "category": "Tools", "image": "ghcr.io/paperless-ngx/paperless-ngx:latest",
+     "detect": ["deluan/navidrome"],
+     "next": "Open it to create your account. It finds your music by itself."},
+    {"id": "paperless", "name": "Paperless-ngx", "category": "Tools",
+     "short": "Scan your post, then find any of it", "keeps": "your documents", "library": True,
+     "image": "ghcr.io/paperless-ngx/paperless-ngx:latest",
      "description": "Scan your post and paperwork, then find any of it by searching its text.",
      "ports": [{"name": "Web page", "container": 8000, "default": 8000, "web": True}],
      "folders": [{"key": "data", "label": "Database folder", "to": "/usr/src/paperless/data", "default": "{dir}/data"},
@@ -185,7 +215,9 @@ CATALOGUE = [
                              "volumes": ["{dir}/redis:/data"]}},
      "detect": ["ghcr.io/paperless-ngx/paperless-ngx", "paperlessngx/paperless-ngx"],
      "next": "Open it to create the first account."},
-    {"id": "nextcloud", "name": "Nextcloud", "category": "Files", "image": "nextcloud:apache",
+    {"id": "nextcloud", "name": "Nextcloud", "category": "Files",
+     "short": "Files, calendars and contacts, synced", "keeps": "your files", "library": True,
+     "image": "nextcloud:apache",
      "description": "Your own cloud: files, calendars and contacts, synced to every device. Comes with its "
                     "database (PostgreSQL) and cache (Redis) already connected.",
      "https": True,
@@ -214,7 +246,9 @@ CATALOGUE = [
      "next": "Open it and choose the admin's name and password. That's all: its database and cache are already "
              "connected. Open it by the same address every time; the apps on your phone and computer need "
              "exactly that address."},
-    {"id": "owncloud", "name": "ownCloud", "category": "Files", "image": "owncloud/ocis:latest",
+    {"id": "owncloud", "name": "ownCloud", "category": "Files",
+     "short": "Files synced and shared by link", "keeps": "your files", "library": True,
+     "image": "owncloud/ocis:latest",
      "description": "Your own cloud: files synced to every device, shared by link, with a fast modern web page "
                     "(ownCloud Infinite Scale).",
      "https": True, "url_env": "OCIS_URL", "run_as_owner": ["config", "data"], "self_https": True,
@@ -232,7 +266,9 @@ CATALOGUE = [
      "next": "Sign in as admin. Its first password is in its log (Containers → owncloud → Logs, near the top): "
              "change it straight away. Open it by the same address every time: the apps on your phone and "
              "computer need exactly that address."},
-    {"id": "syncthing", "name": "Syncthing", "category": "Files", "image": "lscr.io/linuxserver/syncthing:latest",
+    {"id": "syncthing", "name": "Syncthing", "category": "Files",
+     "short": "Keeps folders the same on every device",
+     "image": "lscr.io/linuxserver/syncthing:latest",
      "description": "Keeps folders in step between your computers and phones, without a cloud in the middle.",
      "ports": [{"name": "Web page", "container": 8384, "default": 8384, "web": True},
                {"name": "Syncing (TCP)", "container": 22000, "default": 22000, "fixed": True},
@@ -240,20 +276,28 @@ CATALOGUE = [
                {"name": "Finding devices", "container": 21027, "default": 21027, "proto": "udp", "fixed": True}],
      "folders": [{"key": "config", "label": "Settings folder", "to": "/config", "default": "{dir}/config"},
                  {"key": "data", "label": "Folder to sync", "to": "/data1", "default": ""}],
-     "env": LS, "detect": ["lscr.io/linuxserver/syncthing", "linuxserver/syncthing", "syncthing/syncthing"]},
-    {"id": "vaultwarden", "name": "Vaultwarden", "category": "Tools", "image": "vaultwarden/server:latest",
+     "env": LS, "detect": ["lscr.io/linuxserver/syncthing", "linuxserver/syncthing", "syncthing/syncthing"],
+     "next": "Open it and set a password, then share /data1 with your other devices."},
+    {"id": "vaultwarden", "name": "Vaultwarden", "category": "Tools",
+     "short": "Keeps your passwords, works with Bitwarden's apps", "keeps": "your passwords",
+     "image": "vaultwarden/server:latest",
      "description": "Your own Bitwarden-compatible password manager. Works with the Bitwarden apps and browser extensions.",
      "ports": [{"name": "Web page", "container": 80, "default": 8222, "web": True}],
      "folders": [{"key": "data", "label": "Data folder", "to": "/data", "default": "{dir}/data"}],
      "https": True, "detect": ["vaultwarden/server"],
      "next": "Open it over HTTPS to create your account. In the Bitwarden app or browser extension, choose "
              "self-hosted and enter the same address."},
-    {"id": "uptime-kuma", "name": "Uptime Kuma", "category": "Tools", "image": "louislam/uptime-kuma:2",
+    {"id": "uptime-kuma", "name": "Uptime Kuma", "category": "Tools",
+     "short": "Tells you when something goes down",
+     "image": "louislam/uptime-kuma:2",
      "description": "Watches websites and services, and tells you when one goes down.",
      "ports": [{"name": "Web page", "container": 3001, "default": 3001, "web": True}],
      "folders": [{"key": "data", "label": "Data folder", "to": "/app/data", "default": "{dir}/data"}],
-     "detect": ["louislam/uptime-kuma"]},
-    {"id": "pihole", "name": "Pi-hole", "category": "Network", "image": "pihole/pihole:latest",
+     "detect": ["louislam/uptime-kuma"],
+     "next": "Open it to create your account, then add what you'd like watched."},
+    {"id": "pihole", "name": "Pi-hole", "category": "Network",
+     "short": "Blocks adverts on your whole network",
+     "image": "pihole/pihole:latest",
      "description": "Blocks adverts and trackers for every device on your network.",
      "web_path": "/admin",
      "ports": [{"name": "Web page", "container": 80, "default": 8053, "web": True},
@@ -264,7 +308,9 @@ CATALOGUE = [
      "env": {"TZ": "{tz}"}, "detect": ["pihole/pihole"],
      "next": "Point your router's DNS setting at this machine. On Ubuntu, port 53 may need freeing first "
              "(DNSStubListener=no in /etc/systemd/resolved.conf)."},
-    {"id": "minecraft-bedrock", "name": "Minecraft Bedrock", "category": "Games", "image": "itzg/minecraft-bedrock-server:latest",
+    {"id": "minecraft-bedrock", "name": "Minecraft Bedrock", "category": "Games",
+     "short": "A world for friends and family", "keeps": "its world",
+     "image": "itzg/minecraft-bedrock-server:latest",
      "description": "A Minecraft world for friends and family on phones, consoles and PCs.",
      "ports": [{"name": "Game", "container": 19132, "default": 19132, "proto": "udp"}],
      "folders": [{"key": "data", "label": "World folder", "to": "/data", "default": "{dir}/data"}],
@@ -415,6 +461,36 @@ def places(fresh=False):
     return _places["v"]
 
 
+def _pool_traits():
+    """{pool: {"fast": all solid-state, "safe": survives a drive failing, "well": healthy}}, for best_places()."""
+    d = sys.modules.get("drivecare")
+    try:
+        pools, disks = d.snapshot() if d else ([], {})
+    except Exception:
+        return {}
+    out = {}
+    for p in pools:
+        data = [t for t in p.get("tree") or [] if t["section"] == "data"]
+        on = [disks.get(m.get("disk")) for m in p.get("members") or [] if m.get("section") == "data"]
+        out[p["name"]] = {"fast": bool(on) and all(x and not x["rotational"] for x in on),
+                          "safe": bool(data) and all(t["kind"] != "disk" for t in data), "well": p.get("health") == "ONLINE"}
+    return out
+
+
+def best_places(pl):
+    """The place to offer first: {"library": for apps that grow big, "small": for the rest}. A healthy pool that
+    survives a drive failing, if there is one: the roomiest for a library, a solid-state one for the rest."""
+    traits = _pool_traits()
+    tops = [p for p in pl if p["kind"] == "zfs" and p["dataset"] == p["pool"]]
+
+    def pick(want_fast):
+        def score(p):
+            t = traits.get(p["pool"]) or {}
+            return (bool(t.get("well", True)), bool(t.get("safe")), want_fast and bool(t.get("fast")), p.get("free") or 0)
+        return max(tops, key=score)["id"] if tops else "default"
+    return {"library": pick(False), "small": pick(True)}
+
+
 def _storage(values, slug):
     """Your choice of where the app's data goes, checked. {"kind": default | folder | dataset, "base": the folder},
     and for a new dataset its full name, pool, size limit and whether that space is set aside."""
@@ -466,7 +542,7 @@ def _dataset_problem(p):
     z = Z()
     if not z or not z.WRITE:
         return ("Making a dataset needs pool changes turned on (LABKEEL_ALLOW_ZFS_CHANGES=1 in LabKeel's "
-                "docker-compose.yml). Or untick \"Make a dataset for it\" to keep it in a folder there instead.")
+                "docker-compose.yml). Or turn off \"Give it its own dataset\" to keep it in a folder there instead.")
     try:
         exists = any(d["name"] == st["dataset"] for d in z.datasets(st["pool"], fresh=True))
     except HTTPException as e:
@@ -499,6 +575,96 @@ def _make_dataset(st, say):
 def slugify(name):
     s = re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-")[:40].strip("-")
     return s
+
+
+# --------------------------------------------------------------------------- your folders, to choose from
+# What the folders an app asks for are often called, in order of likelihood. Used only to suggest one.
+FOLDER_NAMES = {
+    "media": ("media", "plex", "jellyfin", "library", "videos", "movies", "films", "tv", "tv shows"),
+    "tv": ("tv", "tv shows", "tvshows", "shows", "series"), "movies": ("movies", "films", "film"),
+    "music": ("music",), "downloads": ("downloads", "download", "torrents"),
+    "audiobooks": ("audiobooks", "audio books", "audiobook"), "data": ("sync", "syncthing")}
+NEW_FOLDER = {"tv": "TV Shows", "movies": "Films", "music": "Music", "downloads": "Downloads", "audiobooks": "Audiobooks",
+              "data": "sync"}
+_tree = {"t": 0.0, "v": None}
+STARTS = ("/home", "/srv", "/mnt", "/media", "/opt")   # looking for a folder may start in these, though an app can't have one whole
+NEVER_LOOK = ("/root", "/run", "/var", "/bin", "/lib", "/lib32", "/lib64", "/sbin")
+
+
+def _tops(pl):
+    """Where to look for your folders: each pool and drive, and the ones you've given LabKeel's file browser."""
+    out = [p["path"].rstrip("/") for p in pl if p["kind"] == "drive" or (p["kind"] == "zfs" and p["dataset"] == p["pool"])]
+    return list(dict.fromkeys(out + suggest_folders()))
+
+
+def _visible(path):
+    return SAFE_PATH_RE.match(path) and not any(x.startswith(".") or x == "lost+found" for x in path.split("/"))
+
+
+def _nearby(pl):
+    """The folders in the first two levels of each of those places, looked up at most once a minute."""
+    if _tree["v"] is not None and time.time() - _tree["t"] < 60:
+        return _tree["v"]
+    tops, found = _tops(pl), []
+    if tops and ALLOWED and M().HOST_NS:   # (while adding is off, nothing on the machine is looked at)
+        try:
+            r = selfupdate.host(["find", *tops, "-mindepth", "0", "-maxdepth", "2", "-type", "d", "-not", "-path", "*/.*", "-print"], 8)
+            found = [ln for ln in (r.stdout or "").splitlines()[:5000] if _visible(ln) and not _bad_dir(ln)]
+        except Exception:
+            found = []
+    _tree.update(t=time.time(), v=found)
+    return found
+
+
+def suggestions(pl, best):
+    """A folder to offer for each kind an app asks for: {"tv": {"path", "exists"}}. One you already have if its
+    name says what it's for, or else a new one beside your media."""
+    have = sorted(_nearby(pl), key=lambda p: (p.count("/"), p))
+
+    def find(names):
+        for n in names:
+            hit = next((p for p in have if p.rsplit("/", 1)[-1].lower().replace("_", " ").replace("-", " ") == n), None)
+            if hit:
+                return hit
+        return None
+    top = next((p["path"].rstrip("/") for p in pl if p["id"] == best and p["kind"] != "default"), None) or "/srv"
+    media = find(("media",)) or f"{top}/media"
+    out = {}
+    for key, names in FOLDER_NAMES.items():
+        hit = find(names)
+        new = media if key == "media" else f"{top}/{NEW_FOLDER[key]}" if key == "data" else f"{media}/{NEW_FOLDER[key]}"
+        out[key] = {"path": hit or new, "exists": bool(hit)}
+    return out
+
+
+def _may_look(path):
+    p = "/" + path.strip("/")
+    return (bool(SAFE_PATH_RE.match(path)) and _visible(p) and not any(p == d or p.startswith(d + "/") for d in NEVER_LOOK)
+            and (p in STARTS or not _bad_dir(p, allow_parent=True)))
+
+
+def browse_folders(path):
+    """The folders inside one on the machine, for choosing where your media is. Only names, only folders, and
+    never the system's own. "" lists the places to start from."""
+    tops = _tops(places()["places"])
+    if not path:
+        tops += [p for p in STARTS if p not in tops and _host_exists(p)]
+        return {"path": "", "up": None, "usable": False, "folders": [{"name": p, "path": p} for p in tops if _may_look(p)]}
+    refused = Invalid("LabKeel doesn't look in that folder. Choose one of your own.")
+    if not _may_look(path):
+        raise refused
+    # where it really leads is checked before anything in it is listed, so a link can't show the system's own folders
+    r = selfupdate.host(["readlink", "-e", "--", path], 10)
+    real = (r.stdout or "").rstrip("\n")
+    if r.returncode != 0 or not real:
+        raise HTTPException(404, "There's no folder there yet. Use it anyway and LabKeel will make it.")
+    if not _may_look(real):
+        raise refused
+    r = selfupdate.host(["find", real, "-mindepth", "1", "-maxdepth", "1", "-type", "d"], 15)
+    subs = sorted((p for p in (r.stdout or "").splitlines()[:2000] if _may_look(p)), key=str.lower)
+    start = real in tops or real in STARTS or real.count("/") < 2
+    return {"path": real, "up": "" if start else str(PurePosixPath(real).parent), "usable": not _bad_dir(real),
+            "folders": [{"name": p.rsplit("/", 1)[-1], "path": p} for p in subs]}
 
 
 # --------------------------------------------------------------------------- writing compose files
@@ -754,7 +920,12 @@ def plan(app_id, values, adding=True):
                          "# so the password isn't on show; only root can read this file.\n"
                          + "".join(f"{k}={_secret() if v == '{secret}' else fill(v)}\n" for k, v in a["env_file"].items()))
     return {"slug": slug, "name": name, "dir": d, "app": a["id"], "files": files, "web": web, "ports": ports,
-            "https": sec, "own": own, "storage": st}
+            "https": sec, "own": own, "storage": st, "yours": _yours(a, folders), "owner": (uid, gid)}
+
+
+def _yours(a, folders):
+    """The folders of yours an app was given (not its own, which it makes itself)."""
+    return [folders[f["key"]] for f in a.get("folders", []) if not f["default"] and folders.get(f["key"])]
 
 
 def _secret():
@@ -858,7 +1029,7 @@ def catalogue():
     out = []
     for a in CATALOGUE:
         found = next((imgs[i] for i in a.get("detect", []) if i in imgs), None)
-        out.append({k: a.get(k) for k in ("id", "name", "category", "description", "next", "eula", "full_control")}
+        out.append({k: a.get(k) for k in ("id", "name", "category", "description", "short", "keeps", "library", "next", "eula", "full_control")}
                    | {"image": a.get("image") or "Immich's own compose file (from its latest release)",
                       "ports": [{k: p.get(k) for k in ("name", "default", "proto", "web", "fixed")} | {"i": i}
                                 for i, p in enumerate(a["ports"]) if p.get("same_as") is None],
@@ -926,6 +1097,43 @@ def _port_in_use(port, proto="tcp"):
     return any(re.search(rf"[:\]]{port}$", (ln.split() + ["", "", "", ""])[3]) for ln in r.stdout.splitlines())
 
 
+def _busy_ports():
+    """{"tcp": [...], "udp": [...]}: every port something on the machine listens on, or a stopped container will
+    want back, so the page can offer the next free one. (Adding checks the port again.)"""
+    out = {"tcp": set(), "udp": set()}
+    for proto, flag in (("tcp", "-Hlnt"), ("udp", "-Hlnu")):
+        try:
+            r = M().host_cmd(["ss", flag], 10)
+        except Exception:
+            continue
+        for ln in r.stdout.splitlines() if r.returncode == 0 else []:
+            port = (ln.split() + ["", "", "", ""])[3].rsplit(":", 1)[-1]
+            if port.isdigit():
+                out[proto].add(int(port))
+    for c in containers.state.get("items") or []:
+        for b in c.get("ports") or []:
+            if str(b.get("host") or "").isdigit():
+                out["udp" if str(b.get("container")).endswith("/udp") else "tcp"].add(int(b["host"]))
+    for a in added().values():
+        if (a.get("web") or {}).get("port"):
+            out["tcp"].add(int(a["web"]["port"]))
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def _own_port(slug, port, proto):
+    """Whether that port is held by this same app, left running by an add that failed."""
+    if not ((_load().get("removed") or {}).get(slug) or {}).get("failed"):
+        return False
+    return any(c.get("project") == slug and str(b.get("host")) == str(port) and str(b.get("container")).endswith("/" + proto)
+               for c in containers.state.get("items") or [] for b in c.get("ports") or [])
+
+
+def _port_taken(p, i, port):
+    spec = BY_ID[p["app"]]["ports"][i]
+    proto = spec.get("proto", "tcp")
+    return spec.get("same_as") is None and _port_in_use(port, proto) and not _own_port(p["slug"], port, proto)
+
+
 def _containers_of(slug):
     try:
         cl = containers.dclient()
@@ -987,6 +1195,8 @@ def _write_certificate(p):
 def _run_add(p):
     job = _jobs[p["slug"]]
     t0 = time.time()
+    st = p.get("storage") or {}
+    ours = None   # set once LabKeel has made something, so trying again may use it
 
     def say(text):
         job["steps"].append({"t": time.time(), "after": round(time.time() - t0), "text": text})
@@ -1000,12 +1210,12 @@ def _run_add(p):
         if sec and sec["mode"] == "tailscale" and sec["port"] in (_serve_ports() or ()):
             raise RuntimeError(f"Tailscale is already serving something on HTTPS port {sec['port']}. Switch that off "
                                f"(tailscale serve --https={sec['port']} off) or add this app on another port.")
-        st = p.get("storage") or {}
         if st.get("kind") == "dataset":
             if st.get("exists"):
                 say(f"Its dataset {st['dataset']} is still here from before: used again as it is")
             else:
                 _make_dataset(st, say)
+            ours = {"dataset": st["dataset"]}
         files = _fetch_upstream(p) if p.get("upstream") else p["files"]
         if again:
             _host_write(compose + ".old", _host_read(compose))
@@ -1013,6 +1223,7 @@ def _run_add(p):
             if again and name == ".env" and _host_exists(f"{p['dir']}/{name}"):
                 continue  # Immich's .env: its database already has that password
             _host_write(f"{p['dir']}/{name}", text, "600" if name == ".env" else "644")
+            ours = ours or {}
         if sec and sec["mode"] == "self-signed":
             _write_certificate(p)
             say("Made its certificate")
@@ -1020,6 +1231,19 @@ def _run_add(p):
             r = host(["install", "-d", "-o", str(p["own"]["uid"]), "-g", str(p["own"]["gid"]), "--", folder], 20)
             if r.returncode != 0:
                 raise RuntimeError(f"Couldn't make {folder}: {selfupdate._err(r)[0]}")
+        # a folder of yours that isn't there yet is made for you, not left for Docker to make as root's. One that is
+        # there is never touched.
+        for folder in p.get("yours") or []:
+            if _host_exists(folder):
+                continue
+            real = (host(["readlink", "-m", "--", folder], 10).stdout or "").strip()
+            if real and _bad_dir(real):   # (a link along the way could lead somewhere that would be refused if typed)
+                raise RuntimeError(f"{folder} leads to {real}, which belongs to the system. Choose another folder.")
+            uid, gid = p["owner"]
+            r = host(["install", "-d", "-o", str(uid), "-g", str(gid), "--", folder], 20)
+            if r.returncode != 0:
+                raise RuntimeError(f"Couldn't make {folder}: {selfupdate._err(r)[0]}")
+            say(f"Made the folder {folder}")
         say(f"Wrote the compose file to {p['dir']}" + (
             " (it was here before: its settings and data are used again, and its last compose file is kept as "
             "compose.yaml.old)" if again else ""))
@@ -1074,6 +1298,14 @@ def _run_add(p):
     except Exception as e:
         job.update(state="failed", detail=str(e))
         say(f"Stopped: {e}")
+        if ours is not None:
+            with _lock:
+                d = _load()
+                if p["slug"] not in (d.get("apps") or {}):
+                    was = d.setdefault("removed", {}).get(p["slug"]) or {}
+                    d["removed"][p["slug"]] = {"dir": p["dir"], "name": p["name"], "removed": time.time(),
+                                               "dataset": ours.get("dataset") or was.get("dataset"), "failed": True}
+                    _save(d)
         U().log("error", f"Adding the app {p['name']} failed: {e}")
     finally:
         job["finished"] = time.time()
@@ -1123,13 +1355,13 @@ def _run_remove(slug, a):
         containers.refresh_soon()
 
 
-def _start(slug, target, *args, kind="add", name=None):
+def _start(slug, target, *args, kind="add", name=None, app=None):
     sec = sys.modules["security"]
     with _lock:
         cur = _jobs.get(slug)
         if cur and cur["state"] == "running":
             raise HTTPException(409, "That app is already being changed. Wait for it to finish.")
-        _jobs[slug] = {"state": "running", "kind": kind, "name": name or slug, "started": time.time(),
+        _jobs[slug] = {"state": "running", "kind": kind, "name": name or slug, "app": app, "started": time.time(),
                        "by": (sec.ACTOR.get() or {}).get("user"), "steps": [], "detail": None, "finished": None}
     ctx = contextvars.copy_context()  # so the activity log says who did it
     threading.Thread(target=ctx.run, args=(target, *args), daemon=True, name=f"apps-{slug}").start()
@@ -1157,7 +1389,36 @@ def api_apps():
     mine = {k: {**a, "phone_app": M().app_links({"name": a.get("name", ""), "logo": a.get("app", "")})} for k, a in added().items()}
     return {"catalogue": catalogue(), "categories": CATEGORIES, "added": mine, "jobs": jobs,
             "apps_dir": APPS_DIR, "available": w is None, "why_not": w, "suggest_folders": suggest_folders(),
-            "https": https_choices(), "https_default_address": _default_address(), "storage": places()}
+            "https": https_choices(), "https_default_address": _default_address(), **_where()}
+
+
+def _where():
+    """Where data can go, what suits an app best, your folders to suggest, and the ports already taken."""
+    pl = places()
+    best = best_places(pl["places"])
+    return {"storage": {**pl, "best": best}, "folders": suggestions(pl["places"], best["library"]), "busy_ports": _busy_ports()}
+
+
+@router.get("/api/apps/folders")
+def api_folders(path: str = ""):
+    """The folders inside one on the machine (admins, and only once adding apps is on)."""
+    w = why_not()
+    if w:
+        raise HTTPException(409, w)
+    return browse_folders(path)
+
+
+LOGO_RE = re.compile(r"^[a-z0-9-]{1,40}$")
+
+
+@router.get("/api/apps/logo/{app_id}")
+def api_logo(app_id: str):
+    """A catalogue app's own logo (static/logos). Shown as a picture only: nothing in one can run."""
+    p = M().STATIC / "logos" / f"{app_id}.svg"
+    if not LOGO_RE.fullmatch(app_id) or app_id not in BY_ID or not p.is_file():
+        raise HTTPException(404, "No logo")
+    return FileResponse(p, media_type="image/svg+xml", headers={
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox", "Cache-Control": "private, max-age=86400"})
 
 
 @router.post("/api/apps/preview")
@@ -1171,8 +1432,7 @@ def api_preview(body: dict = Body(...)):
                                  "# (as Immich's instructions say), with its port set to " + str(p["ports"][0]) + ".\n")
     warn = []
     for i, port in enumerate(p.get("ports") or []):
-        spec = BY_ID[p["app"]]["ports"][i]
-        if spec.get("same_as") is None and _port_in_use(port, spec.get("proto", "tcp")):
+        if _port_taken(p, i, port):
             warn.append(f"Port {port} is already in use on this machine.")
     folder = _folder_state(p)
     if folder == "foreign":
@@ -1181,7 +1441,8 @@ def api_preview(body: dict = Body(...)):
     problem = _dataset_problem(p)
     if problem:
         warn.insert(0, problem)
-    return {"slug": p["slug"], "dir": p["dir"], "files": files, "warnings": warn,
+    new = [f for f in p.get("yours") or [] if M().HOST_NS and not _host_exists(f)]
+    return {"slug": p["slug"], "dir": p["dir"], "files": files, "warnings": warn, "new_folders": new,
             "again": folder == "again", "storage": {k: st.get(k) for k in ("kind", "base", "dataset", "quota_text", "reserve", "exists")}}
 
 
@@ -1196,8 +1457,7 @@ def api_add(request: Request, body: dict = Body(...)):
     if p["slug"] in added():
         raise HTTPException(409, f"There's already an app called {p['slug']}. Choose another name.")
     for i, port in enumerate(p.get("ports") or []):
-        spec = BY_ID[p["app"]]["ports"][i]
-        if spec.get("same_as") is None and _port_in_use(port, spec.get("proto", "tcp")):
+        if _port_taken(p, i, port):
             raise HTTPException(409, f"Port {port} is already in use on this machine. Choose another.")
     if _folder_state(p) == "foreign":
         raise HTTPException(409, _FOREIGN.format(dir=p["dir"]))
@@ -1209,7 +1469,7 @@ def api_add(request: Request, body: dict = Body(...)):
     U().log("container", f"Adding the app {p['name']} into {p['dir']}" + (
         f", with its data in {st['base']}" + (f" (a new dataset, {st['dataset']})" if st.get("kind") == "dataset" and not st.get("exists") else "")
         if st.get("kind") in ("folder", "dataset") else ""))
-    _start(p["slug"], _run_add, p, name=p["name"])
+    _start(p["slug"], _run_add, p, name=p["name"], app=p["app"])
     return {"ok": True, "slug": p["slug"]}
 
 
@@ -1242,5 +1502,5 @@ def api_remove(slug: str, request: Request, body: dict = Body(default={})):
         raise HTTPException(404, "No app with that name")
     sys.modules["security"].confirm_password(request, body.get("password"))
     U().log("container", f"Removing the app {a.get('name') or slug}")
-    _start(slug, _run_remove, slug, a, kind="remove", name=a.get("name"))
+    _start(slug, _run_remove, slug, a, kind="remove", name=a.get("name"), app=a.get("app"))
     return {"ok": True}

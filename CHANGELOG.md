@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.5.13-alpha
+
+### Added
+
+- **A new app store.** The Apps page now has your own apps at the top, with their logos and whether they're running, and
+  the ones you can install underneath, with a search box and a few kinds to choose from.
+- **Installing goes a step at a time**: where the app should live, which of your folders it uses, then a check of
+  everything LabKeel has filled in. Apps that need a password, a licence or a secure connection have one more step.
+- **LabKeel suggests the answers.** It marks the best pool for each app (one that survives a drive failing, with room for
+  a big library or solid-state for a small app), finds your films, music and downloads folders by name, and uses the next
+  free port when the usual one is taken.
+- **Choose folders by tapping through them**, or type one. If it isn't there yet, LabKeel makes it, owned by the account
+  the app runs as.
+- **Each app has its own window** with its address, where its data is, its compose file, Logs, Update and Remove, and a
+  way to install a second copy. Apps you set up yourself are shown too, and LabKeel leaves their files alone.
+- **What to do first** is shown when an app is ready.
+
+### Changed
+
+- An app gets its own dataset unless you switch that off. A size limit is one switch, and pools and datasets show just
+  their names and free space. Your datasets fold away until you ask for them.
+- If an install doesn't work, **Check and try again** goes back with your choices kept, and uses what was already made.
+
+### Fixed
+
+- The loading icon went back to its start every second or so while an app was installing. It now goes all the way round.
+- The questions asked before removing an app or a server broke their sentences up over several lines.
+- Trying again after a failed install was refused because its folder or dataset was already there.
+
+### Security
+
+- Looking through folders is for admins only, and only once adding apps is turned on. It shows folder names, never files,
+  and refuses the system's own folders, including through links that lead to them.
+- A new folder isn't made if its path leads into the system's folders through a link.
+- App logos are part of LabKeel, so showing them sends nothing outside your network, and nothing in one can run.
+
+### Updating
+
+- Nothing to change. Apps you've already added stay as they are.
+
 ## 0.5.12-alpha
 
 ### Added

@@ -620,6 +620,7 @@ async function loadContainers() {
   if (changed("ctr", S.containers)) {
     renderContainers();
     renderOverviewContainers();
+    if (currentView === "apps") Apps.render();
   }
 }
 async function loadStorage() {

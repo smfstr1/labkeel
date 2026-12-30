@@ -698,13 +698,13 @@
 
     <!-- APPS -->
     <div class="view hidden" id="view-apps">
-      <div class="view-head"><h1>Apps</h1><div class="toolbar"><button class="btn" type="button" id="apps-custom">Add your own compose file</button></div></div>
-      <p class="view-sub">Add an app in a couple of clicks. LabKeel writes its compose file, starts it, and puts it on your Services page.</p>
+      <div class="view-head"><h1>Apps</h1></div>
       <div id="apps-off"></div>
-      <div id="apps-jobs"></div>
-      <section id="apps-added-wrap" hidden><h2 class="sub-h">Added here</h2><div class="list" id="apps-added"></div></section>
-      <div class="apps-filter"><input class="input" id="apps-q" type="search" placeholder="Search apps" aria-label="Search apps"><div class="chips" id="apps-cats" role="group" aria-label="Category"></div></div>
-      <div class="apps-grid" id="apps-grid"><div class="muted">Loading…</div></div>
+      <section id="apps-mine-wrap" hidden><h2 class="as-h">Your apps</h2><div class="as-mine" id="apps-mine"></div></section>
+      <h2 class="as-h">Get more apps</h2>
+      <div class="apps-filter"><input class="input" id="apps-q" type="search" placeholder="Search" aria-label="Search apps" autocomplete="off"><div class="chips" id="apps-cats" role="group" aria-label="Kind of app"></div></div>
+      <div class="apps-grid as-grid" id="apps-grid"><div class="muted">Loading…</div></div>
+      <p class="apps-own">Can't see what you want? <button class="linkbtn" type="button" id="apps-custom">Add any app with a compose file</button></p>
     </div>
 
     <!-- SERVERS: a map of every machine and the clusters they're in (map.js) -->
@@ -802,24 +802,16 @@
     </div>
   </form>
 </dialog>
+<dialog id="app-win" class="dlg as-win" aria-labelledby="as-title" tabindex="-1"></dialog>
 <dialog id="app-dlg" class="dlg wide" aria-labelledby="app-title">
   <form id="app-form" method="dialog">
-    <h2 class="app-dlg-h"><span id="app-icon"></span><span id="app-title">Add an app</span></h2>
-    <p class="muted" id="app-lede"></p>
-    <div id="app-fields"></div>
+    <h2 id="app-title">Add your own compose file</h2>
+    <p class="muted">Paste a Docker Compose file. Docker Compose checks it before anything starts, and it's kept in its own folder like the others.</p>
+    <div id="app-fields"><div class="fields"><label class="field"><span>Name</span><input class="input" name="name" maxlength="60" required placeholder="my-app"></label>
+      <label class="field"><span>Web page port (optional)</span><input class="input" name="web_port" type="number" min="1" max="65535"></label>
+      <label class="field full"><span>compose.yaml</span><textarea class="input" name="compose" spellcheck="false" required placeholder="services:&#10;  my-app:&#10;    image: ..."></textarea></label></div></div>
     <p class="banner bad" id="app-error" role="alert" hidden></p>
-    <div id="app-notes" aria-live="polite"></div>
-    <details id="app-preview-wrap"><summary>The compose file LabKeel will write, in <code id="app-dir"></code></summary><div id="app-preview"></div></details>
-    <div class="toolbar jc-end"><button class="btn" type="button" id="app-cancel">Cancel</button><button class="btn primary" type="submit" id="app-ok">Add</button></div>
-  </form>
-</dialog>
-<dialog id="app-files-dlg" class="dlg wide" aria-labelledby="af-title">
-  <form method="dialog">
-    <h2 id="af-title">App</h2>
-    <p class="muted">In <code id="af-dir"></code>. You can change it by hand and run <code>docker compose up -d</code> in that folder.</p>
-    <p class="muted" id="af-data" hidden></p>
-    <pre class="code-box" id="af-compose"></pre>
-    <div class="toolbar jc-between"><button class="btn danger" type="button" id="af-remove">Remove</button><button class="btn" type="submit">Close</button></div>
+    <div class="toolbar jc-end"><button class="btn" type="button" id="app-cancel">Cancel</button><button class="btn primary" type="submit" id="app-ok">Add it</button></div>
   </form>
 </dialog>
 <dialog id="srv-dlg" class="dlg wide" aria-labelledby="srv-dlg-title">

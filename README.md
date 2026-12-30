@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <b>Latest version: 0.5.12-alpha</b><br>
+  <b>Latest version: 0.5.13-alpha</b><br>
   <a href="#whats-new">What's new</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#install">Install</a> ·
@@ -70,7 +70,7 @@ agent on your other machines to see their photo thumbnails. Everything that chan
 - **Drive health**: SMART readings, self-tests, warnings before a drive fails, and a step-by-step guide to replacing one
 - **Files**: browse, preview, upload, edit, move and delete files, with Undo and a Bin you can restore from
 - **Services**: links to everything you run, each with a live up/down check
-- **Apps**: add Jellyfin, Immich, Home Assistant and more in a couple of clicks, as ordinary Docker Compose
+- **Apps**: an app store for your server. Install Jellyfin, Immich, Home Assistant and more in a couple of clicks, as ordinary Docker Compose
 - **Clusters**: name machines you look after together, and see (and, if you turn it on, run) a Docker Swarm across them
 - **Several servers**: your NAS, Raspberry Pi or second server on the same dashboard, through a small agent. Choose one
   at the top left to see and manage its containers, pools and drives (changes only where that machine allows them),
@@ -109,8 +109,8 @@ control of the server. See [SECURITY.md](SECURITY.md) for how it's protected.
 ![The Servers page: a map of four machines joined by lines, with outlines round a group and a Docker Swarm](images/servers.png)
 **Servers**: a map of your machines and clusters, which you can rearrange and restyle
 
-![The Apps catalogue: Jellyfin, Plex, Immich, Home Assistant and more](images/apps.png)
-**Apps**: add one in a couple of clicks
+![The Apps page: your apps at the top, and more to install underneath](images/apps.png)
+**Apps**: yours at the top, more to install underneath
 
 <p align="center">
   <img src="images/phone.png" alt="The Overview on a phone" width="31%">

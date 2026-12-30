@@ -306,7 +306,7 @@ $("#sv-remove").addEventListener("click", async () => {
   if (!d) return;
   const ok = await confirmAsync(
     `Remove ${d.name}?`,
-    `LabKeel forgets it and refuses its agent's reports from now on. On that machine, stop the agent with <code>docker compose -f agent.compose.yml down</code> in its folder.`,
+    `<p class="m-0">LabKeel forgets it and refuses its agent's reports from now on. On that machine, stop the agent with <code>docker compose -f agent.compose.yml down</code> in its folder.</p>`,
     "Remove",
   );
   if (!ok) return;

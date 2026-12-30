@@ -1,8 +1,8 @@
 # Apps
 
-The **Apps** page adds a popular self-hosted app in a couple of clicks: you fill in a folder or two, and LabKeel
-writes the compose file, starts it and puts it on your Services page. It's the same as doing it by hand, just
-quicker, and everything it makes is ordinary Docker Compose you can manage yourself afterwards.
+The **Apps** page is LabKeel's app store. Your apps are at the top, and the ones you can install are underneath. Press
+**Install**, check a couple of choices LabKeel has already made for you, and it writes the compose file, starts the
+app and puts it on your Services page. Everything it makes is ordinary Docker Compose you can manage yourself.
 
 ## Turning it on
 
@@ -14,14 +14,28 @@ In LabKeel's `docker-compose.yml`:
       - LABKEEL_ALLOW_APP_INSTALLS=1
 ```
 
-then `docker compose up -d`. Until then you can still browse the catalogue and see the compose file each app
+then `docker compose up -d`. Until then you can still look round the apps and see the compose file each one
 would get.
 
 Only admins see the Apps page. Adding or removing an app asks for your password again, and each step goes in
 **Settings → Advanced**. LabKeel also needs `LABKEEL_HOST_COMMANDS` left on (the default) and Docker Compose on
 the machine (`docker compose version`).
 
-## What happens when you add one
+## Installing an app
+
+1. **Where should it live?** Your pools, other drives and the server's own drive, each with its free space. **Best
+   choice** marks a healthy pool that survives a drive failing: the one with most room for apps that grow big, such as
+   photos and films, or a solid-state one for the rest. To use a dataset you already have, open **Choose one of your
+   datasets instead**. See [Where an app's data is kept](#where-an-apps-data-is-kept).
+2. **Your folders**, if the app uses any. LabKeel suggests ones you already have by their names (a folder called
+   `Films` for your films, say), or a new one. Press **Change** to tap through to another, or type it.
+3. **A password, a licence or a secure connection**, for the few apps that need one.
+4. **A check.** The name, address and the app's own folders are filled in; **Change** opens any of them. If the usual
+   port is taken, it already has the next free one. You can read the whole compose file here too.
+
+Then press **Install** and give your password.
+
+## What happens when you install one
 
 1. LabKeel writes `compose.yaml` into the app's own folder on the machine: `/srv/labkeel/apps/<name>`
    (`LABKEEL_APPS_DIR` changes where). The app's settings live in that folder too, in `config` and the like.
@@ -31,16 +45,19 @@ the machine (`docker compose version`).
 4. It adds the app to the Services page, in an **Apps** group. This is kept in LabKeel's own data
    (`data/apps.json`): your `config.json` is never rewritten.
 
-You can watch each step on the Apps page, and leave the page while it works. If something fails, it says which
-step and why, and the app isn't listed. Whatever was already written stays in its folder, so you can look at it.
+You can watch each step, or close the window and carry on: the app shows as **Installing** at the top of the page. If
+something fails, it says why, and **Check and try again** keeps your choices. Whatever was already made stays where it
+is, and is used when you try again.
 
-The choices you're asked for:
+More about the choices:
 
-- **Name**: also the folder name and the container name. Adding the same app twice (a second Jellyfin for the
-  children, say) just needs a different name and port.
+- **Name**: also the folder name and the container name. For a second one (another Jellyfin for the children, say),
+  open the app at the top of the page and press **Install a second copy**.
 - **Port**: the port on the machine. LabKeel won't use one something else is already listening on. A few ports
   can't be changed (Pi-hole's DNS on 53, Plex and Home Assistant, which use the machine's own network).
-- **Folders**: your media, photos, downloads and so on. Folders LabKeel shares with an app read-only say so.
+- **Folders**: your media, photos, downloads and so on. Where an app can only look and not change anything, it says so.
+  A folder that isn't there yet is made for you, owned by the account the app runs as. One that is
+  there is never changed.
 
 Folders it refuses: system folders (`/etc`, `/usr`, `/var/lib/docker` and the like), `/` and a whole top-level
 folder such as `/tank` (choose `/tank/media` instead), and anything with `..` in it.
@@ -58,12 +75,12 @@ and password:
 | `nextcloud-cron` | Runs Nextcloud's background jobs every five minutes |
 
 - The database's password is made for you and kept in `.env` beside the compose file, readable only by root. It
-  isn't in the compose file and the dialog never shows it. You don't need it: Nextcloud is given it directly.
-- Nextcloud only works properly over HTTPS, so the dialog asks how, as for Vaultwarden (see below). It's told
+  isn't in the compose file and the window never shows it. You don't need it: Nextcloud is given it directly.
+- Nextcloud only works properly over HTTPS, so the window asks how, as for Vaultwarden (see below). It's told
   the address you'll use, which is what stops its "untrusted domain" page. Open it by that same address every
   time; the phone and desktop apps need exactly that address.
-- The dialog has three folders: the app and its settings, your files, and the database. Put them together in a
-  dataset of their own with **Where its data is kept**, or point the files folder at a bigger pool. Keep the
+- It has three folders: the app and its settings, your files, and the database. The first step puts them together in
+  one place; to point the files folder at a bigger pool, press **Change** beside **Its folders** at the last step. Keep the
   database on a local drive, not a network share.
 - If you added Nextcloud with an earlier LabKeel (the linuxserver.io image, which asked you for a database), it
   carries on working as it is. To move to this one, remove it and add it again with new, empty folders.
@@ -93,16 +110,16 @@ firewall is stopping the container reaching that number: add it again using a na
 
 ## Where an app's data is kept
 
-When you add an app, **Where its data is kept** lists the places on the machine, each with its free space:
+The first step of installing lists the places on the machine, each with its free space:
 
 | Choice | What happens |
 | --- | --- |
-| LabKeel's apps folder | As before: settings and data go in the app's own folder, `/srv/labkeel/apps/<app>`. |
-| A ZFS pool or dataset | Tick **Make a dataset for it** and LabKeel creates `<pool>/<app>` (you can rename it), mounted in the usual place, so the app has its own snapshots. Give a **size limit** and the app can't grow past it (a ZFS quota). Tick **Also set that much aside** to keep that space for it (a reservation). Untick the box to use a plain folder there instead. |
+| A ZFS pool or dataset | With **Give it its own dataset** on, LabKeel creates `<pool>/<app>`, mounted in the usual place, so the app has its own snapshots. Switch on **Limit how big it can grow** and it can't go past the size you give (a ZFS quota). **Set that much aside for it now** keeps that space for it (a reservation). With the dataset switch off, it uses a plain folder there instead. |
 | Another drive | Data goes in a folder named after the app on that drive. A plain drive (ext4, XFS and so on) can't hold one folder to a size: for a limit, use a ZFS dataset. |
+| This server's own drive | Settings and data go in the app's own folder, `/srv/labkeel/apps/<app>`. |
 
-The app's folder boxes below follow your choice, and you can still point any one of them somewhere else (media
-folders usually are). The compose file always stays in `/srv/labkeel/apps/<app>`, with the others.
+The app's own folders follow your choice, and you can still point any one of them somewhere else at the last step. The
+compose file always stays in `/srv/labkeel/apps/<app>`, with the others.
 
 - Making a dataset is a change to a pool, so it also needs `LABKEEL_ALLOW_ZFS_CHANGES=1`. Without it you can
   still keep the data in a folder on the pool.
@@ -116,15 +133,15 @@ folders usually are). The compose file always stays in `/srv/labkeel/apps/<app>`
 ## Secure connections (HTTPS)
 
 Some apps are no use over plain HTTP: browsers refuse a password manager's encryption on an unencrypted page,
-and phone apps won't sign in. For Vaultwarden and ownCloud the dialog asks how to secure it, and the app's own
+and phone apps won't sign in. For Vaultwarden, Nextcloud and ownCloud the window asks how you'll open it, and the app's own
 plain web port is never opened to your network:
 
-- **Tailscale** (the one to pick if you can). LabKeel runs `tailscale serve` on the machine, so the app is
+- **With Tailscale** (the one to pick if you can). LabKeel runs `tailscale serve` on the machine, so the app is
   reached at `https://<machine>.<tailnet>.ts.net:<port>` with Tailscale's own certificate, which every device
   trusts, renewed by Tailscale. Only devices on your tailnet can reach it. Needs Tailscale 1.52 or newer, signed
-  in, with HTTPS turned on on the DNS page of the Tailscale admin console (the dialog says if it isn't). The app
+  in, with HTTPS turned on on the DNS page of the Tailscale admin console (the window says if it isn't). The app
   listens on `127.0.0.1` only. **Remove** switches the `tailscale serve` entry off again.
-- **A certificate made here.** LabKeel adds a small Caddy container (`<app>-https`) that speaks HTTPS on the
+- **In a browser at home**, with a certificate made here. LabKeel adds a small Caddy container (`<app>-https`) that speaks HTTPS on the
   port you chose and passes the traffic to the app, using a certificate it makes for the address you give. The
   certificate is valid for about 27 months and lives in the app's `https/certs` folder (the key is readable by
   its owner only). Browsers warn once, and phone and desktop apps usually refuse it, so use it for the web page.
@@ -155,22 +172,27 @@ its apps need exactly that one.
 | Pi-hole | Blocks adverts for your whole network | Needs port 53. On Ubuntu, free it first: `DNSStubListener=no` in `/etc/systemd/resolved.conf` |
 | Minecraft Bedrock | A Minecraft server for phones, consoles and Windows | You accept Minecraft's licence when you add it |
 
-If an app's image is already running on the machine, its card says **Already running**, so you don't add a
-second copy by mistake.
+If an app is already running on the machine, however you set it up, it's shown with your apps at the top instead of in
+the list, so you don't add a second copy by mistake. Searching still finds it.
+
+The logos come from [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) (Apache License 2.0) and are part
+of LabKeel, so your browser fetches nothing from outside. Each is the trademark of its own project.
 
 ### Your own compose file
 
-**Add your own compose file** takes any compose file you paste (up to 100 KB). LabKeel puts it in its own
+**Add any app with a compose file**, at the bottom of the page, takes any compose file you paste (up to 100 KB). LabKeel puts it in its own
 folder, asks Docker Compose to check it first, then runs it the same way. Give it the web page port if you'd
 like it on the Services page.
 
 ## Afterwards
 
-Each added app is listed at the top of the Apps page:
+Press an app at the top of the Apps page to see its address, where its data and compose file are, and:
 
 - **Open** goes to its web page.
-- **Details** shows its folder and compose file, and **Remove**.
 - **Update**, when the Containers page has found a newer image for it, opens the container's update panel.
+- **Logs** opens its container's log.
+- **Install a second copy**, for apps that can be there twice.
+- **Remove**, for apps added on this page.
 
 **Remove** runs `docker compose down` and takes the app off the Services page. Its folder, settings and data
 stay where they are: delete the folder yourself if you're sure. Adding it again with the same name picks up
