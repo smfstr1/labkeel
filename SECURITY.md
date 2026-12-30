@@ -17,7 +17,7 @@ password.
 
 | Area | What it does |
 | --- | --- |
-| Locked by default | Every request passes one gatekeeper; only the sign-in, set-up, health check and static files are public, plus the few addresses agents on your other machines use (to join, to report, and for file requests), which need a join code or that agent's own token. New routes are protected automatically, and the tests sweep every route to check. |
+| Locked by default | Every request passes one gatekeeper; only the sign-in, set-up, health check and static files are public, plus the few addresses agents on your other machines use (to join, to report, and for file requests), which need a join code or that agent's own token. New routes are protected automatically. |
 | First run | Nothing works until an account exists. The set-up page needs a one-time code printed in the container's log, so whoever reaches the page first can't claim it. |
 | Passwords | Stored only as salted Argon2id hashes in `data/users.json` (readable by its owner only), or given as a hash in `LABKEEL_ADMIN_PASSWORD_HASH`. Never accepted or stored as readable text. At least 12 characters; common passwords refused. |
 | Roles | **Admin**: everything. **Viewer**: the status pages only; no changes, files, container logs, process list or settings. Enforced on the server for every request. |
@@ -36,7 +36,7 @@ password.
 | HTTPS only | Sign-in only happens over HTTPS: TLS 1.3, or TLS 1.2 with forward secrecy and AES-GCM or ChaCha20 ciphers, set by LabKeel itself rather than left to the machine's OpenSSL. Plain `http://` is redirected to HTTPS, or, with HTTPS turned off, refused: only the health check answers. Behind a proxy, its word that the visitor used HTTPS is only taken from `LABKEEL_TRUSTED_PROXY`. HSTS is opt-in (`LABKEEL_HSTS=1`) because it applies to every port on the host name. |
 | Behind a proxy | Forwarded addresses, and sign-in by header, are only believed from `LABKEEL_TRUSTED_PROXY`. |
 | Updating itself | Admins only, password again. Runs fixed commands (`git pull --ff-only`, `docker compose`) for LabKeel's own compose project, read from Docker's labels on its container; every value is shell-quoted, and the script is kept in `data/update.sh` to read. Git never overwrites local edits. Afterwards it brings `docker-compose.yml` up to date: it only adds settings at their defaults (off) and renames old ones, checks with `docker compose config` that LabKeel's environment is otherwise exactly as it was, keeps the file's owner and permissions, and saves the old one as `docker-compose.yml.bak`. |
-| Bad requests | Every route answers malformed input (the wrong types, broken JSON, JSON nested thousands deep) with a clear error, without repeating what was sent; the tests send every route such input. |
+| Bad requests | Every route answers malformed input (the wrong types, broken JSON, JSON nested thousands deep) with a clear error, without repeating what was sent. |
 | Activity log | Records who did what, from which address, for every change, including ones that finish later in the background. |
 
 ## What it connects to
@@ -65,14 +65,10 @@ An agent on another machine connects only to your LabKeel, at the address you ga
 
 ## Checking it yourself
 
+Two free tools can look over LabKeel's code for you, from a copy of it:
+
 ```sh
-pip install -r requirements-dev.txt
-python -m pytest tests/test_security.py
 pip install bandit pip-audit
 bandit -q -r app -ll            # risky code; reviewed exceptions are marked "nosec" with a reason
 pip-audit -r requirements.txt   # known vulnerabilities in the dependencies
 ```
-
-CI runs all of these on every change, and gitleaks over every commit in the history. `tests/test_release.py` checks
-that nothing private is committed: no keys, tokens, password hashes, email addresses, home folders or real
-Tailscale names, and no hidden details in the images.

@@ -2,8 +2,7 @@
 LabKeel's version, read from the VERSION file at the top of the repository: the one place it's set.
 
 Everything else reads it from there: this module (Settings, the page, the User-Agent sent to registries), the
-Docker image (the file is copied in next to the app), self-update (it reads VERSION on the branch it follows)
-and CI (a release tag must match it, and the published image is labelled with it).
+Docker image (the file is copied in next to the app) and self-update (it reads VERSION on the branch it follows).
 
 To release: change VERSION, commit, then tag that commit v<the same version>.
 """

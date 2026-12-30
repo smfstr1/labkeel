@@ -20,6 +20,11 @@
   number of threads divides evenly.
 - The word "Sensors" was cut off at the edge of the power chart. A phone now names the lines only above the chart.
 
+### Removed
+
+- **Files only needed for working on LabKeel** are no longer in the public repository: the tests, their settings, and the
+  development copy with its guide. Installing, updating and running LabKeel don't use them, so nothing changes for you.
+
 ## 0.5.10-alpha
 
 ### Added
@@ -259,11 +264,6 @@ The Files page, made easier to use on a phone, a tablet and a computer.
   what it's drawing, and whether that's measured or estimated.
 - **AMD and Intel graphics cards** count towards the power figure, from their own sensors.
 - **Other machines too.** Once a machine's agent is updated, its power on the Servers page is worked out the same way.
-
-- **A development copy.** `sh dev.sh` runs LabKeel from the folder you're working in, with its own name, port (8788),
-  accounts and settings, so it can sit beside the one you really use. Everything that can change the machine starts
-  off. It can also run without Docker, for work on the pages. `docs/development.md` explains it, and lists what
-  not to upload to GitHub.
 
 ### Changed
 

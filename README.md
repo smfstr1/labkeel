@@ -179,20 +179,7 @@ The friendly, step-by-step version, including doing it by hand, updating and uni
 - [Clusters](docs/clusters.md): groups of servers, and Docker Swarm across them
 - [Several servers](docs/servers.md): showing your other machines, with LabKeel's agent
 - [Updates](docs/updates.md): how container and LabKeel updates work
-- [Development](docs/development.md): running a copy from the code, beside your real one
 - [SECURITY.md](SECURITY.md): what LabKeel can do to your machine, and how it's protected
-
-## Development
-
-```sh
-python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements-dev.txt
-python -m pytest              # tests
-python -m pyflakes app tests  # mistakes such as unused or undefined names
-```
-
-The tests never touch the real machine: they run against a throwaway folder with host
-commands switched off.
 
 ## Licence
 

@@ -229,7 +229,7 @@ Under Storage → Filesystems and cache, ZFS datasets share the pool's space, so
 - **Locked out after wrong passwords**: wait 15 minutes, or `docker compose restart`.
 - Logs: `docker logs labkeel`.
 
-## Working on the code
+## How the code fits together
 
 Every Python file starts with a description of what it does, and each function says what it's for.
 `app/main.py` opens with a map of how the files fit together.
@@ -275,7 +275,6 @@ Every Python file starts with a description of what it does, and each function s
 | `app/healthcheck.py` | Docker's health check. |
 | `app/static/` | The pages (`index.html` is the dashboard, plus sign-in, set-up and account pages), the default home-screen icon and the fonts. |
 | `app/static/ui/` | The dashboard's scripts: `format.js` (how sizes, speeds and times are written) and `core.js` (what every page shares), then one per page, loaded in order by `index.html`; and its styles (`app.css`). |
-| `tests/` | The tests: `python -m pytest`. They never touch the real machine. |
 
 Everything LabKeel remembers is in `./data`: `settings.json`, `state.json` (schedules and open alerts),
 `labkeel.db` (the activity log and update checks), `overrides.json` (names you've given things),

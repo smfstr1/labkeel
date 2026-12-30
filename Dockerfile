@@ -1,5 +1,5 @@
 # LabKeel, for amd64 and arm64.  Build and start:  docker compose up -d --build
-# Python 3.13 on Debian 13 (trixie), in step with the versions the tests run on (see .github/workflows/ci.yml).
+# Python 3.13 on Debian 13 (trixie), the version LabKeel is tested on.
 FROM python:3.13-slim-trixie
 
 LABEL org.opencontainers.image.title="LabKeel" \

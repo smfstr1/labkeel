@@ -19,5 +19,5 @@ __pycache__/
 .venv/
 venv/
 
-# The development copy (dev.sh)
+# A trial copy's own accounts, keys and settings
 dev/
