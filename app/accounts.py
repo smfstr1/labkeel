@@ -151,19 +151,22 @@ def _load_file():
         return _cache["users"]
 
 
-def _save_file(users):
-    """Write users.json readable by its owner only, swapped in whole and flushed to disk."""
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    p = _path()
-    tmp = p.with_name(f"users.json.{os.getpid()}.{threading.get_ident()}.tmp")
-    clean = [{k: v for k, v in u.items() if k != "source"} for u in users]
+def _save_private(p, text):
+    """Write a file readable by its owner only, swapped in whole and flushed to disk."""
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(f"{p.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
-        f.write(json.dumps({"version": 1, "users": clean}, indent=2))
+        f.write(text)
         f.flush()
         os.fsync(f.fileno())
     os.chmod(tmp, 0o600)
     tmp.replace(p)
+
+
+def _save_file(users):
+    clean = [{k: v for k, v in u.items() if k != "source"} for u in users]
+    _save_private(_path(), json.dumps({"version": 1, "users": clean}, indent=2))
     _cache["sig"] = None  # read afresh next time
 
 
@@ -306,6 +309,36 @@ def remove(uid):
         return u
 
 
+# --------------------------------------------------------------------------- their passkeys
+def passkey_owner(k):
+    """The account id a passkey (an entry in passkeys.json) belongs to. Passkeys added before there were several
+    accounts belong to the admin from docker-compose.yml, or else the first admin."""
+    if k.get("user"):
+        return k["user"]
+    env = _env()
+    return (env or next(iter(admins()), {})).get("id")
+
+
+def passkeys_said(n):
+    return "1 passkey" if n == 1 else f"{n} passkeys"
+
+
+def _forget_passkeys(uid):
+    """For the command line, which runs without the dashboard around it (there it's passkeys.forget_user): takes an
+    account's passkeys out of passkeys.json. Returns how many. The dashboard reads the file afresh each time."""
+    p = DATA_DIR / "passkeys.json"
+    try:
+        keys = json.loads(p.read_text())
+    except (FileNotFoundError, ValueError):
+        return 0  # none, or a file the dashboard can't read either
+    if not isinstance(keys, list):
+        return 0
+    left = [k for k in keys if passkey_owner(k) != uid]
+    if len(left) != len(keys):
+        _save_private(p, json.dumps(left, indent=2))
+    return len(keys) - len(left)
+
+
 # --------------------------------------------------------------------------- first-run set-up
 _setup = {"code": None}
 _ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I to misread
@@ -384,7 +417,12 @@ def _cli(argv):
                 raise Problem(f"There's no account called {args.name}.")
             if args.cmd == "passwd":
                 set_password(u["id"], _ask_password(u["name"]))
-                print(f"New password set for {u['name']}. They're signed out everywhere.")
+                try:
+                    n = _forget_passkeys(u["id"])
+                except OSError as e:
+                    raise Problem(f"New password set for {u['name']}, but their passkeys couldn't be removed, so they still work: {e}")
+                print(f"New password set for {u['name']}. They're signed out everywhere"
+                      + (f", and their {passkeys_said(n)} {'is' if n == 1 else 'are'} gone." if n else "."))
             elif args.cmd == "role":
                 set_role(u["id"], args.role)
                 print(f"{u['name']} is now {args.role}.")

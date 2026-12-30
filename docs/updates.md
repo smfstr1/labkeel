@@ -5,7 +5,7 @@ image or re-creates a container, so nothing changes until you decide to update.
 
 ## What you see
 
-- An **Update** badge next to each container that's behind, and an **Updates** filter on the Containers page.
+- An **Update** badge next to each container that's behind, and an **Updates** filter on the Containers page, saying how many.
 - A line under the list saying when images were last checked.
 - In a container's panel, how to update it. For a compose project:
   `docker compose pull <service> && docker compose up -d <service>`, run in the project's folder.

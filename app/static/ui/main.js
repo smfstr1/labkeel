@@ -1,4 +1,4 @@
-// LabKeel dashboard — main.js (20 of 20; index.html loads them in order).
+// LabKeel dashboard — main.js (21 of 21; index.html loads them in order).
 // Start-up: load what the first page needs, then keep everything fresh on timers. Loaded last.
 "use strict";
 

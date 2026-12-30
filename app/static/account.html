@@ -203,13 +203,13 @@ $("#users").addEventListener("click", async (ev) => {
     loadUsers();
   } else if (b.dataset.act === "pw") {
     const box = document.createElement("tr");
-    box.innerHTML = `<td colspan="3"><div class="inline"><input type="password" autocomplete="new-password" placeholder="New password for ${esc(name)}"><button class="go small" type="button">Set</button><button class="linkbtn" type="button">Cancel</button></div></td>`;
+    box.innerHTML = `<td colspan="3"><div class="inline"><input type="password" autocomplete="new-password" placeholder="New password for ${esc(name)}"><button class="go small" type="button">Set</button><button class="linkbtn" type="button">Cancel</button></div><p class="faint">This signs them out everywhere and removes their passkeys.</p></td>`;
     tr.after(box);
     const [inp] = box.querySelectorAll("input"), [set, cancel] = box.querySelectorAll("button");
     inp.focus();
     cancel.addEventListener("click", () => box.remove());
     set.addEventListener("click", async () => {
-      try { await call("/api/users/password", { id, new_password: inp.value, password: adminPw() }); box.remove(); say("users", true, `New password set for ${name}. They're signed out everywhere.`); }
+      try { const r = await call("/api/users/password", { id, new_password: inp.value, password: adminPw() }); box.remove(); say("users", true, `New password set for ${name}. They're signed out everywhere${r.passkeys_removed ? `, and their ${r.passkeys_removed === 1 ? "passkey has" : `${r.passkeys_removed} passkeys have`} been removed` : ""}.`); }
       catch (e) { say("users", false, needPw(e)); }
     });
   }
@@ -226,13 +226,22 @@ $("#add-form").addEventListener("submit", async (ev) => {
   } catch (e) { say("add", false, needPw(e)); }
 });
 
+// your passkeys outlive a new password: a reminder to look for any that aren't yours
+function passkeyNote(n) {
+  if (!n) return "";
+  const one = n === 1;
+  return ` Your ${one ? "passkey still works" : `${n} passkeys still work`}. ` + (me.role === "admin"
+    ? `Check ${one ? "it's one you know" : "you know them all"} in Settings → Security.`
+    : `If you don't recognise ${one ? "it" : "them all"}, ask an admin to set you a new password, which removes ${one ? "it" : "them"}.`);
+}
+
 $("#pw-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   if ($("#pw-new").value !== $("#pw-new2").value) { say("pw", false, "The two new passwords don't match."); return; }
   try {
-    await call("/api/account/password", { current: $("#pw-cur").value, new: $("#pw-new").value });
+    const r = await call("/api/account/password", { current: $("#pw-cur").value, new: $("#pw-new").value });
     $("#pw-cur").value = $("#pw-new").value = $("#pw-new2").value = "";
-    say("pw", true, "Password changed. You've been signed out everywhere else.");
+    say("pw", true, "Password changed. You've been signed out everywhere else." + passkeyNote(r.passkeys));
   } catch (e) { say("pw", false, e.status === 428 ? "Enter your current password." : e.message); }
 });
 

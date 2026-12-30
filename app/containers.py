@@ -244,8 +244,12 @@ def poller():
 def api_containers():
     """Every container with its state and figures (from container_poller), and the names you've given them."""
     names = M().load_overrides().get("containers", {})
-    return {**state, "items": [dict(c, display=names.get(c["name"]), is_self=bool(SELF_ID) and SELF_ID.startswith(c["id"]))
-                                     for c in state["items"]]}
+    items = state["items"]
+    where, listed = sys.modules["groups"].arrange(items)
+    on_purpose = set(U()._read("state.json", {}).get("stopped_on_purpose") or [])  # stopped from here: not a crash
+    return {**state, "groups": listed,
+            "items": [dict(c, display=names.get(c["name"]), is_self=bool(SELF_ID) and SELF_ID.startswith(c["id"]),
+                           group=where[c["name"]], on_purpose=c["name"] in on_purpose) for c in items]}
 
 
 CID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")  # a container's id or name

@@ -173,19 +173,16 @@
         <h1>Containers</h1>
         <div class="toolbar">
           <select class="input c-scope" id="c-scope" aria-label="Which servers" hidden><option value="this">This server</option><option value="all">All servers</option></select>
-          <input class="input" id="c-search" type="search" placeholder="Filter by name or image" aria-label="Filter containers">
-          <div class="cmenu-wrap">
-            <button class="btn" type="button" id="c-filter" aria-haspopup="menu" aria-expanded="false" aria-controls="c-filter-menu"></button>
-            <div class="cmenu" id="c-filter-menu" role="menu" aria-label="Show" hidden></div>
-          </div>
+          <input class="input" id="c-search" type="search" placeholder="Search containers" aria-label="Search containers">
           <button class="btn" type="button" id="c-fold" hidden></button>
           <button class="btn" type="button" id="c-check">Check for updates</button>
         </div>
       </div>
       <div id="c-error"></div>
+      <div class="chips" id="c-chips" role="group" aria-label="Show"></div>
       <div class="bulkbar hidden" id="c-bulk" role="region" aria-label="Selected containers"></div>
-      <div class="ctable" id="c-table"></div>
-      <div id="c-all" hidden></div>
+      <div class="sp-bans" id="c-alerts"></div>
+      <div id="c-table"></div>
       <p class="faint fs-13 mt-10" id="c-upd-wrap"><span id="c-upd-note"></span></p>
     </div>
 
@@ -765,6 +762,15 @@
     </div>
   </form>
 </dialog>
+<dialog id="group-dlg" class="dlg" aria-labelledby="gr-title">
+  <form id="gr-form" method="dialog">
+    <h2 id="gr-title">New group</h2>
+    <label for="gr-input" class="muted fs-13-5">Name</label>
+    <input class="input" id="gr-input" maxlength="40" autocomplete="off" required>
+    <p id="gr-error" class="tag bad m-0" role="alert"></p>
+    <div class="toolbar jc-between"><button class="btn" type="button" id="gr-cancel">Cancel</button><button class="btn primary" type="submit">Save</button></div>
+  </form>
+</dialog>
 <dialog id="tiles-dlg" class="dlg" aria-labelledby="td-title">
   <form id="td-form" method="dialog">
     <h2 id="td-title">Customise the Overview</h2>
@@ -865,10 +871,12 @@
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <aside class="drawer" id="drawer" hidden aria-labelledby="drawer-title" role="dialog" aria-modal="true">
   <div class="drawer-head">
-    <div class="minw-0"><div class="drawer-title" id="drawer-title"></div><div class="drawer-sub" id="drawer-sub"></div></div>
+    <span id="drawer-logo"></span>
+    <div class="minw-0"><span class="drawer-title" id="drawer-title"></span><span id="drawer-pen"></span><div class="drawer-sub" id="drawer-sub"></div></div>
     <div class="toolbar" id="drawer-actions"></div>
   </div>
   <div class="drawer-note" id="drawer-note" aria-live="polite"></div>
+  <div class="drawer-top" id="drawer-top"></div>
   <div class="drawer-body" id="drawer-body"></div>
 </aside>
 
@@ -877,6 +885,7 @@
 <script src="/ui/overview.js"></script>
 <script src="/ui/graphs.js"></script>
 <script src="/ui/containers.js"></script>
+<script src="/ui/groups.js"></script>
 <script src="/ui/storage.js"></script>
 <script src="/ui/zfs.js"></script>
 <script src="/ui/services.js"></script>

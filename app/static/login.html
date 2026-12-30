@@ -62,6 +62,7 @@ button.pk[hidden] { display: none; }
 .err:empty { display: none; }
 .note { font-size: 13px; color: var(--muted); margin: 16px 0 0; display: flex; gap: 8px; align-items: baseline; }
 .note b { font-weight: 600; }
+.note[hidden] { display: none; }
 .note.warn { color: var(--warn); }
 .note::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; transform: translateY(-1px); }
 .note.ok::before { background: var(--good); }
@@ -82,6 +83,7 @@ button.pk[hidden] { display: none; }
   </form>
   <button class="pk" type="button" id="pk" hidden>Sign in with a passkey</button>
   <p class="note" id="conn"></p>
+  <p class="note warn" id="proxy" hidden>Signing in through your proxy needs setting up again. LabKeel's log says how (docker logs labkeel).</p>
 </main>
 <script>
 // The sign-in page: the password form (POST /api/login) and, where a passkey has been added for this
@@ -97,6 +99,7 @@ if (!/^\/(?![\/\\])/.test(next) || /[\u0000-\u001f]/.test(next)) next = "/";  //
 fetch("/api/login-info").then(r => r.json()).then(d => {
   if (!d.enabled) return location.replace(next + location.hash);
   if (d.title) { $("#host").textContent = d.title; document.title = `Sign in to ${d.title}`; }
+  if (d.proxy_refused) $("#proxy").hidden = false;
   $("#pk").hidden = !(d.passkeys && window.PublicKeyCredential);
   const c = $("#conn");
   if (d.secure) { c.className = "note ok"; c.textContent = "Your connection to the dashboard is encrypted."; }

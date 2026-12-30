@@ -96,6 +96,11 @@ TRUSTED = _nets(env.text("LABKEEL_TRUSTED_PROXY"))
 PROXY_HEADER = env.text("LABKEEL_PROXY_USER_HEADER").strip()
 PROXY_ADMINS = {n.casefold() for n in env.names("LABKEEL_PROXY_ADMINS")}
 PROXY_VIEWERS = {n.casefold() for n in env.names("LABKEEL_PROXY_VIEWERS")}
+# What proves the user name came from the proxy. Its address isn't enough: with LABKEEL_TRUSTED_PROXY=127.0.0.1, any
+# program on the machine (or container on its network) could send the same header.
+PROXY_SECRET = env.text("LABKEEL_PROXY_SECRET").strip()
+PROXY_SECRET_HEADER = "X-LabKeel-Proxy-Secret"
+PROXY_SECRET_MIN = 24  # characters: tries at it aren't limited like passwords, so it has to be long
 
 
 def trusted(ip):
@@ -107,7 +112,40 @@ def trusted(ip):
 
 
 def proxy_auth_on():
+    """Sign-in by proxy has been asked for. True even if its secret is missing (see proxy_problem): enabled() goes by
+    this, and with LABKEEL_ALLOW_NO_SIGN_IN=1 saying no here would open the dashboard to everyone."""
     return bool(PROXY_HEADER and TRUSTED)
+
+
+def proxy_problem():
+    """Why nobody can be signed in by the proxy's header although it's turned on, or None. Never says the secret."""
+    if not proxy_auth_on():
+        return None
+    fix = (f"Set LABKEEL_PROXY_SECRET to a long random value (openssl rand -hex 32 makes one) and have the proxy send it "
+           f"in the {PROXY_SECRET_HEADER} header: see \"Behind a reverse proxy\" in docs/settings.md.")
+    if not PROXY_SECRET:
+        return "LABKEEL_PROXY_SECRET isn't set. " + fix
+    if len(PROXY_SECRET) < PROXY_SECRET_MIN:
+        return f"LABKEEL_PROXY_SECRET is shorter than {PROXY_SECRET_MIN} characters. " + fix
+    return None
+
+
+_proxy_said = {"t": 0.0}
+
+
+def _proxy_vouched(request: Request):
+    """The request carries the proxy's secret. If not, says so in the container's log (now and then, not every time)."""
+    problem = proxy_problem()
+    if not problem:
+        given = (request.headers.get(PROXY_SECRET_HEADER) or "").strip()
+        # headers arrive as latin-1: back to the bytes that were sent, so any character compares properly
+        if hmac.compare_digest(given.encode("latin-1", "replace"), PROXY_SECRET.encode()):
+            return True
+        problem = f"the {PROXY_SECRET_HEADER} header is {'wrong' if given else 'missing'}. The proxy has to send LABKEEL_PROXY_SECRET in it."
+    if time.time() - _proxy_said["t"] > 600:
+        _proxy_said["t"] = time.time()
+        print(f"Ignored a user name in {PROXY_HEADER} from {peer_ip(request)}: {problem}", flush=True)
+    return False
 
 
 class ProxyHeaders:
@@ -335,10 +373,7 @@ def revoke(token):
         for k in [k for k, e in ids.items() if e < now]:
             ids.pop(k, None)
         try:
-            path = M().DATA_DIR / "revoked.json"
-            tmp = path.with_name(f"revoked.json.{os.getpid()}.tmp")
-            tmp.write_text(json.dumps(ids))
-            tmp.replace(path)
+            sys.modules["upkeep"]._write("revoked.json", ids)
         except OSError:
             pass
 
@@ -349,14 +384,15 @@ def cookie_name(request: Request):
 
 
 def _proxy_user(request: Request):
-    """The account named by the proxy's header, if the request came straight from a trusted proxy. A local
+    """The account named by the proxy's header, if the request came straight from a trusted proxy and carries the
+    proxy's secret (without it the header is ignored, and signing in with a password still works). A local
     account of the same name gives its role (and its password for confirming big changes); otherwise the
     name must be in LABKEEL_PROXY_ADMINS or LABKEEL_PROXY_VIEWERS ("*" lets anyone the proxy signed in view).
     Returns None (no proxy sign-in), or an account, or False (signed in at the proxy but not allowed here)."""
     if not proxy_auth_on() or not trusted(peer_ip(request)):
         return None
     name = (request.headers.get(PROXY_HEADER) or "").strip()
-    if not name or len(name) > 128 or not name.isprintable():
+    if not name or len(name) > 128 or not name.isprintable() or not _proxy_vouched(request):
         return None
     local = accounts.by_name(name)
     if local:
@@ -638,7 +674,7 @@ def confirm_password(request: Request, password):
 # Read-only status pages. Not files, container logs, processes (their command lines can hold secrets),
 # settings, the activity log, or anything that lists drives that could be wiped.
 VIEWER_GET = re.compile(r"^/api/(system|meta|containers|updates|storage|drives|services|attention|gpu|history|health|security|"
-                        r"drivecare|login-info|account|passkeys|services/logo/[a-z0-9._-]+|zfs/pool/[^/]+(/(datasets|snapshots|history))?|"
+                        r"drivecare|login-info|account|passkeys|services/logo/[a-z0-9._-]+|apps/logo/[a-z0-9-]+|zfs/pool/[^/]+(/(datasets|snapshots|history))?|"
                         r"servers|servers/[0-9a-f]{12}|clusters|clusters/(swarm|[0-9a-f]{12})|map|graphs|network/nic/[A-Za-z0-9_.:@-]{1,32})$")
 VIEWER_POST = {"/api/logout", "/api/account/password", "/api/passkeys/register/options", "/api/passkeys/register/verify",
                "/api/passkeys/rename", "/api/passkeys/delete", "/api/passkeys/confirm/options", "/api/passkeys/confirm",
@@ -772,7 +808,7 @@ async def guard(request: Request, call_next):
     """Runs before every request: the set-up page until there's an account, the host-name check when
     sign-in is off, blocking requests sent from other websites, the size limit, sign-in, and what a
     viewer may do. Then adds the security headers to whatever the app answered."""
-    path = request.url.path
+    path = request.scope["path"]  # what the router goes by. request.url is put together from the Host header too
     if not is_https(request) and path != "/api/health" and not open_ok():
         # sign-in only over HTTPS: passwords, set-up codes and session cookies never travel readable
         return _security_headers(_insecure_response(path), request, path)
@@ -834,7 +870,7 @@ def login_info(request: Request):
     pk = sys.modules.get("passkeys")
     return {"title": (M().load_config().get("title") or M().HOST_INFO.get("hostname")),
             "secure": is_https(request), "enabled": enabled(), "passkeys": bool(pk and pk.available(request)),
-            "proxy": proxy_auth_on()}
+            "proxy": proxy_auth_on(), "proxy_refused": bool(proxy_problem())}
 
 
 async def _read_json(request, cap=16384):
@@ -933,7 +969,7 @@ def security_status(request: Request):
             "accounts": {"admins": sum(1 for u in users if u["role"] == "admin"),
                          "viewers": sum(1 for u in users if u["role"] == "viewer"),
                          "env": any(u.get("source") == "env" for u in users)},
-            "proxy": {"on": proxy_auth_on(), "header": PROXY_HEADER or None}}
+            "proxy": {"on": proxy_auth_on(), "header": PROXY_HEADER or None, "problem": proxy_problem()}}
 
 
 # --------------------------------------------------------------------------- endpoints: first-run set-up
@@ -1009,7 +1045,8 @@ def change_own_password(request: Request, body: dict = Body(...)):
         raise HTTPException(400, str(e))
     revoke(request.cookies.get(cookie_name(request), ""))
     _log(f"{u['name']} changed their password (signed out everywhere else)")
-    resp = JSONResponse({"ok": True})
+    pk = sys.modules.get("passkeys")  # theirs are kept: the page reminds them to look through the list
+    resp = JSONResponse({"ok": True, "passkeys": pk.count(u["id"]) if pk else 0})
     set_session_cookie(resp, request, nu, bool(body.get("remember", True)))
     return resp
 
@@ -1057,12 +1094,23 @@ def set_user_role(request: Request, body: dict = Body(...)):
 
 @router.post("/api/users/password")
 def reset_user_password(request: Request, body: dict = Body(...)):
+    """A new password for someone else. Their passkeys go too: one added by whoever got into the account would
+    otherwise still work."""
     u = _target(body)
     if u["id"] == current_user(request)["id"]:
         raise HTTPException(400, "Change your own password with your current one, above.")
     _admin_change(request, body, lambda: accounts.set_password(u["id"], body.get("new_password")),
                   f"Set a new password for {u['name']} (signed out everywhere)")
-    return {"ok": True}
+    pk = sys.modules.get("passkeys")
+    try:
+        n = pk.forget_user(u["id"]) if pk else 0
+    except OSError as e:
+        _log(f"Couldn't remove {u['name']}'s passkeys after setting their new password: {e}")
+        raise HTTPException(500, f"The new password is set, but {u['name']}'s passkeys couldn't be removed, so they still "
+                                 f"work: {e}. Free some space or check the data folder, then set the password again.")
+    if n:
+        _log(f"Removed {u['name']}'s {accounts.passkeys_said(n)}, as their password was reset")
+    return {"ok": True, "passkeys_removed": n}
 
 
 @router.post("/api/users/remove")

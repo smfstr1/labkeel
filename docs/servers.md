@@ -37,7 +37,8 @@ The agent needs no open port on the other machine: it only connects out, to the 
 Press the machine's name at the top left and choose another. The name changes to that machine's, and:
 
 - **Overview** shows its processor, memory, network, power, history and busiest containers.
-- **Containers** lists its containers, with their logs, and buttons to start, stop, restart, update and remove them.
+- **Containers** lists its containers, with their logs, and buttons to start, stop, restart, update and remove them. Its
+  groups are its own, and can be rearranged once it has 0.5.15 and allows changes.
 - **Storage** shows its pools, drives and filesystems, with everything you can do to a pool here.
 - **Files**, **Servers**, **Services**, **Apps** and **Settings** stay your main LabKeel's own. Files has every machine's
   folders whichever one is chosen.
@@ -98,7 +99,7 @@ reporting as before, and choosing it in the menu opens its details with the step
   shows its CPU and memory, or the figures you choose, and anything wrong. Select one for its details. If one stops
   reporting, the page says so at the top, and **Get it back** has steps to follow.
 - **A machine's page**: what you can do on it from here, **Open this server**, its figures, every container, filesystems, ZFS pools and drive health.
-- **Containers → All servers**: every container on every machine in one list.
+- **Containers → All servers**: every container on every machine on one page. Select another machine's to go to it.
 - **Alerts**: **Settings → Alerts → Another server has a problem** sends an
   alert (ntfy or Discord) when a machine hasn't reported for five minutes, or has a container that has
   crashed or keeps restarting, a full disk, or a pool or drive in trouble, using the same limits as for this

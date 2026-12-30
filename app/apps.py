@@ -72,7 +72,8 @@ def U():
 #   owned_by: {"uid", "gid", "folders": [keys]}: folders made for the user the image runs as
 #   short:   one plain line for its card. keeps: what the install window asks about ("Where should it keep your
 #            photos?"). library: it can grow big, so it's better on roomy drives than on fast ones
-#   fields:  [{"key", "label", "default"?, "secret"?, "optional"?, "help"?}] → environment variables
+#   fields:  [{"key", "label", "default"?, "secret"?, "optional"?, "help"?}] → environment variables. A secret one
+#            goes in .env, not in the compose file
 #   web_path: added to the link (Plex's page is at /web)
 #   host_network: uses the machine's network directly (finds devices, needs many ports)
 #   extra:   more compose settings for the main service, as they are
@@ -834,10 +835,13 @@ def plan(app_id, values, adding=True):
     for k, v in folders.items():
         sub[f"{{folder:{k}}}"] = v
     envs = {k: fill(v) for k, v in (a.get("env") or {}).items()}
+    typed = {}  # passwords and codes you typed: written to .env, which only root can read
     for fld in a.get("fields", []):
         given = (values.get("fields") or {}).get(fld["key"]) if isinstance(values.get("fields"), dict) else None
         v = _text(given if given is not None else fld.get("default", ""), fld["label"], required=not fld.get("optional"))
-        if v:
+        if v and fld.get("secret"):
+            typed[fld["key"]] = _env_value(v, fld["label"])
+        elif v:
             envs[fld["key"]] = v
     web, sec = None, None
     for i, p in enumerate(a["ports"]):
@@ -894,6 +898,8 @@ def plan(app_id, values, adding=True):
     if vols:
         main["volumes"] = vols
     main.update(extra)
+    if typed:
+        main.setdefault("env_file", [f"{d}/.env"])
     services = {}
     for k, v in (a.get("services") or {}).items():
         sv = json.loads(fill(json.dumps(v)))
@@ -915,12 +921,29 @@ def plan(app_id, values, adding=True):
     head = (f"# {a['name']}, added from LabKeel's Apps page. You can change this file by hand and run\n"
             f"# docker compose up -d in this folder; LabKeel will keep showing it.\n")
     files = {"compose.yaml": head + to_yaml(compose) + "\n", **files}
-    if a.get("env_file"):
+    if a.get("env_file") or typed:
         files[".env"] = (f"# {a['name']}'s own settings, made by LabKeel and shared by its containers. Kept out of compose.yaml\n"
                          "# so the password isn't on show; only root can read this file.\n"
-                         + "".join(f"{k}={_secret() if v == '{secret}' else fill(v)}\n" for k, v in a["env_file"].items()))
+                         + "".join(f"{k}={_secret() if v == '{secret}' else fill(v)}\n" for k, v in (a.get("env_file") or {}).items())
+                         + "".join(f"{k}={v}\n" for k, v in typed.items()))
     return {"slug": slug, "name": name, "dir": d, "app": a["id"], "files": files, "web": web, "ports": ports,
+            "typed": {f["key"]: typed.get(f["key"]) for f in a.get("fields", []) if f.get("secret")},
             "https": sec, "own": own, "storage": st, "yours": _yours(a, folders), "owner": (uid, gid)}
+
+
+def _env_value(v, label):
+    """A value for .env, so the app gets exactly what was typed: in double quotes, with \\, " and $ escaped (Compose
+    would read $NAME as a variable). Checked against Docker Compose 2.5 to 5.8."""
+    if v.endswith("\\"):
+        raise Invalid(f"\"{label}\" can't end with a backslash (\\): some versions of Docker Compose misread it.")
+    return '"' + v.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$") + '"'
+
+
+def _retyped(text, typed):
+    """An app's .env from before, with what was typed this time in place of what it had. Everything else stays, such as
+    the password its database already has."""
+    keep = [ln for ln in text.rstrip("\n").split("\n") if ln.split("=", 1)[0].removeprefix("export ").strip() not in typed]
+    return "\n".join(keep + [f"{k}={v}" for k, v in typed.items() if v]) + "\n"
 
 
 def _yours(a, folders):
@@ -1056,8 +1079,9 @@ def _host_read(path):
 
 
 def _host_write(path, text, mode="644"):
-    """Write a file on the machine: whole, then swapped in, so a half-written compose file never exists."""
-    script = 'mkdir -p -- "$1" && cat > "$2.labkeel-new" && chmod "$3" "$2.labkeel-new" && mv -f -- "$2.labkeel-new" "$2"'
+    """Write a file on the machine: whole, then swapped in, so a half-written compose file never exists. Nobody else
+    can read it while it's being written (umask 077, set after mkdir so new folders stay open as usual)."""
+    script = 'mkdir -p -- "$1" && rm -f -- "$2.labkeel-new" && umask 077 && cat > "$2.labkeel-new" && chmod "$3" "$2.labkeel-new" && mv -f -- "$2.labkeel-new" "$2"'
     r = selfupdate.host(["sh", "-c", script, "sh", str(PurePosixPath(path).parent), path, mode], 20, input=text)
     if r.returncode != 0:
         raise OSError(f"couldn't write {path}: {selfupdate._err(r)[0]}")
@@ -1218,11 +1242,14 @@ def _run_add(p):
             ours = {"dataset": st["dataset"]}
         files = _fetch_upstream(p) if p.get("upstream") else p["files"]
         if again:
-            _host_write(compose + ".old", _host_read(compose))
+            _host_write(compose + ".old", _host_read(compose), "600")  # it may have a password in it, from before 0.5.14
         for name, text in files.items():
             if again and name == ".env" and _host_exists(f"{p['dir']}/{name}"):
-                continue  # Immich's .env: its database already has that password
-            _host_write(f"{p['dir']}/{name}", text, "600" if name == ".env" else "644")
+                if not p.get("typed"):
+                    continue  # the app's database already has the password in it
+                text = _retyped(_host_read(f"{p['dir']}/{name}"), p["typed"])
+            # your own compose file can hold passwords, so it's private like .env
+            _host_write(f"{p['dir']}/{name}", text, "600" if name == ".env" or p["app"] is None else "644")
             ours = ours or {}
         if sec and sec["mode"] == "self-signed":
             _write_certificate(p)
@@ -1425,8 +1452,10 @@ def api_logo(app_id: str):
 def api_preview(body: dict = Body(...)):
     """What adding an app would write, for the dialog: the compose file and its folder."""
     p = plan(body.get("app"), body.get("values"), adding=False)
-    files = {n: re.sub(r"(?m)^(\w*PASSWORD\w*=).*$", r"\1(a new password, made when you add it)", t) if n == ".env" else t
-             for n, t in p["files"].items()}
+    files = dict(p["files"])
+    if ".env" in files:
+        t = re.sub(r"(?mi)^(\w*(?:password|secret|token)\w*=).*$", r"\1(a new password, made when you add it)", files[".env"])
+        files[".env"] = re.sub(r"(?m)^(\w+)=.*$", lambda m: f"{m[1]}=(what you typed)" if m[1] in (p.get("typed") or {}) else m[0], t)
     if p.get("upstream"):
         files["compose.yaml"] = ("# Immich's own compose file, downloaded from its latest release when you add it\n"
                                  "# (as Immich's instructions say), with its port set to " + str(p["ports"][0]) + ".\n")

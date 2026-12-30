@@ -80,11 +80,7 @@ def _load():
 
 
 def _save(d):
-    p = _data("update.json")
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(f"update.json.{threading.get_ident()}.tmp")
-    tmp.write_text(json.dumps(d, indent=2))
-    tmp.replace(p)
+    U()._write("update.json", d)
 
 
 def log_tail(lines=60):

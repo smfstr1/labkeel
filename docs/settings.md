@@ -56,7 +56,8 @@ All off by default. Each one is a real power over the machine, so turn on only w
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `LABKEEL_TRUSTED_PROXY` | | Your proxy's address, or several, or networks (`127.0.0.1, 10.0.0.0/24`). Only requests from these may say who the visitor is (`X-Forwarded-For`) and that they came over HTTPS (`X-Forwarded-Proto`). |
-| `LABKEEL_PROXY_USER_HEADER` | | Let the proxy sign people in (Authelia, Authentik, oauth2-proxy): the header it puts the user name in, such as `Remote-User`. The proxy must set it itself and remove any copy the visitor sends. |
+| `LABKEEL_PROXY_USER_HEADER` | | Let the proxy sign people in (Authelia, Authentik, oauth2-proxy): the header it puts the user name in, such as `Remote-User`. The proxy must set it itself and remove any copy the visitor sends. Needs `LABKEEL_PROXY_SECRET` too. |
+| `LABKEEL_PROXY_SECRET` | | Needed for sign-in by the proxy: a long random value (at least 24 characters; `openssl rand -hex 32` makes one) that the proxy sends with every request in the `X-LabKeel-Proxy-Secret` header. It proves the user name came from the proxy and not from some other program on the same machine. Without it, or with a wrong one, the user name is ignored and LabKeel's log says why; signing in with a password still works. [How to set it up](guide.md#letting-your-proxy-sign-people-in). |
 | `LABKEEL_PROXY_ADMINS` | | Names the proxy signs in who are admins, comma-separated. Names that have a LabKeel account use that account's role. |
 | `LABKEEL_PROXY_VIEWERS` | | Names the proxy signs in who may look but not change anything. `*` means everyone the proxy signs in. |
 

@@ -1,4 +1,4 @@
-// LabKeel dashboard — files.js (13 of 20; index.html loads them in order).
+// LabKeel dashboard — files.js (14 of 21; index.html loads them in order).
 // The Files page: tree, list, previews and editing, uploads, search, moving and copying (with background
 // jobs), drag and drop, keyboard shortcuts and the Bin. How each file looks, the menus, the preview beside the
 // list, the photo viewer and pinned folders are in fileview.js.

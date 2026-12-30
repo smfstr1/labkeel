@@ -120,13 +120,23 @@ def _public(k):
 
 
 def owner(k):
-    """The account a passkey belongs to. Passkeys added before there were several accounts belong to the
-    admin from docker-compose.yml, or else the first admin."""
-    if k.get("user"):
-        return k["user"]
-    admins = A().admins()
-    env = next((u for u in admins if u.get("source") == "env"), None)
-    return (env or (admins[0] if admins else {})).get("id")
+    """The account a passkey belongs to (accounts.py has the rule, as its command line needs it too)."""
+    return A().passkey_owner(k)
+
+
+def settle():
+    """At start-up: writes down whose each older passkey is. Going by "the first admin" every time would hand it to
+    the next admin if that one were removed or made a viewer."""
+    with _lock:
+        keys = _load()
+        old = [k for k in keys if not k.get("user") and owner(k)]
+        for k in old:
+            k["user"] = owner(k)
+        try:
+            if old:
+                _save(keys)
+        except OSError as e:
+            print(f"Couldn't write down whose the older passkeys are: {e}", flush=True)
 
 
 def _me(request):
@@ -138,12 +148,18 @@ def _me(request):
 
 
 def forget_user(uid):
-    """An account was removed: its passkeys go too."""
+    """An account was removed, or an admin reset its password: its passkeys go too. Returns how many went."""
     with _lock:
         keys = _load()
         left = [k for k in keys if owner(k) != uid]
         if len(left) != len(keys):
             _save(left)
+    return len(keys) - len(left)
+
+
+def count(uid):
+    """How many passkeys an account has."""
+    return sum(1 for k in _load() if owner(k) == uid)
 
 
 def available(request):

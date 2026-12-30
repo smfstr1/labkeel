@@ -57,7 +57,7 @@ POOLS = {
 CHANGE = POOLS | {
     ("POST", "/api/containers/{cid}/action"), ("POST", "/api/containers/bulk"), ("POST", "/api/containers/{cid}/update"),
     ("POST", "/api/drives/hide"), ("POST", "/api/drives/show"), ("POST", "/api/drives/selftest"),
-    ("PUT", "/api/names"), ("PUT", "/api/filesystems/visibility"), ("POST", "/api/shutdown"),
+    ("POST", "/api/groups"), ("POST", "/api/groups/move"), ("PUT", "/api/groups/{gid}"), ("PUT", "/api/names"), ("PUT", "/api/filesystems/visibility"), ("POST", "/api/shutdown"),
 }
 ROUTES = LOOK | CHANGE
 _PATTERNS = [(m, p, re.compile(re.sub(r"\{\w+\}", "[^/]+", p))) for m, p in sorted(ROUTES)]

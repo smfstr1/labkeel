@@ -1,4 +1,4 @@
-// LabKeel dashboard — apps.js (9 of 20; index.html loads them in order).
+// LabKeel dashboard — apps.js (10 of 21; index.html loads them in order).
 // The Apps page: your apps, a catalogue of popular ones to install, and the window that installs one a step at a
 // time (where its data lives, your folders, then a check of everything LabKeel has filled in), shows how it's
 // going, and shows the details of one you have. The server side is app/apps.py.

@@ -247,8 +247,9 @@ def apply():
             return result
         folder, name = str(PurePosixPath(path).parent), PurePosixPath(path).name
         new = f"{folder}/.{name}.labkeel-new"
-        # the new file gets the old one's owner and permissions, so you can still edit it as yourself
-        r = S().host(["sh", "-c", 'cat > "$1" && chown --reference="$2" "$1" && chmod --reference="$2" "$1"',
+        # the new file gets the old one's owner and permissions, so you can still edit it as yourself (and is private
+        # until it has them, as it can hold passwords)
+        r = S().host(["sh", "-c", 'rm -f -- "$1" && umask 077 && cat > "$1" && chown --reference="$2" "$1" && chmod --reference="$2" "$1"',
                       "sh", new, path], 20, input=p["text"])
         try:
             if r.returncode != 0:
@@ -260,7 +261,7 @@ def apply():
                 raise CantTidy("Docker Compose didn't read the new file as expected, so it was left as it was.")
             if _read(path) != before:
                 raise CantTidy(f"{path} changed while LabKeel was working on it. Try again.")
-            r = S().host(["sh", "-c", 'cp -p -- "$1" "$1.bak" && mv -f -- "$2" "$1"', "sh", path, new], 20)
+            r = S().host(["sh", "-c", 'cp -p --remove-destination -- "$1" "$1.bak" && mv -f -- "$2" "$1"', "sh", path, new], 20)
             if r.returncode != 0:
                 raise CantTidy(f"Couldn't replace it: {S()._err(r)[0]}")
         except CantTidy:

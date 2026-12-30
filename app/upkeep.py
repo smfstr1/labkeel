@@ -87,7 +87,9 @@ def _write(name, obj):
     swapped in, so a crash or power cut leaves the old version or the new one, never half of one."""
     M().DATA_DIR.mkdir(parents=True, exist_ok=True)
     tmp = _path(f"{name}.{threading.get_ident()}.tmp")  # one temp file per thread: two writers never share one
-    with open(tmp, "w") as f:
+    tmp.unlink(missing_ok=True)  # left by a crash, perhaps by a version that let others read it
+    # readable by LabKeel only from the start: settings.json holds the Plex token and the alert address
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
         f.write(json.dumps(obj, indent=2))
         f.flush()
         os.fsync(f.fileno())  # on disk before it takes the old file's place, so a power cut can't leave it empty
@@ -102,6 +104,21 @@ def _write(name, obj):
         pass
     if name == "settings.json":
         _settings_cache["data"] = None
+
+
+def lock_down():
+    """At start-up, here and in the agent: the JSON files earlier versions left readable by everyone on the machine
+    become readable by LabKeel only, with any half-written or damaged copies of them."""
+    try:
+        found = [p for p in M().DATA_DIR.glob("*.json*") if p.is_file() and not p.is_symlink()]
+    except OSError:
+        return
+    for p in found:
+        try:
+            if p.stat().st_mode & 0o077:
+                p.chmod(0o600)
+        except OSError as e:
+            print(f"Couldn't make {p} private: {e}. Other accounts on this machine may be able to read it.", flush=True)
 
 
 _settings_cache = {"t": 0.0, "mtime": None, "data": None}
@@ -895,7 +912,7 @@ ALERT_NAMES = {"drives": "drives", "pools": "pools with a problem", "disk_space"
 
 def weakens(cur, new):
     """Changes that would quietly lower the server's guard: where alerts go, alerts turned off, quiet
-    hours, which containers get paused, and automatic drive swaps.
+    hours, which containers get paused, automatic drive swaps, and when the machine restarts by itself.
     These ask for the password again, so a borrowed sign-in can't switch off the warnings first."""
     a, b = cur["alerts"], new["alerts"]
     out = []
@@ -912,6 +929,8 @@ def weakens(cur, new):
         out.append("automatic drive replacement")
     if d["pause_containers"] != c["pause_containers"] or (c["hold_restarts"] and not d["hold_restarts"]):
         out.append("what happens during a drive swap")
+    if new["restart"]["enabled"] and new["restart"] != cur["restart"]:  # as Restart now does; off never asks
+        out.append("scheduled restarts")
     return out
 
 

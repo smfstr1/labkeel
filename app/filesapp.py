@@ -39,7 +39,7 @@ PASSWORD_ROUTES = {
 IN_HEADERS = ("content-type", "range")
 OUT_HEADERS = ("content-type", "content-length", "content-disposition", "content-range", "accept-ranges", "last-modified",
                "etag", "content-security-policy", "x-content-type-options", "x-received", "x-password", "retry-after")
-MODULES = ("browse", "thumbs", "fileops", "system", "storage", "containers", "metrics", "nics", "updates", "ctrupdate",
+MODULES = ("browse", "thumbs", "fileops", "system", "storage", "containers", "groups", "metrics", "nics", "updates", "ctrupdate",
            "drivecare", "zfsmgr", "zfscache", "upkeep")
 _app = None
 

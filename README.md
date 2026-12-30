@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <b>Latest version: 0.5.13-alpha</b><br>
+  <b>Latest version: 0.5.15-alpha</b><br>
   <a href="#whats-new">What's new</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#install">Install</a> ·
@@ -40,9 +40,11 @@
 
 ## What's new
 
-The last few versions let you manage your other machines from one page, tidied up Settings, added gauges to the Overview, rebuilt the Servers, Storage and Files pages, and made power use work
+The last few versions rebuilt the Containers page, let you manage your other machines from one page, tidied up Settings, added gauges to the Overview, rebuilt the Servers, Storage and Files pages, and made power use work
 itself out.
 
+- **Containers** (0.5.15): groups and single apps in their own sections, with each app's logo. Drag an app into a group or
+  out of one, and anything that has crashed is at the top with a Start button.
 - **Your other machines** (0.5.12): choose one at the top left, and Overview, Containers and Storage become its own. Each
   machine decides whether it can be changed from here, and starts off as look only.
 - **Settings** (0.5.10): ten plain-English tabs, a box to find any setting, and no Save button. A change is saved as you
@@ -65,7 +67,7 @@ agent on your other machines to see their photo thumbnails. Everything that chan
 ## What it does, out the box
 
 - **Overview**: CPU, memory, network, temperatures, GPU and power, with history. Power use is worked out from your hardware
-- **Containers**: see, start, stop and restart Docker containers, and read their logs
+- **Containers**: see, start, stop and restart Docker containers, read their logs, and arrange them in your own groups
 - **Storage**: ZFS pools, datasets and snapshots, what's filling them, and disk space for every filesystem
 - **Drive health**: SMART readings, self-tests, warnings before a drive fails, and a step-by-step guide to replacing one
 - **Files**: browse, preview, upload, edit, move and delete files, with Undo and a Bin you can restore from
@@ -103,8 +105,8 @@ control of the server. See [SECURITY.md](SECURITY.md) for how it's protected.
 ![A folder of photos on the Files page, with one shown in the preview beside them](images/files.png)
 **Files**: thumbnails, previews, and a Bin with Undo
 
-![Containers grouped by compose project, with an Update badge on the ones with a newer image](images/containers.png)
-**Containers**: grouped by project, with update checks
+![The Containers page: groups that fold open, each app with its logo and figures, and an Update badge on ones with a newer image](images/containers.png)
+**Containers**: in groups you can rearrange by dragging, with update checks
 
 ![The Servers page: a map of four machines joined by lines, with outlines round a group and a Docker Swarm](images/servers.png)
 **Servers**: a map of your machines and clusters, which you can rearrange and restyle

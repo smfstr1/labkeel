@@ -1,5 +1,97 @@
 # Changelog
 
+## 0.5.15-alpha
+
+The Containers page, rebuilt. It includes the security fixes in 0.5.14-alpha, below: if your reverse proxy signs people in to
+LabKeel, read that version's Updating section first.
+
+### Added
+
+- **Two sections: Grouped and Apps.** Groups of containers are together, and an app that's a single container takes one row
+  instead of a heading and a row. A box at the top of each section ticks everything in it.
+- **Drag apps into groups and out of them**, or drop one app on another to make a new group. Ticked ones move together, and
+  every move has an Undo. On a phone or tablet, hold a row for a moment first. **Details → Group** does the same without
+  dragging. It only changes where LabKeel lists an app: containers and compose files aren't touched. Everyone sees the same
+  groups, and only admins can change them.
+- **Groups can be renamed**, with the pen beside the name.
+- **Anything that has crashed, is unhealthy or is paused is at the top of the page**, with its log and a Start or Resume
+  button.
+- Each app's logo, and Start, Restart and Stop on every row.
+- A container's panel shows its CPU, memory, network and uptime, an **Open** button for its web page, and a **Details** tab
+  with its image, ports, folders and restarts.
+
+### Changed
+
+- The Filter menu is now a row of filters that say how many each would show.
+- The image name is under Details instead of in the list. Searching still finds it.
+- **All servers** has the same list as one server, with a heading for each machine. Selecting another machine's container
+  goes to that machine.
+- The log's tools are icons, and stay in reach on a phone while you scroll. The note about an update takes one line.
+- View-only accounts can load the app logos, which come with LabKeel.
+- Groups you had folded away are open again the first time.
+
+### Fixed
+
+- A container you stopped yourself isn't shown as crashed, on the Containers page or the Overview. Alerts already knew.
+- The keyboard keeps its place in the list when the figures refresh.
+- A container that keeps restarting can be stopped from its row or its group.
+
+### Updating
+
+- Update the agent on your other machines to 0.5.15 to rearrange their groups. Until then they're listed by Compose project.
+
+## 0.5.14-alpha
+
+A security release, from a review of 0.5.13-alpha. **If your reverse proxy signs people in to LabKeel, read
+[Updating](#updating) first: it has to send a secret from now on.** Nobody else needs to change anything to update.
+
+### Security
+
+- **Sign-in through a proxy needs a secret** (`LABKEEL_PROXY_SECRET`). LabKeel used to believe the user name in
+  `LABKEEL_PROXY_USER_HEADER` from anything that connected from the proxy's address. With `127.0.0.1`, that was every
+  program on the machine and every container on its network, and any of them could be an admin. The proxy now has to send
+  the secret with each request. Without it the name is ignored; signing in with a password works as before.
+- **LabKeel's data files are private.** `settings.json` (which holds your Plex token and alert address) and others could be
+  read by any account on the machine. They're now readable by LabKeel only, and ones already there are put right when
+  LabKeel, or its agent on another machine, starts.
+- **Files with passwords in are private while they're being written**, not just afterwards: apps' `.env` files and private
+  keys, compose files saved from Settings, and `docker-compose.yml` when an update brings it up to date.
+- **Passwords you type when adding an app go in its `.env` file**, readable only by root, instead of `compose.yaml`. That's
+  Pi-hole's password and Plex's claim code. The check before installing no longer shows them.
+- **Resetting someone's password removes their passkeys**, on the Account page and with `accounts.py passwd`. Before, a
+  passkey added by an intruder still worked after the reset.
+- **Scheduling a restart asks for your password**, as Restart now does: turning the schedule on, or changing it while it's
+  on. Turning it off doesn't.
+- **A passkey from before there were several accounts stays with its owner.** It went to "the first admin", so removing that
+  admin, or making them a viewer, handed their passkey to the next one.
+- What the sign-in check goes by no longer depends on the `Host` header. It couldn't be misused with the web framework
+  LabKeel ships with; this keeps it that way.
+
+### Changed
+
+- After you change your own password, the Account page reminds you to look through your passkeys.
+- Settings → Security, the sign-in page and LabKeel's log say when sign-in through your proxy isn't working, and the first
+  and last say how to fix it.
+- Adding Pi-hole again after removing it uses the password you type then.
+- A compose file you paste in is saved readable only by root, and so is the last one kept as `compose.yaml.old`.
+
+### Updating
+
+- **Your proxy signs people in** (you've set `LABKEEL_PROXY_USER_HEADER`): until this is done, it can't sign anyone in.
+  1. Make a secret with `openssl rand -hex 32`.
+  2. Add `LABKEEL_PROXY_SECRET=<the secret>` to LabKeel's `docker-compose.yml`, and run `docker compose up -d`.
+  3. Have the proxy send it in `X-LabKeel-Proxy-Secret`. In Caddy, inside `reverse_proxy`:
+     `header_up X-LabKeel-Proxy-Secret "<the secret>"`.
+
+  There's a whole example in [docs/guide.md](docs/guide.md#letting-your-proxy-sign-people-in). A proxy that only passes
+  traffic on, without signing people in, needs no change.
+- **You added Pi-hole from the Apps page**: its password is still in its `compose.yaml`, which LabKeel leaves alone.
+  Make it private with `sudo chmod 600 /srv/labkeel/apps/pi-hole/compose.yaml`, or see
+  [docs/apps.md](docs/apps.md#passwords-you-type) to move the password out. The same `chmod` suits any compose file of
+  yours with a password in it.
+- **Anything else on the machine that reads LabKeel's data files** (a backup, say) needs to run as root now.
+- **Other machines**: update their agents too, to make the files there private.
+
 ## 0.5.13-alpha
 
 ### Added

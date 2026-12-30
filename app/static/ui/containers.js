@@ -1,6 +1,7 @@
-// LabKeel dashboard — containers.js (5 of 20; index.html loads them in order).
-// The Containers page: the list grouped by app, its Filter menu, update badges, bulk and whole-app actions,
-// the side drawer, a container's logs, start/stop/restart/remove, and toast messages.
+// LabKeel dashboard — containers.js (5 of 21; index.html loads them in order).
+// The Containers page: its two sections (groups, and apps by themselves; groups.js keeps the groups), filters,
+// update badges, bulk and whole-group actions, the side drawer, a container's logs and details,
+// start/stop/restart/remove, and toast messages.
 "use strict";
 
 /* ---------- containers view ---------- */
@@ -24,76 +25,39 @@ function cMatches(c, f) {
           : c.state !== "running")
   );
 }
-// The Filter button: one menu in place of a row of buttons. It says what's chosen, and each choice says how many.
+// The filters above the list, each saying how many it would show. One that would show nothing isn't offered.
 const CFilter = {
   set(f) {
     cFilter = f;
-    this.render();
     CTable.fresh();
     renderContainers();
-    renderAllContainers();
   },
   render() {
-    const label = C_FILTERS.find(x => x[0] === cFilter)[1],
-      on = cFilter !== "all";
-    $("#c-filter").innerHTML =
-      `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M4.5 8h7M7 12h2"/></svg>` +
-      (on ? `Filter: <b>${label}</b>` : "Filter") +
-      `<span class="caret" aria-hidden="true">▾</span>`;
-    $("#c-filter").classList.toggle("on", on);
-    this.menu();
-  },
-  menu() {
-    const on = cFilter !== "all",
-      items = S.containers?.items || [],
-      own = $("#c-scope").value !== "all"; // the counts are this server's
-    $("#c-filter-menu").innerHTML =
-      C_FILTERS.map(
-        ([k, t]) =>
-          `<button type="button" role="menuitemradio" aria-checked="${k === cFilter}" data-cfilter="${k}"><span class="tick" aria-hidden="true">${k === cFilter ? "✓" : ""}</span><span>${t}</span>${own ? `<span class="n">${items.filter(c => cMatches(c, k)).length}</span>` : ""}</button>`,
-      ).join("") +
-      (on
-        ? `<hr><button type="button" role="menuitem" data-cfilter="all"><span class="tick"></span><span>Clear filter</span></button>`
-        : "");
-  },
-  toggle(open) {
-    const m = $("#c-filter-menu");
-    open = open ?? m.hidden;
-    if (open) this.menu(); // (only the list: redrawing the button would lose the click that opened it)
-    m.hidden = !open;
-    $("#c-filter").setAttribute("aria-expanded", String(open));
-    if (open) (m.querySelector('[aria-checked="true"]') || m.querySelector("button")).focus();
+    const items = S.containers?.items || [];
+    const html = C_FILTERS.map(([k, t]) => [k, t, items.filter(c => cMatches(c, k)).length])
+      .filter(([k, , n]) => n || k === "all" || k === cFilter || allServers())
+      .map(
+        ([k, t, n]) =>
+          `<button type="button" class="chip" data-cfilter="${k}" aria-pressed="${k === cFilter}">${t}${allServers() ? "" : ` <span class="n${k === "attention" ? " bad" : ""}">${n}</span>`}</button>`, // (the counts are this server's)
+      )
+      .join("");
+    const el = $("#c-chips");
+    if (el.dataset.was === html) return;
+    const had = el.contains(document.activeElement);
+    el.innerHTML = el.dataset.was = html;
+    if (had) $('[aria-pressed="true"]', el).focus();
   },
 };
-$("#c-filter").addEventListener("click", () => CFilter.toggle());
-$("#c-filter-menu").addEventListener("click", e => {
+$("#c-chips").addEventListener("click", e => {
   const b = e.target.closest("[data-cfilter]");
-  if (!b) return;
-  CFilter.toggle(false);
-  CFilter.set(b.dataset.cfilter);
-  $("#c-filter").focus();
-});
-$("#c-filter-menu").addEventListener("keydown", e => {
-  const items = $$("#c-filter-menu button"),
-    i = items.indexOf(document.activeElement);
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-    e.preventDefault();
-    items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
-  } else if (e.key === "Escape") {
-    e.stopPropagation();
-    CFilter.toggle(false);
-    $("#c-filter").focus();
-  }
-});
-document.addEventListener("click", e => {
-  if (!$("#c-filter-menu").hidden && !e.target.closest(".cmenu-wrap")) CFilter.toggle(false);
+  if (b) CFilter.set(b.dataset.cfilter);
 });
 $("#c-search").addEventListener("input", () => {
   CTable.fresh();
   renderContainers();
 });
 
-// The list itself: which apps are folded away (kept in this browser), and the moment of movement when what's
+// The list itself: which groups are folded away (kept in this browser), and the moment of movement when what's
 // shown changes (not on every refresh of the numbers).
 const CTable = {
   folded: new Set(
@@ -131,7 +95,7 @@ const CTable = {
   button() {
     const b = $("#c-fold"),
       all = this.keys.length > 1 && this.keys.every(k => this.folded.has(k));
-    b.hidden = this.keys.length < 2 || $("#c-scope").value === "all";
+    b.hidden = this.keys.length < 2;
     b.textContent = all ? "Expand all" : "Collapse all";
     b.dataset.to = all ? "open" : "shut";
   },
@@ -158,139 +122,249 @@ function portLinks(c) {
   );
 }
 
+// "All servers" chosen at the top: this one's containers, then what each of the others last reported
+const allServers = () => !ON && $("#c-scope").value === "all" && !!S.servers?.servers?.length;
+
+// The logos LabKeel comes with (static/logos), found by a container's name or image; its first letter if there's none
+const CTR_LOGOS = [
+  "audiobookshelf",
+  "home-assistant",
+  "immich",
+  "jellyfin",
+  "jellyseerr",
+  "minecraft-bedrock",
+  "navidrome",
+  "nextcloud",
+  "owncloud",
+  "paperless",
+  "pihole",
+  "plex",
+  "prowlarr",
+  "qbittorrent",
+  "radarr",
+  "sonarr",
+  "syncthing",
+  "uptime-kuma",
+  "vaultwarden",
+];
+function ctrLogo(c, cls = "sm") {
+  if (c.is_self) return `<span class="as-logo ${cls}" aria-hidden="true"><img src="/app-icon.png" alt=""></span>`;
+  const t = `${c.name} ${c.image || ""}`.toLowerCase(),
+    id = CTR_LOGOS.find(x => t.includes(x)) || (t.includes("minecraft") ? "minecraft-bedrock" : "");
+  return id
+    ? `<span class="as-logo ${cls}${DARK_LOGOS.includes(id) ? " light" : ""}" aria-hidden="true"><img src="/api/apps/logo/${id}" alt="" loading="lazy"></span>`
+    : `<span class="as-logo mono ${cls}" style="--h:${SvcView.hue(dname(c))}" aria-hidden="true">${esc((dname(c).trim()[0] || "?").toUpperCase())}</span>`;
+}
+const ctrCpu = c => (c.state === "running" && c.stats?.cpu != null ? `${c.stats.cpu.toFixed(1)}%` : "–"),
+  ctrMem = c => (c.state === "running" && c.stats?.mem != null ? fmtBytes(c.stats.mem, false) : "–");
+
+// How the rows are drawn. A row is a container; a group (see groups.js) is a heading that folds, with its rows inside.
+const CRow = {
+  // one container's buttons, or a whole group's. LabKeel's own are red, and it's never part of a group's.
+  acts(list, name, what) {
+    const mine = list.filter(c => !c.is_self),
+      self = !mine.length;
+    if (lookOnly() || list[0].far || (self && ON)) return "";
+    const on = (self ? list : mine).some(c => ["running", "restarting"].includes(c.state)),
+      off = mine.some(c => ["exited", "created", "dead"].includes(c.state)),
+      held = list.length === 1 && list[0].state === "paused";
+    const b = (act, label, icon) =>
+      `<button class="icon-btn c-act${self ? " danger" : ""}" type="button" ${what}="${act}" title="${label} ${esc(name)}" aria-label="${label} ${esc(name)}">${icon}</button>`;
+    return (
+      (held ? b("unpause", "Resume", ICON_START) : off ? b("start", "Start", ICON_START) : "") +
+      (on ? b("restart", "Restart", ICON_RESTART) + b("stop", "Stop", ICON_STOP) : "")
+    );
+  },
+  // said only when it isn't simply running
+  state(c) {
+    const s = cState(c);
+    if (s === "good") return "";
+    const text = c.state === "exited" ? (s === "bad" ? "Crashed" : "Stopped") : cStateText(c).replace("Running · ", "");
+    return `<span class="c-state ${s}">${esc(text[0].toUpperCase() + text.slice(1))}</span>`;
+  },
+  tick(attrs, label, on) {
+    return `<input type="checkbox" class="csel" ${attrs} aria-label="${esc(label)}"${on ? " checked" : ""}>`;
+  },
+  item(c, i) {
+    const st = c.stats || {},
+      run = c.state === "running",
+      name = esc(dname(c)),
+      tag = c.far ? "a" : "div",
+      bar = (pct, cls = "") => `<span class="bar"><i${cls} style="width:${Math.min(100, pct)}%"></i></span>`;
+    const link = c.far
+      ? `href="${esc(machineHref(c.far))}"`
+      : `tabindex="0" role="button" data-cid="${esc(c.id)}" aria-label="Open ${name}"`;
+    return `<${tag} class="crow item${run ? "" : " alt"}" style="--i:${Math.min(i, 24)}" ${link}>
+      <span class="cname">${allServers() ? "" : c.is_self ? `<span class="csel none"></span>` : this.tick(`data-sel="${esc(c.id)}"`, `Select ${dname(c)}`, CSel.has(c.id))}<span class="c-logo">${ctrLogo(c)}<span class="dot ${cState(c)}"></span></span><b>${name}</b>${cUpdate(c)?.status === "update" ? `<em class="upd">Update</em>` : ""}${this.state(c)}</span>
+      <span class="c-up">${run && c.uptime ? fmtDur(c.uptime) : "–"}</span>
+      <span class="metric">${ctrCpu(c)}${run ? bar(st.cpu || 0, ` class="cpu"`) : ""}</span>
+      <span class="metric">${ctrMem(c)}${run && st.mem_limit ? bar((st.mem / st.mem_limit) * 100) : ""}</span>
+      <span class="c-net">${run && st.net_rx_rate != null ? `<span class="key-rx">↓</span> ${fmtBits(st.net_rx_rate)}<br><span class="key-tx">↑</span> ${fmtBits(st.net_tx_rate)}` : "–"}</span>
+      <span class="ports">${c.far ? "" : portLinks(c)}</span>
+      <span class="c-acts">${this.acts([c], dname(c), "data-rowact")}</span></${tag}>`;
+  },
+  // every: all its containers. list: the ones the filter and the search leave
+  group(g, list, open, i) {
+    const name = esc(g.name),
+      up = g.every.filter(c => c.state === "running"),
+      sum = f => up.reduce((t, c) => t + (c.stats?.[f] || 0), 0),
+      mine = g.every.filter(c => !c.is_self);
+    return `<section class="cg${open ? "" : " folded"}" data-group="${esc(g.id)}">
+      <div class="crow cgroup"><span class="cname">${allServers() ? "" : this.tick(`data-all="${esc(g.id)}"`, `Select every container in ${g.name}`, mine.length && mine.every(c => CSel.has(c.id))).replace("csel", "csel cg-all")}<button class="cg-fold" type="button" aria-expanded="${open}" aria-label="${name}: show or hide its containers"><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg><b>${name}</b></button><span class="cg-count">${up.length} of ${g.every.length}<i> running</i></span>${Groups.can() ? `<button class="icon-btn cg-pen" type="button" data-gname title="Rename ${name}" aria-label="Rename the group ${name}">${ICON_PEN}</button>` : ""}</span>
+        <span class="c-up"></span><span class="metric">${up.length ? `${sum("cpu").toFixed(1)}%` : ""}</span><span class="metric">${up.length ? fmtBytes(sum("mem"), false) : ""}</span><span class="c-net"></span><span class="ports"></span>
+        <span class="c-acts">${this.acts(g.every, g.name, "data-gact")}</span></div>
+      <div class="cg-body"><div class="cg-in">${list.map((c, n) => this.item(c, i + n)).join("")}</div></div></section>`;
+  },
+};
+
+// One machine's containers as its two sections: Grouped, then Apps (each a container by itself)
+function containerSections(items, far) {
+  const q = $("#c-search").value.trim().toLowerCase(),
+    show = c =>
+      cMatches(c, cFilter) &&
+      (!q || `${dname(c)}\n${c.name}\n${c.image || ""}\n${c.project || ""}\n${Groups.name(Groups.of(c))}`.toLowerCase().includes(q)),
+    byName = (a, b) => dname(a).localeCompare(dname(b)),
+    { groups, apps } = far ? { groups: [], apps: items } : Groups.arrange(items);
+  let n = 0;
+  const shown = groups
+    .map(g => ({ g, list: g.every.filter(show).sort(byName) }))
+    .filter(x => x.list.length)
+    .sort((a, b) => a.g.name.localeCompare(b.g.name));
+  const alone = apps.filter(show).sort(byName);
+  if (!far) CTable.keys = shown.map(x => x.g.id);
+  const section = (title, ids, body, none) => {
+    ids = ids.filter(c => !c.is_self).map(c => c.id);
+    const all = ids.length && ids.every(id => CSel.has(id));
+    return `<section class="c-sec${none ? " c-none" : ""}" data-zone="${title}"><h2>${title}${title === "Grouped" ? `<span class="c-newgroup" data-newgroup>New group</span>` : ""}</h2><div class="ctable">${
+      none
+        ? `<div class="empty">Drop here to take it out of its group</div>`
+        : `<div class="crow head"><span class="cname">${allServers() ? "" : CRow.tick(`data-section="${title}"`, `Select everything in ${title}`, all)}Name</span><span class="c-up">Uptime</span><span>CPU</span><span>Memory</span><span class="c-net">Network</span><span class="ports">Ports</span><span class="c-acts"></span></div>${body}`
+    }</div></section>`;
+  };
+  if (!shown.length && !alone.length) return "";
+  return (
+    (shown.length
+      ? section(
+          "Grouped",
+          shown.flatMap(x => x.list),
+          shown
+            .map(({ g, list }) => {
+              const html = CRow.group(g, list, !!q || !CTable.folded.has(g.id), n); // a search looks inside folded groups too
+              n += list.length;
+              return html;
+            })
+            .join(""),
+        )
+      : "") +
+    (alone.length
+      ? section("Apps", alone, alone.map(c => CRow.item(c, n++)).join(""))
+      : far || allServers()
+        ? ""
+        : section("Apps", [], "", true)) // only seen while something is being dragged
+  );
+}
+
+// What needs looking at, above the list, with what to do about it
+function containerAlerts(items) {
+  if (cFilter !== "all" || $("#c-search").value || allServers()) return "";
+  return items
+    .filter(c => ["bad", "warn"].includes(cState(c)) && c.health !== "starting")
+    .map(c => {
+      const s = cState(c),
+        what = c.state === "exited" ? `Crashed (${c.exit_code})${c.restarts ? `, after ${c.restarts} restart${c.restarts === 1 ? "" : "s"}` : ""}` : cStateText(c);
+      const fix = c.state === "exited" ? ["start", "Start"] : c.state === "paused" ? ["unpause", "Resume"] : null;
+      return `<div class="sp-ban ${s}" data-cid="${esc(c.id)}"><svg class="tri ${s}" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path class="tri-b" d="M10 3 18 17H2Z"/><path class="tri-m" d="M10 8.2v4M10 14.7v.01"/></svg><div><b>${esc(dname(c))}</b><p>${esc(what)}</p></div><span class="toolbar"><button class="btn" type="button">See its log</button>${fix && !lookOnly() && !c.is_self ? `<button class="btn primary" type="button" data-rowact="${fix[0]}">${ICON_START} ${fix[1]}</button>` : ""}</span></div>`;
+    })
+    .join("");
+}
+
 function renderContainers() {
   const d = S.containers;
   if (!d || currentView !== "containers") return;
+  if (Drag.held) return (Drag.missed = true); // redrawing a row while it's held would drop it: see Drag.end
+  const all = allServers(),
+    items = d.items || [];
+  $("#c-scope").hidden = !!ON || !S.servers?.servers?.length;
   $("#c-error").innerHTML = d.error
     ? `<div class="banner bad">Can't reach Docker: ${esc(d.error)}. Check that /var/run/docker.sock is mounted into the dashboard container.</div>`
     : "";
-  const q = $("#c-search").value.trim().toLowerCase();
-  const items = (d.items || []).filter(
-    c =>
-      cMatches(c, cFilter) &&
-      (!q ||
-        dname(c).toLowerCase().includes(q) ||
-        c.name.toLowerCase().includes(q) ||
-        (c.image || "").toLowerCase().includes(q) ||
-        (c.project || "").toLowerCase().includes(q)),
-  );
-  if (!$("#c-filter").firstChild || !$("#c-filter-menu").hidden) CFilter.render();
+  if (all) CSel.clear(); // ticking is for one server at a time
+  CFilter.render();
   Updates.note();
-  if (!items.length) {
-    $("#c-table").innerHTML = `<div class="empty">${
-      !d.items?.length
+  $("#c-alerts").innerHTML = containerAlerts(items);
+  let html = containerSections(items);
+  if (all) {
+    const machine = (name, body, off) =>
+      `<h2 class="c-machine">${esc(name)}${off ? ` <span class="faint">not reporting, as last seen</span>` : ""}</h2>${body || `<p class="muted">No containers match.</p>`}`;
+    html =
+      machine(S.servers.this.name, html) +
+      S.servers.servers
+        .map(s => {
+          const theirs = (s.container_list || []).map(c => ({ ...c, far: s, stats: { cpu: c.cpu, mem: c.mem } }));
+          return machine(s.name, containerSections(theirs, true), s.state === "offline");
+        })
+        .join("");
+  }
+  const t = $("#c-table"),
+    at = t.contains(document.activeElement) && document.activeElement.getAttribute("aria-label");
+  t.classList.toggle("drag", Groups.can());
+  t.innerHTML =
+    html ||
+    `<div class="ctable"><div class="empty">${
+      !items.length
         ? "No containers found."
         : cFilter === "updates"
           ? S.updates?.last
             ? "Every container is on the newest image its tag points to."
             : "Not checked yet."
-          : "No containers match this filter."
-    }</div>`;
-    CTable.keys = [];
-    CTable.button();
-    return;
-  }
-  const groups = new Map();
-  for (const c of items) {
-    const k = c.project || "Standalone";
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(c);
-  }
-  const keys = [...groups.keys()].sort((a, b) => (a === "Standalone") - (b === "Standalone") || a.localeCompare(b));
-  CTable.keys = keys;
+          : "No containers match."
+    }</div></div>`;
+  // the keyboard keeps its place when the figures refresh
+  if (at) $$("[aria-label]", t).find(x => x.getAttribute("aria-label") === at)?.focus({ preventScroll: true });
+  if (!html) CTable.keys = [];
   CTable.button();
-  const viewer = lookOnly();
-  let html = `<div class="crow head"><span>Name</span><span>Status</span><span class="c-up">Uptime</span><span class="c-cpu">CPU</span><span class="c-mem">Memory</span><span class="c-net">Network</span><span class="c-ports">Ports</span></div>`;
-  let n = 0;
-  for (const k of keys) {
-    const list = groups.get(k).sort((a, b) => dname(a).localeCompare(dname(b)));
-    const up = list.filter(c => c.state === "running").length,
-      trouble = list.some(c => ["bad", "warn"].includes(cState(c))),
-      folded = !q && CTable.folded.has(k), // a search looks inside folded apps too
-      mine = list.filter(c => !c.is_self),
-      cpu = list.reduce((t, c) => t + (c.state === "running" ? c.stats?.cpu || 0 : 0), 0),
-      mem = list.reduce((t, c) => t + (c.state === "running" ? c.stats?.mem || 0 : 0), 0),
-      upd = list.filter(c => cUpdate(c)?.status === "update").length,
-      picked = mine.filter(c => CSel.has(c.id)).length;
-    const pill = trouble ? "warn" : up === list.length ? "good" : up ? "" : "off";
-    const act = (a, label, icon) =>
-      `<button class="btn small" type="button" data-gact="${a}" title="${label} every container in ${esc(k)}">${icon} ${label}</button>`;
-    const self = list.find(c => c.is_self && c.state === "running");
-    const selfBtn = (a, label, icon) =>
-      `<button class="btn small danger-fill" type="button" data-selfact="${a}" data-id="${esc(self.id)}" title="${label} the LabKeel dashboard itself">${icon} ${label}</button>`;
-    const acts = viewer
-      ? ""
-      : !mine.length
-        ? self && !ON // the app is LabKeel itself: its own buttons, in red
-          ? `<span class="cg-acts">${selfBtn("restart", "Restart", ICON_RESTART)}${selfBtn("stop", "Stop", ICON_STOP)}</span>`
-          : ""
-        : `<span class="cg-acts">${mine.some(c => c.state !== "running") ? act("start", "Start", ICON_START) : ""}${mine.some(c => c.state === "running") ? act("restart", "Restart", ICON_RESTART) + act("stop", "Stop", ICON_STOP) : ""}</span>`;
-    html += `<section class="cg${folded ? " folded" : ""}" data-group="${esc(k)}">
-      <div class="cgroup"><span class="cg-lead"><button class="cg-fold" type="button" aria-expanded="${!folded}" aria-label="${esc(k)}: show or hide its containers"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.5 8 6l-4 3.5"/></svg></button>
-        <input type="checkbox" class="csel cg-all" aria-label="Select every container in ${esc(k)}"${picked && picked === mine.length ? " checked" : ""}${mine.length ? "" : " disabled"}>
-        <b class="cg-name">${esc(k === "Standalone" ? "Standalone containers" : k)}</b>
-        <span class="cg-pill ${pill}"><i></i>${up} of ${list.length} running</span>${upd ? `<em class="upd">${upd} update${upd === 1 ? "" : "s"}</em>` : ""}
-        <span class="cg-sum">${up ? `CPU ${cpu.toFixed(1)}% · ${fmtBytes(mem, false)}` : ""}</span></span>
-        <span class="cg-num cg-cpu">${up ? `${cpu.toFixed(1)}%` : ""}</span><span class="cg-num cg-mem">${up ? fmtBytes(mem, false) : ""}</span>${acts}</div>
-      <div class="cg-body"><div class="cg-in">`;
-    for (const c of list) {
-      const st = c.stats || {},
-        run = c.state === "running",
-        cs = cState(c);
-      const memPct = st.mem_limit ? (st.mem / st.mem_limit) * 100 : 0;
-      html += `<div class="crow item${!run || cs !== "good" ? " alt" : ""}" style="--i:${Math.min(n++, 24)}" tabindex="0" role="button" data-cid="${esc(c.id)}" aria-label="Show logs for ${esc(dname(c))}">
-        <div class="cname"><input type="checkbox" class="csel" data-sel="${esc(c.id)}" aria-label="Select ${esc(dname(c))}"${CSel.has(c.id) ? " checked" : ""}><div class="cn"><b><span class="dot cdot ${cs}"></span>${esc(dname(c))}${cUpdate(c)?.status === "update" ? `<em class="upd" title="${esc(cUpdate(c).detail || "A newer image is out")}">Update</em>` : ""}</b><span>${c.display ? `${esc(c.name)} · ` : ""}${esc(c.image)}</span></div></div>
-        <div class="c-status"><span class="tag ${cState(c)}"><span class="dot ${cState(c)}"></span>${esc(cStateText(c))}</span>${c.restarts ? `<div class="faint fs-12">${c.restarts} restarts</div>` : ""}</div>
-        <div class="c-up muted">${run ? fmtDur(c.uptime) : "–"}</div>
-        <div class="metric c-cpu">${run ? `${(st.cpu ?? 0).toFixed(1)}%<span class="mlabel"> CPU</span><div class="bar"><i class="cpu" style="width:${Math.min(100, st.cpu || 0)}%"></i></div>` : `<span class="faint">–</span>`}</div>
-        <div class="metric c-mem">${run ? `${fmtBytes(st.mem, false)}<div class="bar"><i style="width:${Math.min(100, memPct)}%"></i></div>` : `<span class="faint">–</span>`}</div>
-        <div class="netcell c-net">${run && st.net_rx_rate != null ? `<span class="key-rx">↓</span> ${fmtBits(st.net_rx_rate)}<br><span class="key-tx">↑</span> ${fmtBits(st.net_tx_rate)}` : `<span class="faint">${run && c.network_mode === "host" ? "host" : "–"}</span>`}</div>
-        <div class="ports c-ports">${portLinks(c)}</div></div>`;
-    }
-    html += `</div></div></section>`;
-  }
-  $("#c-table").innerHTML = html;
   Bulk.render();
 }
-const cGroupList = el => {
-  const k = el.closest(".cg")?.dataset.group;
-  return (S.containers?.items || []).filter(c => (c.project || "Standalone") === k && !c.is_self);
-};
-$("#c-table").addEventListener("click", e => {
-  if (e.target.closest("a, input")) return;
-  const own = e.target.closest("[data-selfact]");
-  if (own) return containerAction(own.dataset.id, own.dataset.selfact);
-  const act = e.target.closest("[data-gact]");
-  if (act) {
-    const k = act.closest(".cg").dataset.group;
-    return Bulk.run(act.dataset.gact, cGroupList(act), k === "Standalone" ? "the standalone containers" : k);
-  }
-  const head = e.target.closest(".cgroup");
-  if (head) {
-    const g = head.closest(".cg");
-    return CTable.fold(g.dataset.group, !g.classList.contains("folded"));
-  }
+
+function openContainer(e) {
   const r = e.target.closest("[data-cid]");
-  if (r) Logs.open(r.dataset.cid);
+  if (!r) return;
+  const act = e.target.closest("[data-rowact]");
+  if (act) containerAction(r.dataset.cid, act.dataset.rowact);
+  else if (!e.target.closest("a, input")) Logs.open(r.dataset.cid);
+}
+$("#c-alerts").addEventListener("click", openContainer);
+$("#c-table").addEventListener("click", e => {
+  const head = e.target.closest(".cgroup");
+  if (!head) return openContainer(e);
+  if (e.target.closest("input")) return;
+  const g = head.closest(".cg"),
+    id = g.dataset.group,
+    act = e.target.closest("[data-gact]");
+  if (e.target.closest("[data-gname]")) return Groups.rename(id);
+  if (!act) return CTable.fold(id, !g.classList.contains("folded"));
+  const every = Groups.members(id),
+    mine = every.filter(c => !c.is_self);
+  if (every.length === 1) return containerAction(every[0].id, act.dataset.gact);
+  Bulk.run(act.dataset.gact, mine, Groups.name(id));
 });
 $("#c-table").addEventListener("keydown", e => {
-  if (e.target.closest("input")) return;
-  const r = e.target.closest("[data-cid]");
-  if (r && (e.key === "Enter" || e.key === " ")) {
-    e.preventDefault();
-    Logs.open(r.dataset.cid);
-  }
+  if (!e.target.matches("[data-cid]") || (e.key !== "Enter" && e.key !== " ")) return;
+  e.preventDefault();
+  Logs.open(e.target.dataset.cid);
 });
 $("#c-table").addEventListener("change", e => {
   const box = e.target.closest(".csel");
   if (!box) return;
-  if (box.classList.contains("cg-all")) {
-    for (const c of cGroupList(box)) box.checked ? CSel.add(c.id) : CSel.delete(c.id);
-    return renderContainers();
-  }
-  if (box.checked) CSel.add(box.dataset.sel);
-  else CSel.delete(box.dataset.sel);
-  Bulk.render();
+  const { sel, all, section } = box.dataset,
+    // a section's box ticks what's on show in it
+    ids = sel
+      ? [sel]
+      : all
+        ? Groups.members(all).filter(c => !c.is_self).map(c => c.id)
+        : $$("[data-sel]", box.closest(".c-sec")).map(x => x.dataset.sel);
+  for (const id of ids) box.checked ? CSel.add(id) : CSel.delete(id);
+  renderContainers();
 });
 
 // Newer images (see updates.py): a badge on each container that's behind, the Updates filter, a note under the
@@ -333,12 +407,13 @@ const Updates = {
         : `Pull it with <code>docker pull ${esc(c.image)}</code>, then re-create the container with the same settings.`;
     const button =
       c.project && c.service && !lookOnly()
-        ? `<button class="btn primary" type="button" data-ctr-update="${esc(c.name)}">Update now</button>`
+        ? `<button class="btn primary small" type="button" data-ctr-update="${esc(c.name)}">Update now</button>`
         : "";
+    if (button)
+      return `<div class="upd-bar"><b>Update ready</b><details><summary>By hand</summary>${how}</details>${button}</div>`;
     return (
-      `<div class="banner info upd-banner"><div><b>${u.pulled ? "A newer image is downloaded" : "A newer image is out"}</b> for <code>${esc(c.image)}</code>.` +
-      `${button ? " LabKeel can update it, and puts the old one back if the new one doesn't start." : `<br>${how}`}` +
-      `${button ? `<details><summary>Or by hand</summary>${how}</details>` : ""}</div>${button}</div>`
+      `<div class="banner info upd-banner"><div><b>${u.pulled ? "A newer image is downloaded" : "A newer image is out"}</b> for ` +
+      `<code>${esc(c.image)}</code>.<br>${how}</div></div>`
     );
   },
   async check() {
@@ -426,7 +501,7 @@ const Bulk = {
       const bar = $("#c-bulk");
       bar.dataset.busy = "1";
       $$("button", bar).forEach(b => (b.disabled = true));
-      $$("#c-table [data-gact]").forEach(b => (b.disabled = true));
+      $$("#c-table .c-act").forEach(b => (b.disabled = true));
       try {
         const r = await apiSend("/api/containers/bulk", {
           action,
@@ -488,7 +563,7 @@ const Drawer = {
     $("#drawer-sub").innerHTML = sub || "";
     $("#drawer-actions").innerHTML = actionsHtml + `<button class="btn" type="button" data-close>Close</button>`;
     $("#drawer-body").innerHTML = bodyHtml || "";
-    $("#drawer-note").innerHTML = "";
+    for (const x of ["note", "logo", "pen", "top"]) $(`#drawer-${x}`).innerHTML = "";
     $("#drawer").hidden = false;
     $("#scrim").classList.remove("hidden");
     $("#drawer [data-close]").focus();
@@ -530,7 +605,7 @@ document.addEventListener("keydown", e => {
   }
 });
 
-// A container's log in the drawer, shown as a terminal: dark whatever the theme, errors and warnings picked out,
+// A container in the drawer: its figures, then its log or its details. The log is shown as a terminal: dark whatever the theme, errors and warnings picked out,
 // matches of your search marked, and new lines followed every 3 s while Live is on.
 const LOG_BAD = /\b(error|err|fatal|panic|exception|traceback|fail(ed|ure)?|crit(ical)?)\b/i,
   LOG_WARN = /\b(warn(ing)?|deprecated|timeout|timed out|retry(ing)?)\b/i;
@@ -547,15 +622,15 @@ const Logs = {
     this.text = "";
     this.shown = null;
     const tb = (id, label, icon, pressed) =>
-      `<button class="tbtn" type="button" id="${id}"${pressed == null ? "" : ` aria-pressed="${pressed}"`}>${icon}<span>${label}</span></button>`;
+      `<button class="tbtn" type="button" id="${id}" title="${label}"${pressed == null ? "" : ` aria-pressed="${pressed}"`}>${icon}<span>${label}</span></button>`;
     const ic = d =>
       `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
     Drawer.open(
       dname(c),
       "",
-      `<span class="toolbar" id="lg-ctl"></span>
-       <button class="btn" type="button" id="lg-rename">${ICON_PEN} Rename</button>`,
-      `<div class="term">
+      `<span class="toolbar" id="lg-open"></span><span class="toolbar" id="lg-ctl"></span>`,
+      `<div class="ct-info" id="ct-info" hidden></div>
+       <div class="term" id="ct-log">
          <div class="term-bar">
            <input class="input" id="lg-q" type="search" placeholder="Search the log" aria-label="Search the log">
            <select class="input" id="lg-since" aria-label="From"><option value="">All of it</option><option value="900">Last 15 minutes</option><option value="3600">Last hour</option><option value="86400">Last day</option></select>
@@ -578,12 +653,19 @@ const Logs = {
         clearTimeout(this.qTimer);
       },
     );
-    $("#lg-rename").addEventListener("click", () =>
-      Rename.open("containers", c.name, c.display, async shown => {
-        $("#drawer-title").textContent = shown;
-        await loadContainers();
-      }),
-    );
+    $("#drawer-top").innerHTML =
+      `<div class="ct-figs" id="ct-figs"></div><div class="sp-tabs" role="group" aria-label="Show"><button type="button" data-ctab="log" aria-pressed="true">Log</button><button type="button" data-ctab="info" aria-pressed="false">Details</button></div>`;
+    $("#drawer-logo").innerHTML = ctrLogo(c, "");
+    if (!lookOnly()) {
+      $("#drawer-pen").innerHTML =
+        `<button class="icon-btn" type="button" id="lg-rename" title="Rename" aria-label="Rename">${ICON_PEN}</button>`;
+      $("#lg-rename").addEventListener("click", () =>
+        Rename.open("containers", c.name, c.display, async shown => {
+          $("#drawer-title").textContent = shown;
+          await loadContainers();
+        }),
+      );
+    }
     this.renderCtl();
     $("#lg-ctl").addEventListener("click", e => {
       const b = e.target.closest("[data-act]");
@@ -626,9 +708,62 @@ const Logs = {
     this.load(true);
     this.follow(true);
   },
+  tab(t) {
+    for (const b of $$("#drawer-top [data-ctab]")) b.setAttribute("aria-pressed", String(b.dataset.ctab === t));
+    $("#ct-info").hidden = t !== "info";
+    $("#ct-log").hidden = t !== "log";
+    const body = $("#drawer-body");
+    body.scrollTop = t === "log" ? body.scrollHeight : 0;
+  },
+  // its figures, and what's under Details
+  facts(c) {
+    const put = (el, html) => {
+      if (el.dataset.was !== html) el.innerHTML = el.dataset.was = html; // (only when it changes: you may be copying from it)
+    };
+    const st = c.stats || {},
+      run = c.state === "running",
+      fig = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`,
+      li = (k, v) => `<div class="li"><span class="k">${k}</span><span class="v">${v}</span></div>`,
+      mono = x => `<span class="mono">${esc(x)}</span>`;
+    put(
+      $("#ct-figs"),
+      fig("CPU", ctrCpu(c)) +
+        fig("Memory", ctrMem(c)) +
+        fig(
+          "Network",
+          run && st.net_rx_rate != null
+            ? `<span class="nt"><span><span class="key-rx">↓</span> ${fmtBits(st.net_rx_rate)}</span> <span><span class="key-tx">↑</span> ${fmtBits(st.net_tx_rate)}</span></span>`
+            : "–",
+        ) +
+        fig("Up for", run && c.uptime ? fmtDur(c.uptime) : "–"),
+    );
+    const info = $("#ct-info");
+    if (!info.contains(document.activeElement))
+      put(
+        info,
+        `<div class="list">` +
+          (Groups.can() ? li("Group", Groups.select(c)) : "") +
+          li("Container", mono(c.name)) +
+          li("Compose project", esc(c.project || "None")) +
+          li("Image", mono(c.image || "")) +
+          li("Ports", `<span class="ports">${portLinks(c)}</span>`) +
+          li("Folders", (c.mounts || []).map(mono).join("<br>") || "None") +
+          li("Restarts", fmtNum(c.restarts || 0)) +
+          li("ID", mono(c.id)) +
+          `</div>`,
+      );
+    // its web page: the first port it publishes, unless that's known not to be one (a database, SSH, DNS, Minecraft)
+    const web = (c.ports || []).find(p => p.host && /\/tcp$/.test(p.container) && !/^(22|53|1883|3306|5432|6379|25565|27017)\//.test(p.container));
+    put(
+      $("#lg-open"),
+      web && run
+        ? `<a class="btn" target="_blank" rel="noopener" href="http://${esc(OnMachine.host())}:${String(web.host).replace(/\D/g, "")}">Open</a>`
+        : "",
+    );
+  },
   renderCtl() {
     const ctl = $("#lg-ctl");
-    if (!ctl) return;
+    if (!ctl || $("#drawer").hidden) return;
     const items = S.containers.items || [];
     let c = items.find(x => x.id === this.cid);
     if (!c) {
@@ -640,8 +775,8 @@ const Logs = {
     }
     const run = c.state === "running" || c.state === "restarting";
     $("#drawer-sub").innerHTML =
-      `<span class="tag ${cState(c)}"><span class="dot ${cState(c)}"></span>${esc(cStateText(c))}</span>` +
-      `${run && c.uptime ? ` for ${fmtDur(c.uptime)}` : ""} · ${esc(c.name)} · ${esc(c.id)}`;
+      `<span class="tag ${cState(c)}"><span class="dot ${cState(c)}"></span>${esc(cState(c) === "bad" && c.state === "exited" ? `Crashed (${c.exit_code})` : cStateText(c))}</span>`;
+    this.facts(c);
     const note = Updates.banner(c); // only rewritten when it changes, so it can be selected and copied
     if ($("#drawer-note").innerHTML !== note) $("#drawer-note").innerHTML = note;
     if (ctl.dataset.busy) return;
@@ -744,10 +879,15 @@ const Logs = {
       pre.textContent = `Couldn't load logs: ${e.message}`;
       pre.classList.add("empty");
     }
-    if (scroll || atBottom) body.scrollTop = body.scrollHeight;
+    if ((scroll || atBottom) && !$("#ct-log").hidden) body.scrollTop = body.scrollHeight;
     this.renderCtl();
   },
 };
+
+$("#drawer-top").addEventListener("click", e => {
+  const b = e.target.closest("[data-ctab]");
+  if (b) Logs.tab(b.dataset.ctab);
+});
 
 const ICON_RESTART = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>`;
 const ICON_STOP = `<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg>`;

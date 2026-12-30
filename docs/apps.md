@@ -62,6 +62,25 @@ More about the choices:
 Folders it refuses: system folders (`/etc`, `/usr`, `/var/lib/docker` and the like), `/` and a whole top-level
 folder such as `/tank` (choose `/tank/media` instead), and anything with `..` in it.
 
+## Passwords you type
+
+A password or code you type while adding an app (Pi-hole's web page password, Plex's claim code) goes in a file called
+`.env` beside the compose file, readable only by root. It isn't in the compose file, and the check before you install
+doesn't show it. Adding the app again later uses the password you type then.
+
+A compose file you paste in yourself can hold passwords, so it's saved readable only by root as well.
+
+**Pi-hole added before 0.5.14** has its password in `compose.yaml`, which anyone with an account on the machine can read.
+LabKeel doesn't rewrite files behind your back, so either make the file private:
+
+```sh
+sudo chmod 600 /srv/labkeel/apps/pi-hole/compose.yaml
+sudo sh -c 'chmod 600 /srv/labkeel/apps/pi-hole/compose.yaml.old 2>/dev/null || true'
+```
+
+or remove Pi-hole on the Apps page (its settings are kept) and add it again, which moves the password to `.env`. If other
+people have accounts on the machine, choose a new password while you're there.
+
 ## Nextcloud
 
 Adding Nextcloud brings everything it needs, already connected, so its first page asks only for the admin's name

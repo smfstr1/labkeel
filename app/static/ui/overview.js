@@ -1,4 +1,4 @@
-// LabKeel dashboard — overview.js (3 of 20; index.html loads them in order).
+// LabKeel dashboard — overview.js (3 of 21; index.html loads them in order).
 // The Overview page: the live tiles, sparklines, attention list, busiest programs, GPUs, power, and the
 // history charts (drawn as SVG).
 "use strict";
@@ -145,7 +145,8 @@ function dname(c) {
 function cState(c) {
   if (c.state === "running") return c.health === "unhealthy" ? "bad" : c.health === "starting" ? "warn" : "good";
   if (c.state === "restarting" || c.state === "paused") return "warn";
-  if (c.state === "exited" && c.exit_code !== 0) return "bad";
+  // 143 is how a container that was asked to stop ends; one stopped from LabKeel can end with any code
+  if (c.state === "exited" && ![0, 143].includes(c.exit_code) && !c.on_purpose) return "bad";
   return "";
 }
 function cStateText(c) {

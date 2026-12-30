@@ -127,7 +127,7 @@ def problems(f, text):
         return [] if ok else ["It should be one JSON object, in { }."]
     copy = _beside(f["path"], "check")
     try:
-        w = selfupdate.host(["sh", "-c", 'cat > "$1"', "sh", copy], 15, input=text)
+        w = selfupdate.host(["sh", "-c", 'rm -f -- "$1" && umask 077 && cat > "$1"', "sh", copy], 15, input=text)  # it can hold passwords
         if w.returncode != 0:
             return [f"Couldn't write a copy to check: {selfupdate._err(w)[0]}"]
         r = selfupdate.host(_compose(f, copy) + ["config", "--services"], 30)
@@ -158,13 +158,15 @@ def _write(f, text):
     if f["on"] == "here":
         p = Path(f["path"])
         new = p.with_name(f".{p.name}.labkeel-new")
-        new.write_text(text)
-        if p.exists():
-            os.chmod(new, p.stat().st_mode & 0o7777)
+        new.unlink(missing_ok=True)
+        with os.fdopen(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as out:
+            out.write(text)
+        os.chmod(new, p.stat().st_mode & 0o7777 if p.exists() else 0o644)
         os.replace(new, p)
         return
     new = _beside(f["path"], "new")
-    r = selfupdate.host(["sh", "-c", 'cat > "$1" && chown --reference="$2" "$1" && chmod --reference="$2" "$1" '
+    # private until it has the old file's owner and permissions
+    r = selfupdate.host(["sh", "-c", 'rm -f -- "$1" && umask 077 && cat > "$1" && chown --reference="$2" "$1" && chmod --reference="$2" "$1" '
                                      '&& mv -f -- "$1" "$2"', "sh", new, f["path"]], 20, input=text)
     if r.returncode != 0:
         selfupdate.host(["rm", "-f", "--", new], 10)

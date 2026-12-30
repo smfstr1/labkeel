@@ -20,6 +20,7 @@ upkeep.py      settings, scheduled restarts, alerts, Docker clean-up and the act
 metrics.py     GPU and power readings, and the history behind the Overview charts.
 power.py       the hardware found here, and what each part draws: measured, or estimated.
 containers.py  Docker containers: the list, their figures, logs, and start, stop, pause and remove.
+groups.py      the Containers page's groups: which apps are listed together (data/groups.json).
 updates.py     whether a newer image is out for each container (asks the registries).
 ctrupdate.py   updating a container to its newest image, with a way back if it doesn't start.
 selfupdate.py  LabKeel updating itself, from Settings.
@@ -56,7 +57,7 @@ is open and slow right down when nobody is looking.
 Everything the dashboard remembers is in the data folder (LABKEEL_DATA_DIR, /data in the container):
 settings.json, state.json, labkeel.db (activity log and update checks, see db.py), overrides.json (names you've given things),
 drivecare.json, zfs.json, trash.json, moves.json, uploads.json, passkeys.json, revoked.json,
-pins.json, map.json, thumbs/ (small copies of pictures), session.key, history.db (charts), app-icon.png and tls/ (certificates).
+pins.json, map.json, groups.json, thumbs/ (small copies of pictures), session.key, history.db (charts), app-icon.png and tls/ (certificates).
 """
 import asyncio
 import gzip
@@ -93,6 +94,8 @@ async def lifespan(_app):
     tasks, which are cancelled cleanly when LabKeel stops."""
     for fn in (system_sampler, containers.poller, smart_poller):
         threading.Thread(target=fn, daemon=True, name=fn.__name__).start()
+    upkeep.lock_down()
+    passkeys.settle()
     upkeep.start()
     metrics.start()
     drivecare.start()
@@ -560,7 +563,7 @@ def assets(name: str):
 @app.exception_handler(StarletteHTTPException)
 async def http_exc(request: Request, exc: StarletteHTTPException):
     """Errors come back as {"error": "..."} JSON. An unknown page address goes to the dashboard instead."""
-    path = request.url.path
+    path = request.scope["path"]  # (request.url is put together from the Host header too)
     # an unknown page address (e.g. /files instead of /#files) goes to the dashboard rather than an error
     if exc.status_code == 404 and request.method == "GET" and not path.startswith(("/api/", "/assets/", "/ui/")):
         return RedirectResponse("/", status_code=303)
@@ -603,6 +606,8 @@ _hidden_part, _is_private, _writable, private_paths, safe_path = (browse._hidden
 _svc_cache, api_services, app_links, check_service, find_container = (services._svc_cache, services.api_services, services.app_links,
                                                                        services.check_service, services.find_container)
 app.include_router(system.router)
+import groups  # noqa: E402  (which apps the Containers page lists together)
+app.include_router(groups.router)
 app.include_router(storage.router)
 app.include_router(browse.router)
 import thumbs  # noqa: E402  (small copies of pictures, and pinned folders)

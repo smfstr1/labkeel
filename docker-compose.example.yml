@@ -65,6 +65,11 @@ services:
       # remove any copy the visitor sends. Names with a LabKeel account get that account's role; others need
       # listing here ("*" lets everyone the proxy signs in view):
       # - LABKEEL_PROXY_USER_HEADER=Remote-User
+      # Needed with it: a long random value (openssl rand -hex 32) that the proxy sends in the X-LabKeel-Proxy-Secret
+      # header, to prove the name came from it. For Caddy, inside reverse_proxy:
+      #   header_up X-LabKeel-Proxy-Secret "<the same value>"
+      # (docs/guide.md, "Letting your proxy sign people in", has a whole example)
+      # - LABKEEL_PROXY_SECRET=
       # - LABKEEL_PROXY_ADMINS=alice
       # - LABKEEL_PROXY_VIEWERS=*
       #

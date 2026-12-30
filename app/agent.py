@@ -30,6 +30,7 @@ import base64
 import hashlib
 import http.client
 import json
+import os
 import socket
 import ssl
 import sys
@@ -212,8 +213,9 @@ def load():
 def save(state):
     DATA.mkdir(parents=True, exist_ok=True)
     tmp = STATE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(state))
-    tmp.chmod(0o600)
+    tmp.unlink(missing_ok=True)
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:  # the token's never readable by others
+        f.write(json.dumps(state))
     tmp.replace(STATE)
 
 
@@ -333,7 +335,9 @@ def _start_readings():
     import machine
     import main
     import metrics
+    import upkeep
     import zfsmgr
+    upkeep.lock_down()
     for fn in (main.system_sampler, containers.poller, main.smart_poller, _look_for_updates):
         threading.Thread(target=fn, daemon=True, name=fn.__name__).start()
     metrics.start()

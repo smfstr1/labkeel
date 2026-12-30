@@ -1,4 +1,4 @@
-// LabKeel dashboard — servers.js (10 of 20; index.html loads them in order).
+// LabKeel dashboard — servers.js (11 of 21; index.html loads them in order).
 // Several servers: one server's page (the Servers page itself is map.js), the switcher behind the host name, adding a server,
 // and the Containers page's "All servers". Other machines report in through LabKeel's agent (app/servers.py).
 "use strict";
@@ -92,7 +92,7 @@ function renderServers() {
   $("#host-switch").hidden = !others.length && !admin;
   renderSrvMenu();
   OnMachine.render();
-  if (currentView === "containers") renderAllContainers();
+  if (currentView === "containers") renderContainers();
   ServerMap.render();
 }
 
@@ -270,7 +270,7 @@ function filesSection(d, r) {
         : `<p class="muted">None yet. Mount folders under /browse in its agent.local.yml (copy agent.local.example.yml there), for example <span class="mono">/mnt/tank/media:/browse/media</span>, then start its agent with it.</p>`
     }<p class="faint fs-13 m-0 mt-8">${state}</p></section>`;
 }
-function ctrRow(c, server) {
+function ctrRow(c) {
   const st =
     c.state === "running"
       ? c.health === "unhealthy"
@@ -283,7 +283,7 @@ function ctrRow(c, server) {
     c.state === "running"
       ? `Up ${c.uptime ? fmtDur(c.uptime) : ""}${c.health === "unhealthy" ? " · unhealthy" : ""}`
       : `${c.state || ""}${c.state === "exited" ? ` (${c.exit_code})` : ""}`;
-  return `<tr><td><span class="dot ${st}"></span> ${esc(c.name)}</td>${server ? `<td><span class="srv-tag">${esc(server)}</span></td>` : `<td class="hide-sm faint">${esc(c.image || "")}</td>`}
+  return `<tr><td><span class="dot ${st}"></span> ${esc(c.name)}</td><td class="hide-sm faint">${esc(c.image || "")}</td>
     <td class="muted">${esc(status)}</td><td class="num">${c.cpu != null ? `${c.cpu.toFixed(1)}%` : ""}</td><td class="num">${c.mem != null ? fmtBytes(c.mem) : ""}</td></tr>`;
 }
 $("#sv-rename").addEventListener("click", () => {
@@ -321,50 +321,10 @@ $("#sv-remove").addEventListener("click", async () => {
   }
 });
 
-// ---------- Containers → All servers
-function renderAllContainers() {
-  const all = !ON && $("#c-scope").value === "all" && S.servers?.servers?.length;
-  $("#c-scope").hidden = ON || !S.servers?.servers?.length;
-  $("#c-table").hidden = !!all;
-  $("#c-all").hidden = !all;
-  $("#c-bulk").classList.toggle("hidden", !!all || $("#c-bulk").classList.contains("hidden"));
-  if (!all) return;
-  const q = ($("#c-search").value || "").toLowerCase();
-  const own = (S.containers?.items || []).map(c => ({ ...c, cpu: c.stats?.cpu, mem: c.stats?.mem }));
-  const groups = [
-    [S.servers.this.name, own],
-    ...S.servers.servers.map(s => [s.name, Array.isArray(s.container_list) ? s.container_list : [], s]),
-  ];
-  // the same filters as this server's list (Updates only knows about this server's images)
-  const keep = c => {
-    const running = c.state === "running",
-      trouble =
-        c.state === "restarting" ||
-        c.health === "unhealthy" ||
-        (c.state === "exited" && ![0, 143].includes(c.exit_code));
-    if (cFilter === "running") return running;
-    if (cFilter === "stopped") return !running;
-    if (cFilter === "attention") return trouble;
-    if (cFilter === "updates") return c.stats !== undefined && cUpdate(c)?.status === "update";
-    return true;
-  };
-  $("#c-all").innerHTML =
-    `<div class="table-scroll"><table class="srv-table"><thead><tr><th>Name</th><th>Server</th><th>Status</th><th class="num">CPU</th><th class="num">Memory</th></tr></thead><tbody>${groups
-      .map(([name, cs, s]) => {
-        const shown = cs
-          .filter(c => keep(c) && (!q || (c.name + " " + (c.image || "")).toLowerCase().includes(q)))
-          .sort((a, b) => a.name.localeCompare(b.name));
-        const head = `<tr class="grp"><td colspan="5">${esc(name)} · ${shown.length}${s && s.state === "offline" ? " · not reporting, as last seen" : ""}</td></tr>`;
-        return head + shown.map(c => ctrRow(c, name)).join("");
-      })
-      .join("")}</tbody></table></div>`;
-}
+// ---------- Containers → All servers (drawn by renderContainers)
 $("#c-scope").addEventListener("change", () => {
-  renderAllContainers();
+  renderContainers();
   loadServers().catch(() => {});
-});
-$("#c-search").addEventListener("input", () => {
-  if ($("#c-scope").value === "all") renderAllContainers();
 });
 
 // ---------- adding a server

@@ -1,4 +1,4 @@
-// LabKeel dashboard — map.js (12 of 20; index.html loads them in order).
+// LabKeel dashboard — map.js (13 of 21; index.html loads them in order).
 // The map on the Servers page: every machine LabKeel knows, how they're connected, and the clusters around them.
 // Settings → Servers map changes how it looks (servermap.py keeps that, for everyone who signs in).
 "use strict";

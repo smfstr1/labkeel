@@ -1,4 +1,4 @@
-// LabKeel dashboard — zfs.js (7 of 20; index.html loads them in order).
+// LabKeel dashboard — zfs.js (8 of 21; index.html loads them in order).
 // A pool's side of the Storage page and everything ZFS: datasets, snapshots, upkeep, choosing drives, and making,
 // importing and disbanding pools.
 "use strict";

@@ -6,7 +6,7 @@ Everything LabKeel does, page by page, and how it keeps the machine safe while d
 LabKeel is one container that shows your server at a glance and lets you look after it:
 
 - **Overview**: a "needs attention" list at the top (failed drives, rebuilds, crashed containers, services down, updates waiting for a restart), live CPU (per thread, temperature, load), memory, GPU and network, then a History section (last hour, day, week or month) charting the server's power use and GPU load, plus service, container, storage and drive summaries. **Customise** chooses which cards show, and in what order. Select the CPU or memory card to see the busiest programs and which container each belongs to, or the GPU card for each GPU's power state, memory and the programs using it.
-- **Containers**: every container grouped by Compose project, with status, health, uptime, CPU, memory, network and published ports (clickable). Select one to read, search or follow its logs, or to restart, stop, start, pause or remove it; tick several to act on them all at once. Each app's heading folds its containers away, ticks them all, and has Start, Restart and Stop for the whole app. The **Filter** button narrows the list to running, stopped, needing attention or with updates. The log opens as a terminal with errors picked out, and can be searched, held still, copied or downloaded. Restart and stop ask first and warn if players are connected. A container with a newer image out gets an **Update** badge, and one started by Docker Compose can be updated from the dashboard, with the old image put back if the new one doesn't start ([updates.md](updates.md)). Containers you stop here don't trigger crash or service-down alerts. The dashboard can restart itself but won't stop itself.
+- **Containers**: every container, with its logo, state, uptime, CPU, memory, network and published ports (clickable), in two sections: **Grouped** for groups, and **Apps** for those by themselves. A Compose project with two or more containers starts as a group; [make your own](#groups-of-containers) by dragging. Anything that has crashed is at the top, with a Start button. The filters narrow the list to running, stopped, needing attention or with updates. Each row has Start, Restart and Stop, and so does each group for everything in it (on a phone, tick it and use the bar that appears); tick several to act on them all at once. Select a container for its figures, a link to its web page, its details, and its log: a terminal with errors picked out, which can be searched, held still, copied or downloaded. Restart and stop ask first and warn if players are connected. A container with a newer image out gets an **Update** badge, and one started by Docker Compose can be updated from the dashboard, with the old image put back if the new one doesn't start ([updates.md](updates.md)). Containers you stop here aren't shown as crashed, and don't trigger crash or service-down alerts.
 - **Storage**: your pools and drives in a list, and everything about the one you choose beside it (on a phone, on its own screen). Select a pool to open or close its drives. A **red triangle** means a drive has failed and needs replacing; an **amber** one means a warning, such as bad sectors, heat or a pool that's nearly full. A drive's page shows its temperature, wear, age, serial number and what's on it, with its full SMART readings underneath, and lets you rename or test it. A drive ZFS can't see any more stays in the list, with its name, serial and slot, so you know which one to pull. **+** makes, imports or adds to a pool, replaces a drive, or looks for new ones (see [Pools](#pools)). **Filesystems and cache** is at the foot of the list.
 - **Files**: your folders as a list or as pictures, with thumbnails, a preview beside the list, a full-screen photo viewer, pinned folders, downloads and folder sizes; in folders mounted read-write, uploads, new folders, renaming, moving, editing text and a 30-day Bin
   With other machines joined, each is a group in the tree with its own folders, and **Two panes** puts any two folders side by side, on any machines, to copy and move between them ([servers.md](servers.md#files-on-your-other-machines)).
@@ -168,13 +168,61 @@ It opens without any sign-in only if you set `LABKEEL_ALLOW_NO_SIGN_IN: "1"` and
 
 - After 5 wrong passwords from one address within 15 minutes, sign-in from that address pauses for 15 minutes, and you get an alert if alerts are set up. Each try is counted the moment it arrives, so sending many at once doesn't get extra guesses. If 100 wrong passwords arrive from all addresses together within 15 minutes, every sign-in pauses for a while (a `docker compose restart` clears it).
 - Settings → Security has **Sign out** and **Sign out everywhere**. Signing out ends that session on the server too, so a copy of its cookie stops working at once. Sign out everywhere replaces the key that signs sessions, so every existing session stops working. Changing an account's password signs that account out everywhere else.
-- **Behind Caddy or another proxy**, set `LABKEEL_TRUSTED_PROXY: "127.0.0.1"` (the proxy's address). LabKeel then believes the proxy about each visitor's real address (for the wrong-password pause) and about their connection being HTTPS (without which it won't sign anyone in). Forwarded headers from anywhere else are ignored, so nobody can fake them.
+- **Behind Caddy or another proxy**, set `LABKEEL_TRUSTED_PROXY: "127.0.0.1"` (the proxy's address). LabKeel then believes the proxy about each visitor's real address (for the wrong-password pause) and about their connection being HTTPS (without which it won't sign anyone in). Forwarded headers from any other address are ignored. The address is all it checks for these two, so any program that can connect from it (with `127.0.0.1`, anything on this machine, or in a container on its network) can claim to be another visitor, or to have used HTTPS. That gets round the 5-tries pause (not the limit of 100 from everywhere) but signs nobody in. If the proxy is on another machine or has an address of its own, give exactly that address.
 
-If `docker-compose.yml` holds `LABKEEL_ADMIN_PASSWORD_HASH`, keep it readable only by you: `chmod 600 docker-compose.yml`.
+If `docker-compose.yml` holds `LABKEEL_ADMIN_PASSWORD_HASH` or `LABKEEL_PROXY_SECRET`, keep it readable only by you: `chmod 600 docker-compose.yml`.
+
+### Letting your proxy sign people in
+
+If Authelia, Authentik, oauth2-proxy or similar already signs people in at your proxy, LabKeel can take the user name from
+it. As that name alone decides who someone is, LabKeel only believes it from a request that comes from your proxy's address
+**and** carries a secret only the proxy and LabKeel know.
+
+1. Make a secret: `openssl rand -hex 32`.
+2. In LabKeel's `docker-compose.yml`, then `docker compose up -d`:
+
+   ```yaml
+      - LABKEEL_HTTPS=off
+      - LABKEEL_LISTEN_ADDRESS=127.0.0.1
+      - LABKEEL_TRUSTED_PROXY=127.0.0.1
+      - LABKEEL_PROXY_USER_HEADER=Remote-User
+      - LABKEEL_PROXY_SECRET=<the secret>
+      - LABKEEL_PROXY_ADMINS=alice
+   ```
+
+3. Have the proxy send it in `X-LabKeel-Proxy-Secret`. With Caddy and Authelia, for example (`route` keeps the steps in
+   this order, so a `Remote-User` sent by a visitor is always thrown away first):
+
+   ```
+   labkeel.example.com {
+       route {
+           request_header -Remote-User
+           forward_auth 127.0.0.1:9091 {
+               uri /api/authz/forward-auth
+               copy_headers Remote-User
+           }
+           reverse_proxy 127.0.0.1:8787 {
+               header_up X-LabKeel-Proxy-Secret "<the secret>"
+           }
+       }
+   }
+   ```
+
+   With nginx, beside your `auth_request` lines: `proxy_set_header X-LabKeel-Proxy-Secret "<the secret>";` and
+   `proxy_set_header Remote-User $user;` (whatever variable your sign-in sets).
+
+Keep the proxy's configuration readable only by root too: whoever reads the secret can sign in as anyone, from the
+proxy's address. To change it, change it in both places. If it isn't working, Settings → Security and LabKeel's log say why.
+
+Names that are only in `LABKEEL_PROXY_ADMINS`, with no LabKeel account, have no LabKeel password, so they aren't asked for
+it again before big changes: the proxy's sign-in is the only check. Give someone a LabKeel account of the same name if you
+want them asked.
 
 ### Passkeys
 
 Settings → Security adds a passkey (Face ID, Touch ID, Windows Hello, an Android phone or a security key). Then the sign-in page has **Sign in with a passkey**, and the "enter your password" prompt for big changes has **Use a passkey**. The password keeps working as well. Passkeys only work over HTTPS at a name, not an IP address, and belong to the address they were made on: add them while using `https://<machine>.<tailnet>.ts.net:8787`. Only their public keys are stored (`./data/passkeys.json`). Adding or removing one asks for the password, and failed passkey attempts count towards the same 5-tries pause.
+
+When an admin sets a new password for someone, or you use `accounts.py passwd`, that account's passkeys are removed as well, so one added by an intruder stops working. Changing your own password keeps your passkeys: look through the list afterwards, and remove any you don't know. The same goes after changing `LABKEEL_ADMIN_PASSWORD_HASH` in `docker-compose.yml`.
 
 ### Phone app
 
@@ -209,6 +257,20 @@ The dashboard also hides its own folder: its `docker-compose.yml` can hold the a
 ZFS snapshot folders (`.zfs`) can't be browsed: they hold old copies of everything, including the dashboard's own folder. Each file is checked again after it's opened, so swapping a folder for a link at just the wrong moment can't lead the browser somewhere hidden. If Docker can't be asked which folders are the dashboard's own, the file browser closes for a moment rather than guessing.
 
 Under Storage → Filesystems and cache, ZFS datasets share the pool's space, so the pool's root and datasets using under 1 GB are left out of Filesystems. Use the eye button on any row to choose for yourself; your choices are saved.
+
+## Groups of containers
+
+On the Containers page (admins):
+
+- **Into a group:** drag the app onto it. **Out of one:** drag it to the Apps section.
+- **A new group:** drag one app onto another, or onto **New group**, which appears while you drag, and give it a name.
+- **Several at once:** tick them, then drag any one of them.
+- **On a phone or tablet:** hold a row for a moment, then drag. On a computer, Esc cancels a drag.
+- **Without dragging:** select the container, then **Details → Group**.
+
+**Undo** puts back what you just moved, and the pen beside a group's name renames it. A group is there until it's empty.
+
+This only changes where LabKeel lists an app. Its container keeps running and its compose file isn't touched. A group's own buttons act on whatever is in it at the time. Everyone who signs in sees the same groups; they're kept in `data/groups.json`. Another machine keeps its own, and needs LabKeel 0.5.15 for it.
 
 ## How it reads the host
 
@@ -260,6 +322,7 @@ Every Python file starts with a description of what it does, and each function s
 | `app/configfiles.py` | Settings → Advanced: compose files and `config.json`, checked before saving, the old ones kept, and applied. |
 | `install.sh` | Makes your own `docker-compose.yml` and `config.json` from the examples, starts LabKeel, and shows where to finish setting up. |
 | `app/servers.py` | The Servers page: join codes, the agents' reports, and alerts about other machines. |
+| `app/groups.py` | The Containers page's groups: which apps are listed together. |
 | `app/servermap.py` | How the map on the Servers page looks: symbols, figures, colours and places. |
 | `app/graphs.py` | How the Overview's graphs look, for each person. |
 | `app/clusters.py` | Groups of servers and Docker Swarm. |
@@ -281,9 +344,10 @@ Everything LabKeel remembers is in `./data`: `settings.json`, `state.json` (sche
 `labkeel.db` (the activity log and update checks), `overrides.json` (names you've given things),
 `drivecare.json`, `zfs.json`, `trash.json`, `moves.json`, `uploads.json`, `passkeys.json`, `revoked.json`,
 `apps.json` (apps added from the Apps page), `servers.json` (your other machines, with their tokens hashed),
-`map.json` (how the Servers map looks), `xfers.json` (recent copies between machines),
+`map.json` (how the Servers map looks), `groups.json` (the Containers page's groups), `xfers.json` (recent copies between machines),
 `pins.json` (each account's pinned folders), `thumbs/` (small copies of pictures),
-`session.key`, `history.db` (the charts), your home-screen icon and `tls/`.
+`session.key`, `history.db` (the charts), your home-screen icon and `tls/`. The `.json` files, `labkeel.db` and the
+keys are readable only by the account LabKeel runs as (root, in its container).
 
 Only Python packages that the code imports are in `requirements.txt`, each with a note saying what it's
 for; the `Dockerfile` adds `smartctl` and `nsenter` from Debian's packages.

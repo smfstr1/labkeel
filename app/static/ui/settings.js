@@ -1,4 +1,4 @@
-// LabKeel dashboard — settings.js (17 of 20; index.html loads them in order).
+// LabKeel dashboard — settings.js (18 of 21; index.html loads them in order).
 // The Settings page: the form and saving, security, the activity log, signing out, and LabKeel updating
 // itself.
 "use strict";
@@ -245,11 +245,15 @@ const Settings = {
     $("#sec-accounts").hidden = !d.auth;
     const rows = [conn, auth];
     if (d.proxy?.on)
-      rows.push([
-        "good",
-        "Sign-in through your proxy",
-        `Your reverse proxy signs people in and passes their name in <span class="mono">${esc(d.proxy.header)}</span>. Only requests from <span class="mono">LABKEEL_TRUSTED_PROXY</span> are believed.`,
-      ]);
+      rows.push(
+        d.proxy.problem
+          ? ["bad", "Sign-in through your proxy isn't working", esc(d.proxy.problem)]
+          : [
+              "good",
+              "Sign-in through your proxy",
+              `Your reverse proxy signs people in and passes their name in <span class="mono">${esc(d.proxy.header)}</span>. It's only believed from <span class="mono">LABKEEL_TRUSTED_PROXY</span>, with the proxy's secret.`,
+            ],
+      );
     if (d.hsts)
       rows.push([
         "good",

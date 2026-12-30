@@ -1,4 +1,4 @@
-// LabKeel dashboard — core.js (2 of 20; index.html loads them in order).
+// LabKeel dashboard — core.js (2 of 21; index.html loads them in order).
 // The basics everything else uses: $ and esc, api(), number and date formatting, the page state (S), the
 // theme, routing between pages (#overview, #files:...), polling and the loaders that fetch each kind of data.
 //
@@ -35,7 +35,7 @@ const esc = s =>
 const ON = /^[0-9a-f]{12}$/.exec(new URLSearchParams(location.search).get("on") || "")?.[0] || null;
 const ON_VIEWS = ["overview", "containers", "storage", "pool"]; // the pages that follow it. The rest are this LabKeel's own
 const ON_PATHS =
-  /^\/api\/(?=(system|attention|history|processes|gpu|network|containers|updates|storage|drives|drivecare|pools|zfs|names|filesystems|shutdown)([/?]|$))/;
+  /^\/api\/(?=(system|attention|history|processes|gpu|network|containers|updates|storage|drives|drivecare|pools|zfs|names|groups|filesystems|shutdown)([/?]|$))/;
 const onUrl = path => (ON ? path.replace(ON_PATHS, `/api/on/${ON}/`) : path);
 // Only looking: a view-only account, or a machine that doesn't allow changes from here
 const lookOnly = () => ["viewer", "looking"].some(c => document.body.classList.contains(c));

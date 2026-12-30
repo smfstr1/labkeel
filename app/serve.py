@@ -188,6 +188,10 @@ def _warn_if_open():
         print("WARNING: HTTPS is off (LABKEEL_HTTPS=off) and no LABKEEL_TRUSTED_PROXY is set, so LabKeel will refuse every "
               "sign-in: it only signs people in over HTTPS. Remove LABKEEL_HTTPS=off, or set LABKEEL_TRUSTED_PROXY to your "
               "HTTPS reverse proxy's address.", flush=True)
+    problem = security.proxy_problem()
+    if problem:
+        print("WARNING: sign-in through your proxy (LABKEEL_PROXY_USER_HEADER) is on, but nobody can use it: " + problem
+              + " Signing in with a LabKeel password still works.", flush=True)
     if security.enabled():
         return
     if security.open_ok():

@@ -490,7 +490,8 @@ Since Docker now comes from Docker's own repository, that keeps you on the lates
 | "Emulate Docker CLI using podman", or "Error while fetching server API version" | That's Podman or an old Compose, not Docker. Install Docker as in [step 1](#1-get-the-essentials). |
 | "This connection isn't encrypted" | LabKeel only signs people in over HTTPS. Use the `https://` address, remove `LABKEEL_HTTPS=off`, or behind a reverse proxy set `LABKEEL_TRUSTED_PROXY`. |
 | Lost the set-up code | Run `sh install.sh` or `docker logs labkeel` again, or `docker compose restart` for a fresh one. |
-| Forgot your password | `docker exec -it labkeel python accounts.py passwd <your name>` |
+| Forgot your password | `docker exec -it labkeel python accounts.py passwd <your name>` (this removes your passkeys too: add them again afterwards) |
+| Your proxy stopped signing you in | Since 0.5.14 it has to send a secret: see [Letting your proxy sign people in](docs/guide.md#letting-your-proxy-sign-people-in). |
 | "Too many wrong passwords" | Wait 15 minutes, or `docker compose restart`. |
 | Drive health is empty | Normal inside a virtual machine: VMs don't share their drives' health with guests. |
 | Something else | `docker logs labkeel` usually says what's wrong. If not, open an issue on GitHub. |
