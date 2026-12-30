@@ -84,7 +84,7 @@ const Setup = {
         "Power use",
         "What each part draws now, worked out from the hardware found. There's nothing to fill in.",
         `<div class="list">${powerParts(this.data.power)}</div>
-      <p class="st-note">Add your electricity price in <a href="#settings:server">Settings → Restarts and power</a> to see what it costs.</p>`,
+      <p class="st-note">Add your electricity price in <a href="#settings:server">Settings → Power</a> to see what it costs.</p>`,
       )
     );
   },

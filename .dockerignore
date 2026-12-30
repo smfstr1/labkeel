@@ -7,9 +7,17 @@ tests
 data
 config
 certs
+agent-data
+agent.local.yml
+*.yml.bak
+*.yaml.bak
+.*.labkeel-new
 docker-compose.yml
 .env
 .ruff_cache
 docs
+images
 *.md
 !README.md
+dev
+.venv

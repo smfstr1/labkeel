@@ -1,5 +1,5 @@
 """
-How the Overview's graphs look (Settings → Overview graphs): the style, colour and dial of each tile, and how the
+How the Overview's graphs look (Settings → Graphs): the style, colour and dial of each tile, and how the
 history charts are drawn.
 
 Everyone has their own, viewers included, kept with their account so it follows them to every device. An admin can

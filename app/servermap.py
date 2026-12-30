@@ -12,6 +12,7 @@ import math
 import re
 import sys
 import threading
+import time
 
 from fastapi import APIRouter, Body, HTTPException
 
@@ -112,6 +113,18 @@ def load():
         return clean({})
 
 
+_noted = {}             # who changed the map lately, and when
+
+
+def _note():
+    """The map saves each change by itself, so an afternoon of arranging is one line in the activity log for each
+    person every 10 minutes, not one for every nudge. Call with the lock held."""
+    who = (sys.modules["security"].ACTOR.get() or {}).get("user")
+    if time.time() - _noted.get(who, 0) > 600:
+        _noted[who] = time.time()
+        U().log("settings", "Changed the map on the Servers page")
+
+
 @router.get("/api/map")
 def api_map():
     return load()
@@ -123,5 +136,5 @@ def api_map_save(body: dict = Body(...)):
     with _lock:
         if new != load():
             U()._write("map.json", new)
-            U().log("settings", "Changed the map on the Servers page")
+            _note()
     return new

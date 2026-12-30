@@ -297,7 +297,7 @@ may do (files, ZFS, restarts, apps, clusters) on the set-up page in a minute.
 Now carry on from [step 6](#6-open-it-and-create-your-account), on your laptop or phone: your server needs no
 screen or browser of its own. Steps 3 to 5 are the same thing by hand. The one choice the installer doesn't ask
 about is which folders the Files page shows: the example shares `/srv/media`. To change that, edit the
-`/browse/` lines described in step 3, in **Settings → Configuration files** (if you said yes) or with `nano`.
+`/browse/` lines described in step 3, in **Settings → Advanced** (if you said yes) or with `nano`.
 
 Running it again is safe: it keeps your files and shows where LabKeel is.
 
@@ -335,7 +335,7 @@ up in the Files page:
 | `LABKEEL_ALLOW_RESTART` | restart and shut down the machine |
 | `LABKEEL_ALLOW_APP_INSTALLS` | add apps from its catalogue, such as Jellyfin or Immich ([docs/apps.md](docs/apps.md)) |
 | `LABKEEL_ALLOW_CLUSTER_CHANGES` | start, join and change a Docker Swarm, such as draining a machine or scaling a service ([docs/clusters.md](docs/clusters.md)) |
-| `LABKEEL_ALLOW_CONFIG_CHANGES` | change this file, `config.json` and each app's compose file in **Settings → Configuration files** |
+| `LABKEEL_ALLOW_CONFIG_CHANGES` | change this file, `config.json` and each app's compose file in **Settings → Advanced** |
 
 Not sure? Leave them at `0`. You can watch everything without them, and switch them on later: on the set-up
 page (step 6) or here. The last one lets the browser change this whole file, so set it only if you'd rather do
@@ -424,7 +424,7 @@ Click your name at the bottom of the sidebar to open **Account**. From there you
   files. The only settings they get are how the dashboard looks to them. Perfect for the family member who just
   wants to know if Plex is down.
 
-Admins can also add a **passkey** in **Settings → Security and sign-in**, to sign in with Face ID, Touch ID,
+Admins can also add a **passkey** in **Settings → Security**, to sign in with Face ID, Touch ID,
 Windows Hello or a phone instead of typing a password.
 
 ---
@@ -444,7 +444,7 @@ side. [docs/servers.md](docs/servers.md) has the details.
 
 ## Keeping it up to date
 
-The easy way: **Settings → LabKeel → Check for an update**, then **Install update**. LabKeel shows what's
+The easy way: **Settings → General → Check for an update**, then **Install update**. LabKeel shows what's
 new, asks for your password, pulls the new version, rebuilds itself and restarts. It's away for a minute or
 two. If anything goes wrong, the old version keeps running and Settings shows what happened.
 
@@ -460,7 +460,7 @@ docker compose up -d --build
 
 Your accounts, settings and history stay put. Your `docker-compose.yml` is yours too, so `git pull` leaves it
 alone. After the button's update, LabKeel adds any new settings to it (switched off) and gives old names their
-new ones, keeping your values and a copy of the old file. After an update by hand, **Settings → LabKeel** offers
+new ones, keeping your values and a copy of the old file. After an update by hand, **Settings → General** offers
 the same. See [docs/updates.md](docs/updates.md).
 
 **Other machines' agents** update on their own machine, in its `labkeel-agent` folder:

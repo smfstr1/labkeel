@@ -234,7 +234,7 @@ def _self_test(j):
 
 def _parse_smart(j, limits=None):
     """One drive's smartctl JSON, reduced to what the page shows, with a verdict (good, warn or bad) and the
-    reasons for it. `limits` are the temperature and wear thresholds from Settings → Drive care."""
+    reasons for it. `limits` are the temperature and wear thresholds from Settings → Drives."""
     lim = {**DRIVE_LIMITS, **(limits or {})}
     dev = j.get("device") or {}
     d = {

@@ -243,7 +243,7 @@ api("/api/passkeys")
   .catch(() => {});
 
 /* ---------- home-screen icon ---------- */
-// Settings → Phone app: any picture you choose is cropped to a square and made into a 512 px PNG here,
+// Settings → Security: any picture you choose is cropped to a square and made into a 512 px PNG here,
 // in the browser, before it's sent (the server only accepts a square PNG)
 const AppIcon = {
   async load() {

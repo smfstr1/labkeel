@@ -44,7 +44,7 @@ password.
 LabKeel makes no outgoing connections of its own except these:
 
 - **Image registries** (Docker Hub, GHCR and the like), to check for container updates: anonymous, HTTPS only,
-  never with a password. Turn it off in Settings → Container updates. See [docs/updates.md](docs/updates.md).
+  never with a password. Turn it off in Settings → Containers. See [docs/updates.md](docs/updates.md).
 - **Where LabKeel came from**, to check for a new version of itself: `git fetch` from the repository you cloned
   (as the folder's owner, with their own git sign-in), or the registry of the image you run.
 - **Your alert address** (ntfy or Discord), when you've set one.

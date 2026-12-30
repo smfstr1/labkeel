@@ -1,5 +1,5 @@
 """
-Settings → Configuration files: LabKeel's own docker-compose.yml, config.json, and the compose file of each app
+Settings → Advanced: LabKeel's own docker-compose.yml, config.json, and the compose file of each app
 added on the Apps page, read and changed in the browser. The set-up page's switches are changed here too.
 
 Admins can read them. Changing them is off unless LABKEEL_ALLOW_CONFIG_CHANGES=1, because a compose file can

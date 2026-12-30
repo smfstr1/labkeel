@@ -1,6 +1,6 @@
 // LabKeel dashboard — graphs.js (4 of 20; index.html loads them in order).
 // How the Overview's tiles draw their readings: lines, columns, level bars, gauges, rev counters, VU meters or just the
-// number. Settings → Overview graphs chooses (graphs.py keeps each person's choice with their account).
+// number. Settings → Graphs chooses (graphs.py keeps each person's choice with their account).
 "use strict";
 
 // What can be chosen. The keys are the ones graphs.py knows.
@@ -374,7 +374,7 @@ const Graphs = (() => {
   };
 })();
 
-/* ---------- Settings → Overview graphs ---------- */
+/* ---------- Settings → Graphs ---------- */
 // Whole sets to start from: [name, note, the same change for every tile, or one for each]
 const GRAPH_SETS = {
   usual: ["Lines", "As LabKeel has always been", {}],
@@ -420,7 +420,7 @@ const GRAPH_THUMBS = (() => {
 })();
 const GraphSettings = {
   draft: null,
-  dirty: false,
+  dirty: false, // a change that's still being saved
   toStart: false, // the draft is the starting look: saving forgets your own instead of keeping a copy
   on: "cpu", // the tile being changed, or "*" for all of them
   copy: o => JSON.parse(JSON.stringify(o)),
@@ -451,6 +451,8 @@ const GraphSettings = {
     this.toStart = toStart;
     this.dirty = true;
     this.render();
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.save(), 400); // several quick choices are one save
   },
   // a new reading: move the needles, leave everything else alone
   refresh() {
@@ -544,10 +546,7 @@ const GraphSettings = {
       seg = (what, label, list) =>
         `<div class="seg" role="radiogroup" aria-label="${label}">${list.map(([v, t]) => `<button type="button" role="radio" aria-checked="${same(what) === v}" aria-pressed="${same(what) === v}" ${attrs(what, v)}>${t}</button>`).join("")}</div>`,
       has = (...l) => ids.some(id => l.includes(Graphs.styleOf(id, d.tiles[id]))),
-      onOff = [
-        [true, "On"],
-        [false, "Off"],
-      ];
+      flip = (what, label) => onOff(label, same(what), attrs(what, !same(what)));
     $("#gs-rows").innerHTML =
       (has("line", "columns", "level", "modern", "rev", "vu")
         ? row(
@@ -586,13 +585,17 @@ const GraphSettings = {
           )
         : "") +
       (has("level", "modern", "rev") && !bar
-        ? row("Highest mark", "Marks the highest in the last five minutes.", seg("peak", "Highest mark", onOff))
+        ? row(
+            "Mark the highest",
+            "A small marker at the highest of the last five minutes.",
+            flip("peak", "Mark the highest"),
+          )
         : "") +
       (has("level", "modern", "rev", "vu", "number") && !bar
         ? row(
-            "Line underneath",
-            "A small line of the last five minutes as well.",
-            seg("trend", "Line underneath", onOff),
+            "Show a line underneath",
+            "The last five minutes as a small line, as well.",
+            flip("trend", "Show a line underneath"),
           )
         : "");
     $$("#gs-hist button").forEach(b => {
@@ -602,10 +605,9 @@ const GraphSettings = {
     const start = JSON.stringify(S.graphs.start);
     $("#gs-reset").disabled = JSON.stringify(d) === start && (!S.graphs.own || this.toStart);
     $("#gs-start").disabled = this.dirty || JSON.stringify(S.graphs.look) === start;
-    $("#gs-savebar").hidden = !this.dirty;
     if (key)
       $$("#view-settings [data-page=graphs] button[data-gs]")
-        .find(x => x.dataset.gs === key[0] && x.dataset.v === key[1])
+        .find(x => x.dataset.gs === key[0] && (x.dataset.v === key[1] || x.getAttribute("role") === "switch"))
         ?.focus({ preventScroll: true });
   },
   thumb: k =>
@@ -625,30 +627,35 @@ const GraphSettings = {
     }
     this.change(what, what === "red" ? Number(v) : ["peak", "trend"].includes(what) ? v === "true" : v);
   },
-  async send(button, path, body, method, done) {
-    button.disabled = true;
+  // Saves the draft. Anything chosen while it's on its way is kept, and saved next.
+  async save() {
+    clearTimeout(this.timer);
+    if (this.saving || !this.dirty) return;
+    const was = { look: this.copy(S.graphs.look), own: S.graphs.own },
+      sent = JSON.stringify(this.draft),
+      start = this.toStart;
+    this.saving = true;
+    let ok = true;
     try {
-      S.graphs = await apiSend(path, body, method);
-      this.dirty = this.toStart = false;
-      this.draft = this.copy(S.graphs.look);
-      toast(done, "good");
+      S.graphs = start
+        ? await apiSend("/api/graphs/reset", {}, "POST")
+        : await apiSend("/api/graphs", this.draft, "PUT");
+      toast("Saved. Your graphs look like this on every device you sign in to", "good", {
+        label: "Undo",
+        run: () => {
+          this.draft = this.copy(was.look);
+          this.touched(!was.own);
+        },
+      });
     } catch (e) {
-      if (!e.cancelled && e.message !== "Signed out") toast(e.message, "bad");
+      ok = false;
+      if (e.message !== "Signed out") toast(`Not saved: ${e.message}`, "bad");
     }
-    button.disabled = false;
+    this.saving = false;
+    if (ok && JSON.stringify(this.draft) !== sent) return this.save();
+    this.dirty = this.toStart = false;
+    this.draft = this.copy(S.graphs.look);
     this.render();
-  },
-  save() {
-    const b = $("#gs-save");
-    return this.toStart
-      ? this.send(b, "/api/graphs/reset", {}, "POST", "Back to the starting graphs")
-      : this.send(
-          b,
-          "/api/graphs",
-          this.draft,
-          "PUT",
-          "Saved. Your graphs look like this on every device you sign in to",
-        );
   },
 };
 $$("[data-page=graphs]").forEach(el => {
@@ -665,23 +672,19 @@ $$("[data-page=graphs]").forEach(el => {
     GraphSettings.act(b.dataset.gs, b.dataset.v);
   });
 });
-$("#gs-save").addEventListener("click", () => GraphSettings.save());
-$("#gs-discard").addEventListener("click", () => {
-  GraphSettings.dirty = GraphSettings.toStart = false;
-  GraphSettings.draft = GraphSettings.copy(S.graphs.look);
-  GraphSettings.render();
-});
 $("#gs-reset").addEventListener("click", () => {
   GraphSettings.draft = GraphSettings.copy(S.graphs.start);
   GraphSettings.touched(true);
 });
-$("#gs-start").addEventListener("click", e =>
-  GraphSettings.send(
-    e.currentTarget,
-    "/api/graphs/start",
-    S.graphs.look,
-    "PUT",
-    "Saved. People who haven't chosen their own graphs see these",
-  ),
-);
+$("#gs-start").addEventListener("click", async e => {
+  const b = e.currentTarget;
+  b.disabled = true;
+  try {
+    S.graphs = await apiSend("/api/graphs/start", S.graphs.look, "PUT");
+    toast("Saved. People who haven't chosen their own graphs see these", "good");
+  } catch (err) {
+    if (!err.cancelled && err.message !== "Signed out") toast(err.message, "bad");
+  }
+  GraphSettings.render();
+});
 new ResizeObserver(() => GraphSettings.refresh()).observe($("#gs-preview"));

@@ -159,3 +159,8 @@ function fmtTipTime(range, t, step) {
   const span = `${fmtClock(t)}–${fmtClock(t + step)}`;
   return range === "day" ? span : `${fmtWeekDay(t)}, ${span}`;
 }
+
+// An on/off switch that's a button, for choices kept outside Settings' form. `attrs` says what pressing it does.
+// on === undefined: some of what it changes is on and some off.
+const onOff = (label, on, attrs) =>
+  `<button type="button" class="switch s-sw sw-btn" role="switch" aria-checked="${!!on}" aria-label="${label}" ${attrs}><span class="s-on">${on === undefined ? "Some" : on ? "On" : "Off"}</span><span class="switch-ui" aria-hidden="true"></span></button>`;

@@ -47,9 +47,9 @@ DEFAULTS = {
                   "nvme_hot": 70, "hdd_hot": 55, "wear_warn": 70, "wear_bad": 90, "scrub_days": 35,
                   "selftest": False, "selftest_weekday": 6, "selftest_time": "03:00", "selftest_long_monthly": True},
 }
-REFRESH_CHOICES = (300, 400, 500, 1000, 2000, 5000)  # the live refresh rates Settings → Display offers (ms)
+REFRESH_CHOICES = (300, 400, 500, 1000, 2000, 5000)  # the live refresh rates Settings → General offers (ms)
 UPDATE_HOURS = (1, 3, 6, 12, 24)
-OVERVIEW_TILES = ("cpu", "mem", "gpu", "ctr", "net", "power", "storage")  # the tiles the Overview can show                     # how often Settings → Container updates can check
+OVERVIEW_TILES = ("cpu", "mem", "gpu", "ctr", "net", "power", "storage")  # the tiles the Overview can show                     # how often Settings → Containers can check
 
 
 def M():
@@ -139,7 +139,7 @@ def setting(section, key, default=None):
 
 
 def log(kind, text):
-    """Add a line to the activity log (Settings → Activity), in the database (see db.py). `kind` sets its colour
+    """Add a line to the activity log (Settings → Advanced), in the database (see db.py). `kind` sets its colour
     on the page and says what it's about: alert, error, boot, slow, gap, settings, files, zfs, drive, container,
     restart, cleanup, update. Done during a request, it also records who did it and from where.
 
@@ -275,7 +275,7 @@ def who_is_busy(r, notes=None, fresh=True):
             if notes is not None:
                 why = getattr(e, "reason", e)
                 notes.append("Plex refused the saved token, so LabKeel can't see who's watching. Paste a new one in "
-                             "Settings → Restarts and power, or untick waiting for Plex." if getattr(e, "code", None) in (401, 403)
+                             "Settings → Power, or turn off waiting for Plex." if getattr(e, "code", None) in (401, 403)
                              else f"Couldn't check Plex: {why}")
     if load_settings()["drivecare"].get("hold_restarts", True):
         try:
@@ -832,6 +832,24 @@ def _public(s):
     return s
 
 
+def _view(s):
+    """What the Settings page is sent: the settings, LabKeel's own values (for "Put back"), and how things stand."""
+    return {"settings": _public(s), "defaults": _public(DEFAULTS), "status": _status(s)}
+
+
+def _alert_changes(a, b):
+    """What changed in the alerts, for the activity log: which were turned on or off, by name, since the page now
+    saves each one by itself. The address isn't written down: a webhook's address is as good as its password."""
+    out = [f"turned alerts about {ALERT_NAMES[k]} {'on' if b[k] else 'off'}" for k in ALERT_SWITCHES if a[k] != b[k]]
+    if a["url"] != b["url"]:
+        out.append("changed where alerts are sent" if b["url"] else "stopped sending alerts anywhere")
+    if any(a[k] != b[k] for k in ("disk_threshold", "pool_threshold", "slow_secs")):
+        out.append("changed an alert's limit")
+    if any(a[k] != b[k] for k in ("quiet", "quiet_start", "quiet_end")):
+        out.append(f"quiet hours {b['quiet_start']} to {b['quiet_end']}" if b["quiet"] else "turned quiet hours off")
+    return out
+
+
 def _status(s):
     """For Settings: the time zone, next restart and clean-up, what's keeping the server busy, waiting updates,
     open alerts and quiet hours."""
@@ -865,11 +883,14 @@ def _status(s):
 def api_get_settings():
     """Settings and their status, for the Settings page."""
     s = load_settings()
-    return {"settings": _public(s), "status": _status(s)}
+    return _view(s)
 
 
 ALERT_SWITCHES = ("drives", "pools", "disk_space", "pool_space", "containers", "services", "restarts", "slow", "updates",
                   "servers")
+ALERT_NAMES = {"drives": "drives", "pools": "pools with a problem", "disk_space": "full disks", "pool_space": "full pools",
+               "containers": "containers", "services": "services", "restarts": "restarts", "slow": "slowing down",
+               "updates": "container updates", "servers": "other servers"}
 
 
 def weakens(cur, new):
@@ -919,7 +940,7 @@ def api_put_settings(request: Request, body: dict = Body(...)):
                     "monthly": f"on the first {WEEKDAYS[r['weekday']]} of each month"}[r["frequency"]]
             changes.append(f"scheduled restarts {when} at {r['time']}")
     if new["alerts"] != cur["alerts"]:
-        changes.append("updated alerts")
+        changes += _alert_changes(cur["alerts"], new["alerts"])
     if new["cleanup"] != cur["cleanup"]:
         changes.append(f"weekly Docker clean-up {'on' if new['cleanup']['enabled'] else 'off'}")
     if new["plex"] != cur["plex"]:
@@ -941,7 +962,7 @@ def api_put_settings(request: Request, body: dict = Body(...)):
             M()._smart_event.set()  # re-judge the drives with the new limits
     if changes:
         log("settings", "Settings changed: " + "; ".join(changes))
-    return {"settings": _public(new), "status": _status(new)}
+    return _view(new)
 
 
 @router.post("/api/restart")

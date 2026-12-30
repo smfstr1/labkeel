@@ -4,6 +4,12 @@ docker-compose.yml
 config/
 data/
 certs/
+agent-data/
+agent.local.yml
+*.yml.bak
+*.yaml.bak
+.*.labkeel-new
+.*.labkeel-check
 
 # Python
 __pycache__/
@@ -12,3 +18,6 @@ __pycache__/
 .ruff_cache/
 .venv/
 venv/
+
+# The development copy (dev.sh)
+dev/

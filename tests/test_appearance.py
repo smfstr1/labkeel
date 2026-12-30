@@ -124,6 +124,12 @@ def test_a_pools_datasets_and_snapshots_read_in_full_on_a_phone():
         assert rule in phone, rule
 
 
+def test_power_breakdown_is_closed_until_asked_for():
+    html, ov = (UI / "index.html").read_text(), (UI / "ui" / "overview.js").read_text()
+    assert '<details class="pw-more" id="pw-more" hidden>' in html and 'id="pw-none" hidden' in html
+    assert 'if ($("#pw-more").open) renderPowerParts(p);' in ov
+
+
 def test_overview_cards_and_wording():
     html, ov = (UI / "index.html").read_text(), (UI / "ui" / "overview.js").read_text()
     assert 'data-tile="net" data-open="net"' in html and "NetView.open()" in ov      # Network opens its traffic history

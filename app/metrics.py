@@ -154,7 +154,7 @@ power = {"available": None, "total": None, "measured": None, "parts": []}  # the
 
 
 def _settings():
-    """Settings → Power use: the electricity price and its currency."""
+    """Settings → Power: the electricity price and its currency."""
     try:
         return U()._settings_now().get("power", {})
     except Exception:

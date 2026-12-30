@@ -56,7 +56,7 @@ The agent needs no open port on the other machine: it only connects out, to the 
   reporting, the page says so at the top, and **Get it back** has steps to follow.
 - **A machine's page**: its figures, every container, filesystems, ZFS pools and drive health.
 - **Containers → All servers**: every container on every machine in one list.
-- **Alerts**: **Settings → Alerts → Another server you've added stops reporting, or has a problem** sends an
+- **Alerts**: **Settings → Alerts → Another server has a problem** sends an
   alert (ntfy or Discord) when a machine hasn't reported for five minutes, or has a container that has
   crashed or keeps restarting, a full disk, or a pool or drive in trouble, using the same limits as for this
   machine.
@@ -66,8 +66,8 @@ add, rename or remove machines.
 
 ## Making the map your own
 
-**Settings → Servers map** (admins only). The preview changes as you choose, and nothing is kept until you select
-**Save**. Everyone who signs in sees the same map.
+**Settings → Servers map** (admins only). Each change shows in the preview and saves by itself, with an **Undo**.
+Everyone who signs in sees the same map.
 
 - **Look**: Simple, Names only, Dials, Detailed or Whole network. Each is a starting point you can change.
 - **Arrangement**: drag a machine in the preview, or select it and use the arrow keys. **Computer** and **Phone** keep

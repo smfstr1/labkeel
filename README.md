@@ -9,15 +9,8 @@
   drive health, files and service checks in one page.
 </p>
 
-<h3 align="center"><a href="https://smfstr1.github.io/labkeel/labkeel-demo.html">▶ Try the live demo</a></h3>
-
 <p align="center">
-  LabKeel's real pages with made-up data, on a computer, tablet or phone. There's nothing to install or sign in to,<br>
-  and it can't touch a real server. Reload it to start again.
-</p>
-
-<p align="center">
-  <b>Latest version: 0.5.9-alpha</b><br>
+  <b>Latest version: 0.5.11-alpha</b><br>
   <a href="#whats-new">What's new</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#install">Install</a> ·
@@ -26,12 +19,10 @@
 </p>
 
 <p align="center">
-<a href="https://smfstr1.github.io/labkeel/labkeel-demo.html">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/overview-dark.png">
-  <img src="images/main.png" alt="The Overview page with live CPU, memory, network and containers, and a day of power use. Select it to open the live demo">
+  <img src="images/main.png" alt="The Overview page with live CPU, memory, network and containers, and a day of power use">
 </picture>
-</a>
 </p>
 
 > [!IMPORTANT]
@@ -40,11 +31,13 @@
 
 ## What's new
 
-The last few versions added gauges to the Overview, rebuilt the Servers, Storage and Files pages, and made power use work
+The last few versions tidied up Settings, added gauges to the Overview, rebuilt the Servers, Storage and Files pages, and made power use work
 itself out.
 
+- **Settings** (0.5.10): ten plain-English tabs, a box to find any setting, and no Save button. A change is saved as you
+  make it, with an Undo.
 - **Overview** (0.5.9): draw each reading as a line, columns, a level bar, a modern gauge, a rev counter, a VU meter or just
-  the number. Everyone chooses their own in **Settings → Overview graphs**.
+  the number. Everyone chooses their own in **Settings → Graphs**.
 - **Servers** (0.5.8): a map of your machines and clusters, in place of two separate pages. Choose the symbols, figures,
   colours and arrangement in **Settings → Servers map**.
 - **Storage** (0.5.6 and 0.5.7): pools open to show their drives, with a red triangle on one that has failed and an
@@ -133,7 +126,10 @@ control of the server. See [SECURITY.md](SECURITY.md) for how it's protected.
 ![The set-up page listing a ZFS pool, a software RAID mirror and the boot drive](images/setup.png)
 **Set-up**: finds your drives, pools, RAID arrays and services
 
-![Settings, Configuration files, showing LabKeel's compose file as a form](images/config-files.png)
+![The Alerts tab in Settings, with a switch and a plain sentence for each alert](images/settings.png)
+**Settings**: plain-English switches that save as you change them
+
+![Settings, Advanced, showing LabKeel's compose file as a form](images/config-files.png)
 **Configuration files**: change settings as a form or as text
 
 ![Settings showing a LabKeel update ready to install](images/labkeel-update.png)
@@ -164,8 +160,6 @@ The friendly, step-by-step version, including doing it by hand, updating and uni
 
 ## Documentation
 
-- [Live demo](https://smfstr1.github.io/labkeel/labkeel-demo.html): every feature to try in your browser. It's one file, [docs/labkeel-demo.html](docs/labkeel-demo.html), so you
-  can also download it and open it without the internet
 - [INSTALL.md](INSTALL.md): installing, updating and uninstalling, step by step
 - [The guide](docs/guide.md): every page and feature, and how LabKeel keeps the machine safe
 - [Settings](docs/settings.md): every `docker-compose.yml` setting

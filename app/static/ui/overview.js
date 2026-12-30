@@ -33,7 +33,7 @@ setInterval(() => {
 function drawSparks() {
   Graphs.paint(); // gauges, columns and the rest, for tiles that aren't a plain line
   if (currentView !== "overview" || !S.hist.length) return;
-  const own = id => hexOf(cssVar(Graphs.colour(id))), // the tile's colour in Settings → Overview graphs
+  const own = id => hexOf(cssVar(Graphs.colour(id))), // the tile's colour in Settings → Graphs
     cpu = own("cpu"),
     mem = own("mem"),
     rx = own("net"),
@@ -121,10 +121,14 @@ function renderSystem() {
   NetView.nics();
   const cores = $("#ov-cores");
   $("#ov-cores-wrap").hidden = d.cpu.per_core.length < 2; // one thread says nothing the CPU tile doesn't
-  if (cores.children.length !== d.cpu.per_core.length)
+  if (cores.children.length !== d.cpu.per_core.length) {
+    // on a tablet or phone, rows of the same length: the most that fit, up to 8, that leave none over
+    const n = d.cpu.per_core.length;
+    cores.style.setProperty("--per-row", n <= 8 ? n : [8, 7, 6, 5].find(c => n % c === 0) || 8);
     cores.innerHTML = d.cpu.per_core
       .map((_, i) => `<div class="core" title="Thread ${i}"><i></i><b>${i}</b></div>`)
       .join("");
+  }
   d.cpu.per_core.forEach((p, i) => {
     const c = cores.children[i];
     c.firstChild.style.height = p + "%";
@@ -745,21 +749,39 @@ function renderPowerNow() {
   const p = S.sys?.power;
   if (!p || currentView !== "overview") return;
   renderPowerTile(p);
+  $("#pw-none").hidden = p.available;
+  $("#pw-more").hidden = !p.available;
   if (!p.available) {
     $("#pw-now").textContent = "–";
-    $("#pw-break").innerHTML = `<span>This machine doesn't report its power use.</span>`;
     return;
   }
   const [v, u] = fmtW(p.total).split(" ");
   $("#pw-now").innerHTML = `${esc(v)}<small>${esc(u)}</small>`;
-  const guessed = p.parts.some(x => !x.measured);
-  $("#pw-break").innerHTML =
-    p.parts
-      .map(x => `<span title="${esc(x.detail)}">${esc(x.name)} <b>${x.measured ? "" : "≈ "}${fmtW(x.w)}</b></span>`)
-      .join("") +
-    (guessed
-      ? `<span>≈ estimated from the hardware found. <a href="#settings:server">See what was found</a></span>`
-      : "");
+  if ($("#pw-more").open) renderPowerParts(p);
+}
+
+// "What's using it" under the power chart, closed until it's asked for: each part's watts, and a bar for its share.
+// The rows are kept and only their figures change, so the bars glide and the link underneath can always be pressed.
+function renderPowerParts(p) {
+  const el = $("#pw-break"),
+    parts = p.parts.filter(x => x.w != null),
+    names = JSON.stringify(parts.map(x => [x.name, x.detail, x.measured]));
+  if (el.dataset.names !== names) {
+    el.dataset.names = names;
+    el.innerHTML =
+      parts
+        .map(
+          x =>
+            `<div class="pw-part" title="${esc(x.detail)}"><span>${esc(x.name)}</span><span class="bar"><i></i></span><b></b></div>`,
+        )
+        .join("") +
+      (parts.some(x => !x.measured) ? `<a href="#settings:server">≈ is an estimate. See what was found</a>` : "");
+  }
+  el.querySelectorAll(".pw-part").forEach((row, i) => {
+    const x = parts[i];
+    row.querySelector("i").style.width = `${p.total > 0 ? Math.min(100, (x.w / p.total) * 100) : 0}%`;
+    row.querySelector("b").textContent = `${x.measured ? "" : "≈ "}${fmtW(x.w)}`;
+  });
 }
 
 // Every part of the machine that uses power, what was found, and whether its figure is measured or estimated.
@@ -822,7 +844,7 @@ const Charts = {
   },
 };
 
-// The style in Settings → Overview graphs for one chart's lines. "usual" leaves them as they come; columns are the average
+// The style in Settings → Graphs for one chart's lines. "usual" leaves them as they come; columns are the average
 // of a longer stretch each, so there's room for them.
 function styledChart(el, o) {
   const how = S.graphs?.look.history || "usual";
@@ -873,10 +895,11 @@ function renderHistory() {
     ? [
         `<span><b>${fmtW(p.avg_w)}</b> average</span>`,
         `<span><b>${fmtW(p.peak_w)}</b> peak</span>`,
-        `<span><b>${fmtKwh(p.kwh)}</b> used</span>`,
+        // with a price set, a phone shows what it cost and leaves this out
+        `<span${p.cost != null ? ' class="not-phone"' : ""}><b>${fmtKwh(p.kwh)}</b> used</span>`,
         p.cost != null ? `<span><b>${esc(fmtMoney(p.cost, cur))}</b> cost</span>` : "",
         p.month_cost != null
-          ? `<span>about <b>${esc(fmtMoney(p.month_cost, cur))}</b> a month at this rate</span>`
+          ? `<span title="At this rate"><i class="not-phone">about </i><b>${esc(fmtMoney(p.month_cost, cur))}</b> a month<i class="not-phone"> at this rate</i></span>`
           : "",
       ].join("")
     : `<span>No power readings in ${RL} yet.</span>`;
@@ -1010,7 +1033,8 @@ function drawChart(el, o) {
   const ticks = [0, yMax / 2, yMax];
   const afmt = o.afmt || o.fmt;
   const left = Math.max(...ticks.map(t => afmt(t).length)) * 6.5 + 8,
-    right = o.series.length > 1 ? 46 : 10,
+    named = o.series.length > 1 && W >= 420, // names at the ends of the lines; on a phone the legend is enough
+    right = named ? 54 : 10,
     top = 6,
     bottom = 22;
   const iw = Math.max(10, W - left - right),
@@ -1132,7 +1156,7 @@ function drawChart(el, o) {
     ends.push({ name: s.name, x: x(lastQ[0] + o.step / 2), y: y(lastQ[1]) });
   }
   // direct end labels for multi-series charts, unless they'd collide
-  if (o.series.length > 1 && ends.length > 1) {
+  if (named && ends.length > 1) {
     const ys = ends.map(e => e.y).sort((a, b) => a - b);
     if (ys.every((v, i) => !i || v - ys[i - 1] >= 13))
       for (const e of ends) {
@@ -1359,6 +1383,9 @@ const Tiles = {
   },
 };
 $("#tiles-edit").addEventListener("click", () => Tiles.edit());
+$("#pw-more").addEventListener("toggle", () => {
+  if ($("#pw-more").open && S.sys?.power?.available) renderPowerParts(S.sys.power);
+});
 $("#td-cancel").addEventListener("click", () => $("#tiles-dlg").close());
 $("#td-reset").addEventListener("click", () => Tiles.save(null, "auto"));
 $("#td-list").addEventListener("click", e => {

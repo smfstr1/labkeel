@@ -58,7 +58,7 @@
 
     <!-- OVERVIEW -->
     <div class="view" id="view-overview">
-      <div class="view-head"><h1>Overview</h1><span class="toolbar"><span class="muted" id="ov-cpu-model"></span><a class="btn" href="#settings:graphs">Graphs</a><button class="btn admin-only" type="button" id="tiles-edit">Customise</button></span></div>
+      <div class="view-head ov-head"><h1>Overview</h1><span class="toolbar"><span class="muted" id="ov-cpu-model"></span><a class="btn" href="#settings:graphs">Graphs</a><button class="btn admin-only" type="button" id="tiles-edit">Customise</button></span></div>
       <div id="ov-attn" role="region" aria-label="Needs attention"></div>
       <div class="vitals">
         <div class="vital click" data-tile="cpu" data-open="cpu" tabindex="0" role="button" aria-label="CPU. Show what's using it">
@@ -127,7 +127,10 @@
             <div class="pw-now"><span class="hero" id="pw-now">–</span><span class="muted">now</span></div>
             <div class="cc-stats" id="pw-stats"></div>
             <div class="chart" id="ch-power"></div>
-            <div class="cc-foot" id="pw-break"></div>
+            <div class="cc-foot">
+              <span id="pw-none" hidden>This machine doesn't report its power use.</span>
+              <details class="pw-more" id="pw-more" hidden><summary>What's using it<i class="chev" aria-hidden="true">›</i></summary><div id="pw-break"></div></details>
+            </div>
           </article>
           <article class="ccard" aria-labelledby="c2-h">
             <div class="cc-head"><h3 id="c2-h">GPUs</h3><div class="legend" id="c2-legend"></div></div>
@@ -309,117 +312,373 @@
 
     <!-- SETTINGS -->
     <div class="view hidden" id="view-settings">
-      <div class="view-head"><h1>Settings</h1><span class="muted fs-13-5" id="st-tz"></span></div>
-      <div id="st-banners"></div>
-      <div class="st-layout">
-      <nav class="st-nav" id="st-nav" aria-label="Settings sections">
+      <div class="view-head"><h1>Settings</h1><input class="input" type="search" id="st-find" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off" spellcheck="false"></div>
+      <nav class="sp-tabs" id="st-nav" aria-label="Settings sections">
         <a href="#settings:general" data-page="general">General</a>
-        <a href="#settings:security" data-page="security">Security and sign-in</a>
         <a href="#settings:alerts" data-page="alerts">Alerts</a>
         <a href="#settings:containers" data-page="containers">Containers</a>
         <a href="#settings:storage" data-page="storage">Drives</a>
-        <a href="#settings:graphs" data-page="graphs">Overview graphs</a>
+        <a href="#settings:server" data-page="server">Power</a>
+        <a href="#settings:graphs" data-page="graphs">Graphs</a>
         <a href="#settings:map" data-page="map">Servers map</a>
-        <a href="#settings:server" data-page="server">Restarts and power</a>
-        <a href="#settings:config" data-page="config">Configuration files</a>
-        <a href="#settings:activity" data-page="activity">Activity log</a>
-        <a href="#settings:appearance" data-page="appearance">Appearance</a>
+        <a href="#settings:appearance" data-page="appearance">Looks</a>
+        <a href="#settings:security" data-page="security">Security</a>
+        <a href="#settings:advanced" data-page="advanced">Advanced</a>
       </nav>
-      <div class="st-pages">
-      <section class="set" aria-labelledby="th-h" data-page="appearance" hidden>
-        <div class="set-head"><div><h2 id="th-h">Theme</h2><p class="muted set-lede">How LabKeel looks in this browser. Everyone chooses their own; nothing changes for other people.</p></div></div>
-        <div class="set-body"><div class="th-grid" id="th-grid" role="radiogroup" aria-labelledby="th-h"></div></div>
-      </section>
-      <section class="set" aria-labelledby="ap-h" data-page="appearance" hidden>
-        <div class="set-head"><div><h2 id="ap-h">Your own touches</h2><p class="muted set-lede">Change the colour of buttons and charts, how wide pages are, the lettering and more. Kept in this browser, like the theme.</p></div>
-          <button class="btn" type="button" id="ap-reset">Back to the usual</button></div>
-        <div class="set-body"><div class="ap-rows" id="ap-rows"></div></div>
-      </section>
-      <section class="set" aria-labelledby="nv-h" data-page="appearance" hidden>
-        <div class="set-head"><div><h2 id="nv-h">Menu</h2><p class="muted set-lede">Put the pages in the order you use them, and hide the ones you don't. A hidden page still opens from a link or its address. Kept in this browser.</p></div>
-          <button class="btn" type="button" id="nv-reset">Back to the usual order</button></div>
-        <div class="set-body"><ol class="nv-list" id="nv-list"></ol><p class="st-note">Files and Apps only appear for admins. On a phone, the first five are along the bottom and the rest are under More. Settings can't be hidden.</p></div>
-      </section>
-      <section class="set" aria-labelledby="gs-h" data-page="graphs" hidden>
-        <div class="set-head"><div><h2 id="gs-h">Your graphs</h2><p class="muted set-lede">How the Overview draws your server's readings, live. They're yours alone, on every device you sign in to. Select a tile to change it.</p></div>
-          <button class="btn" type="button" id="gs-reset">Back to the usual</button></div>
-        <div class="set-body"><div class="vitals" id="gs-preview"><p class="muted">Loading…</p></div></div>
-      </section>
-      <section class="set" aria-labelledby="gs-th" data-page="graphs" hidden>
-        <div class="set-head"><div><h2 id="gs-th">Change one</h2><p class="muted set-lede">Pick a tile here or above, then its style.</p></div></div>
-        <div class="set-body"><div class="ms-chips" id="gs-on" role="radiogroup" aria-label="Tile to change"></div>
+      <p class="muted" id="st-found" role="status" hidden></p>
+      <div id="st-banners"></div>
+      <!-- every change saves by itself (settings.js): there's no Save button, and submitting does nothing -->
+      <form class="st-pages" id="st-form" novalidate>
+        <section class="ss" data-page="general" data-find="update version upgrade" hidden>
+          <div class="ss-h"><h2>LabKeel</h2><p id="lk-lede">This dashboard's own version, and updates for it.</p></div>
+          <div class="ss-b">
+          <div class="s lk-body" id="lk-body"><p class="muted m-0">Checking…</p></div>
+          <div class="s"><div class="toolbar"><button class="btn primary" type="button" id="lk-install" hidden>Install update…</button><button class="btn" type="button" id="lk-check">Check for an update</button></div></div>
+          </div>
+        </section>
+        <section class="ss" data-page="general" data-find="refresh speed" hidden>
+          <div class="ss-h"><h2>Live numbers</h2><p>The CPU, memory, network, graphics and power readings on the Overview.</p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b>Update them every</b><p>A shorter time looks smoother. It costs nothing when nobody has LabKeel open.</p></div>
+              <div class="s-act"> <span class="s-back" data-back="display.refresh_ms" hidden></span><select class="input" name="display.refresh_ms" data-num aria-label="Live numbers update every"><option value="300">0.3 seconds</option><option value="400">0.4 seconds</option><option value="500">0.5 seconds</option><option value="1000">1 second</option><option value="2000">2 seconds</option><option value="5000">5 seconds</option></select></div></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss" data-page="general" hidden>
+          <div class="ss-h"><h2>Set-up</h2><p>What LabKeel finds on this machine.</p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b>Look for new hardware and services</b><p>Checks for pools, RAID arrays, drives and services worth adding. Nothing is added until you say so.</p></div>
+              <div class="s-act"><a class="btn" href="#setup">Look again</a></div></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss" data-page="alerts" data-find="notifications ntfy discord webhook" hidden>
+          <div class="ss-h"><h2>Where they go</h2><p>A message on your phone or in Discord when something needs you, and another when it's fixed.</p></div>
+          <div class="ss-b">
+          <div class="s s-long">
+            <div class="s-t"><div class="s-x"><b>Send alerts to</b><p>Your ntfy topic or Discord webhook address. Leave it empty to only keep alerts in the activity log.</p></div>
+              <div class="s-act"><input class="input s-wide" type="url" name="alerts.url" placeholder="https://ntfy.sh/your-topic" autocomplete="off" spellcheck="false" aria-label="Send alerts to"><button class="btn" type="button" id="st-test">Send test</button></div></div>
+            <p class="s-out" id="st-test-result" role="status"></p>
+          </div>
+          </div>
+        </section>
+        <section class="ss" data-page="alerts" data-find="alert zfs notify" hidden>
+          <div class="ss-h"><h2>Drives and storage</h2><p>Tell me when…</p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-alerts-drives-l">A drive is failing or too hot</b><p id="st-alerts-drives-p" data-on="You'll hear early, so you can replace it before losing anything." data-off="You won't get a message. The Storage page still shows a warning.">You'll hear early, so you can replace it before losing anything.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="alerts.drives" data-key="alerts.drives" aria-labelledby="st-alerts-drives-l" aria-describedby="st-alerts-drives-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-alerts-pools-l">A pool has a problem</b><p id="st-alerts-pools-p" data-on="A drive has dropped out, files are damaged, or a scheduled snapshot failed." data-off="You won't get a message. The Storage page still shows a warning.">A drive has dropped out, files are damaged, or a scheduled snapshot failed.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="alerts.pools" data-key="alerts.pools" aria-labelledby="st-alerts-pools-l" aria-describedby="st-alerts-pools-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-alerts-pool-space-l">A pool is getting full</b><p id="st-alerts-pool-space-p" data-on="ZFS slows down as it fills, so it helps to know early." data-off="You won't get a message when a pool fills up.">ZFS slows down as it fills, so it helps to know early.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="alerts.pool_space" data-key="alerts.pool_space" aria-labelledby="st-alerts-pool-space-l" aria-describedby="st-alerts-pool-space-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+            <div class="s-m" data-when="alerts.pool_space">Tell me when it's over <input class="input tiny" type="number" inputmode="numeric" name="alerts.pool_threshold" min="50" max="99" required data-num aria-label="Percent full, for pools"> % full <span class="s-back" data-back="alerts.pool_threshold" hidden></span></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-alerts-disk-space-l">A disk is getting full</b><p id="st-alerts-disk-space-p" data-on="Also covers datasets with a size limit." data-off="You won't get a message when a disk fills up.">Also covers datasets with a size limit.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="alerts.disk_space" data-key="alerts.disk_space" aria-labelledby="st-alerts-disk-space-l" aria-describedby="st-alerts-disk-space-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+            <div class="s-m" data-when="alerts.disk_space">Tell me when it's over <input class="input tiny" type="number" inputmode="numeric" name="alerts.disk_threshold" min="50" max="99" required data-num aria-label="Percent full, for disks and datasets"> % full <span class="s-back" data-back="alerts.disk_threshold" hidden></span></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss" data-page="alerts" data-find="alert notify docker" hidden>
+          <div class="ss-h"><h2>Containers and services</h2><p>Tell me when…</p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-alerts-containers-l">A container crashes</b><p id="st-alerts-containers-p" data-on="Or keeps restarting by itself." data-off="You won't get a message. The Containers page still shows it.">Or keeps restarting by itself.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="alerts.containers" data-key="alerts.containers" aria-labelledby="st-alerts-containers-l" aria-describedby="st-alerts-containers-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-alerts-services-l">A service stops answering</b><p id="st-alerts-services-p" data-on="One of the links on your Services page can't be reached." data-off="You won't get a message. The Services page still shows it.">One of the links on your Services page can't be reached.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="alerts.services" data-key="alerts.services" aria-labelledby="st-alerts-services-l" aria-describedby="st-alerts-services-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-alerts-updates-l">A container has an update</b><p id="st-alerts-updates-p" data-on="A newer version is out for something you run." data-off="You won't get a message. The Containers page still shows updates.">A newer version is out for something you run.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="alerts.updates" data-key="alerts.updates" aria-labelledby="st-alerts-updates-l" aria-describedby="st-alerts-updates-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss" data-page="alerts" data-find="alert notify reboot" hidden>
+          <div class="ss-h"><h2>Servers</h2><p>Tell me when…</p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-alerts-restarts-l">This server restarts</b><p id="st-alerts-restarts-p" data-on="And when it's back online." data-off="You won't get a message about restarts.">And when it's back online.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="alerts.restarts" data-key="alerts.restarts" aria-labelledby="st-alerts-restarts-l" aria-describedby="st-alerts-restarts-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-alerts-servers-l">Another server has a problem</b><p id="st-alerts-servers-p" data-on="Or stops reporting to LabKeel." data-off="You won't get a message. The Servers page still shows it.">Or stops reporting to LabKeel.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="alerts.servers" data-key="alerts.servers" aria-labelledby="st-alerts-servers-l" aria-describedby="st-alerts-servers-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-alerts-slow-l">This server slows down</b><p id="st-alerts-slow-p" data-on="It's too busy to give a reading." data-off="You won't get a message when it's struggling.">It's too busy to give a reading.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="alerts.slow" data-key="alerts.slow" aria-labelledby="st-alerts-slow-l" aria-describedby="st-alerts-slow-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+            <div class="s-m" data-when="alerts.slow">Tell me after <input class="input tiny" type="number" inputmode="numeric" name="alerts.slow_secs" min="5" max="300" required data-num aria-label="Seconds without a reading"> seconds without a reading <span class="s-back" data-back="alerts.slow_secs" hidden></span></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss" data-page="alerts" data-find="night sleep silence do not disturb" hidden>
+          <div class="ss-h"><h2>Quiet hours</h2><p>For a good night's sleep.</p><p class="st-tz"></p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-alerts-quiet-l">Hold alerts overnight</b><p id="st-alerts-quiet-p" data-on="They arrive together when quiet hours end. Urgent ones, such as a failing drive or repeated wrong passwords, always come straight away." data-off="Every alert comes straight away, day or night.">They arrive together when quiet hours end. Urgent ones, such as a failing drive or repeated wrong passwords, always come straight away.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="alerts.quiet" data-key="alerts.quiet" aria-labelledby="st-alerts-quiet-l" aria-describedby="st-alerts-quiet-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+            <div class="s-m" data-when="alerts.quiet">From <input class="input" type="time" name="alerts.quiet_start" required aria-label="Quiet hours start"> to <input class="input" type="time" name="alerts.quiet_end" required aria-label="Quiet hours end"><span id="st-quiet-note"></span></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss" data-page="containers" data-find="docker image registry" hidden>
+          <div class="ss-h"><h2>Updates</h2><p>Newer versions of the apps you run.</p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-updates-enabled-l">Look for container updates</b><p id="st-updates-enabled-p" data-on="LabKeel only looks. Nothing is downloaded or changed until you choose Update." data-off="LabKeel doesn't look for newer versions.">LabKeel only looks. Nothing is downloaded or changed until you choose Update.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="updates.enabled" data-key="updates.enabled" aria-labelledby="st-updates-enabled-l" aria-describedby="st-updates-enabled-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+            <div class="s-m" data-when="updates.enabled">Check every <select class="input" name="updates.hours" data-num aria-label="Check for container updates every"><option value="1">hour</option><option value="3">3 hours</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">day</option></select> <span class="s-back" data-back="updates.hours" hidden></span></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b>Get a message about them</b><p>That's on the Alerts tab: “A container has an update”.</p></div>
+              <div class="s-act"><a class="btn" href="#settings:alerts">Go to Alerts</a></div></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss" data-page="containers" data-find="docker prune space images" hidden>
+          <div class="ss-h"><h2>Tidying up</h2><p>Old downloads slowly fill the system drive.</p><p class="st-tz"></p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-cleanup-enabled-l">Clean up every week</b><p id="st-cleanup-enabled-p" data-on="Clears out downloads that no container is using, and old build files. Anything removed downloads again if it's needed." data-off="Nothing is removed by itself. Turn this on to clear out downloads that no container is using.">Clears out downloads that no container is using, and old build files. Anything removed downloads again if it's needed.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="cleanup.enabled" data-key="cleanup.enabled" aria-labelledby="st-cleanup-enabled-l" aria-describedby="st-cleanup-enabled-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+            <div class="s-m" data-when="cleanup.enabled">Every <select class="input" name="cleanup.weekday" data-num aria-label="Clean-up day"><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select> at <input class="input" type="time" name="cleanup.time" required aria-label="Clean-up time"></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b>Clean up now</b><p id="st-cleanup-last"></p></div>
+              <div class="s-act"><button class="btn" type="button" id="st-cleanup-now">Clean up now</button></div></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss" data-page="storage" data-find="smart self-test scrub" hidden>
+          <div class="ss-h"><h2>Checks</h2><p>Finds problems while there's still time.</p><p class="st-tz"></p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-drivecare-selftest-l">Test every drive once a week</b><p id="st-drivecare-selftest-p" data-on="Drives test themselves in the background and keep working. You get an alert if one fails." data-off="Drives aren't tested on a schedule. You can still start a test from the Storage page.">Drives test themselves in the background and keep working. You get an alert if one fails.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="drivecare.selftest" data-key="drivecare.selftest" aria-labelledby="st-drivecare-selftest-l" aria-describedby="st-drivecare-selftest-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+            <div class="s-m" data-when="drivecare.selftest">Every <select class="input" name="drivecare.selftest_weekday" data-num aria-label="Self-test day"><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select> at <input class="input" type="time" name="drivecare.selftest_time" required aria-label="Self-test time"></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-drivecare-selftest-long-monthly-l">Make one test a month a thorough one</b><p id="st-drivecare-selftest-long-monthly-p" data-on="The first test each month reads the whole drive, which can take hours on a big one." data-off="Every test is a short one, a couple of minutes long.">The first test each month reads the whole drive, which can take hours on a big one.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="drivecare.selftest_long_monthly" data-key="drivecare.selftest_long_monthly" aria-labelledby="st-drivecare-selftest-long-monthly-l" aria-describedby="st-drivecare-selftest-long-monthly-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-drivecare-scrub-days-on-l">Remind me to check my pools</b><p id="st-drivecare-scrub-days-on-p" data-on="A check (ZFS calls it a scrub) reads every file and repairs any damage it finds." data-off="You won't be reminded. A check (ZFS calls it a scrub) finds damage before it spreads.">A check (ZFS calls it a scrub) reads every file and repairs any damage it finds.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" data-virtual="drivecare.scrub_days" data-key="drivecare.scrub_days_on" aria-labelledby="st-drivecare-scrub-days-on-l" aria-describedby="st-drivecare-scrub-days-on-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+            <div class="s-m" data-when="drivecare.scrub_days_on">Remind me after <input class="input tiny" type="number" inputmode="numeric" name="drivecare.scrub_days" min="1" max="365" required data-num aria-label="Days without a check"> days without one <span class="s-back" data-back="drivecare.scrub_days" hidden></span></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss" data-page="storage" id="st-dc" data-find="replace resilver raid redundancy" hidden>
+          <div class="ss-h"><h2>When a drive fails</h2><p>What LabKeel does until the pool is protected again.</p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-drivecare-reminder-hours-on-l">Keep reminding me</b><p id="st-drivecare-reminder-hours-on-p" data-on="Until the failed drive has been replaced." data-off="You're told once, and not again.">Until the failed drive has been replaced.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" data-virtual="drivecare.reminder_hours" data-key="drivecare.reminder_hours_on" aria-labelledby="st-drivecare-reminder-hours-on-l" aria-describedby="st-drivecare-reminder-hours-on-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+            <div class="s-m" data-when="drivecare.reminder_hours_on">Every <select class="input" name="drivecare.reminder_hours" data-num aria-label="Remind me every"><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">day</option><option value="48">2 days</option></select> <span class="s-back" data-back="drivecare.reminder_hours" hidden></span></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-drivecare-auto-replace-l">Start the rebuild by itself</b><p id="st-drivecare-auto-replace-p" data-on="When you plug in a new drive that's blank and big enough, LabKeel starts rebuilding onto it." data-off="When you plug in a new drive, LabKeel tells you, and waits for you to start.">When you plug in a new drive that's blank and big enough, LabKeel starts rebuilding onto it.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="drivecare.auto_replace" data-key="drivecare.auto_replace" aria-labelledby="st-drivecare-auto-replace-l" aria-describedby="st-drivecare-auto-replace-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-drivecare-hold-restarts-l">Hold scheduled restarts</b><p id="st-drivecare-hold-restarts-p" data-on="The server won't restart itself while a pool has no spare copy." data-off="Scheduled restarts go ahead, even while a pool has no spare copy.">The server won't restart itself while a pool has no spare copy.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="drivecare.hold_restarts" data-key="drivecare.hold_restarts" aria-labelledby="st-drivecare-hold-restarts-l" aria-describedby="st-drivecare-hold-restarts-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-drivecare-pause-on-l">Pause busy containers</b><p id="st-drivecare-pause-on-p" data-on="The ones you choose stop while the pool is at risk, and start again once it's healthy." data-off="Every container keeps running while a pool is at risk.">The ones you choose stop while the pool is at risk, and start again once it's healthy.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" data-virtual="drivecare.pause_containers" data-key="drivecare.pause_on" aria-labelledby="st-drivecare-pause-on-l" aria-describedby="st-drivecare-pause-on-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+            <div class="s-m" data-when="drivecare.pause_on"><div class="ctr-picks" id="st-pause-list" role="group" aria-label="Containers to pause"></div></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss" data-page="storage" data-find="temperature heat endurance" hidden>
+          <div class="ss-h"><h2>Warning limits</h2><p>When a drive shows a warning.</p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b>NVMe drives hotter than</b><p>Above this, the drive shows a warning.</p></div>
+              <div class="s-act"> <span class="s-back" data-back="drivecare.nvme_hot" hidden></span><input class="input tiny" type="number" inputmode="numeric" name="drivecare.nvme_hot" min="40" max="90" required data-num aria-label="NVMe drives hotter than"><span class="muted s-u">°C</span></div></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b>Hard drives hotter than</b><p>Above this, the drive shows a warning.</p></div>
+              <div class="s-act"> <span class="s-back" data-back="drivecare.hdd_hot" hidden></span><input class="input tiny" type="number" inputmode="numeric" name="drivecare.hdd_hot" min="35" max="70" required data-num aria-label="Hard drives hotter than"><span class="muted s-u">°C</span></div></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b>SSD wear: warn at</b><p>How much of its expected life a drive has used.</p></div>
+              <div class="s-act"> <span class="s-back" data-back="drivecare.wear_warn" hidden></span><input class="input tiny" type="number" inputmode="numeric" name="drivecare.wear_warn" min="10" max="99" required data-num aria-label="SSD wear: warn at"><span class="muted s-u">%</span></div></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b>SSD wear: treat as failing at</b><p>Time to replace it.</p></div>
+              <div class="s-act"> <span class="s-back" data-back="drivecare.wear_bad" hidden></span><input class="input tiny" type="number" inputmode="numeric" name="drivecare.wear_bad" min="10" max="100" required data-num aria-label="SSD wear: treat as failing at"><span class="muted s-u">%</span></div></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss" data-page="server" data-find="reboot schedule" hidden>
+          <div class="ss-h"><h2>Regular restarts</h2><p>Finishes installing updates and gives the server a fresh start.</p><p class="st-tz"></p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-restart-enabled-l">Restart on a schedule</b><p id="st-restart-enabled-p" data-on="The server restarts by itself, and everything is offline for a few minutes." data-off="The server never restarts by itself.">The server restarts by itself, and everything is offline for a few minutes.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="restart.enabled" data-key="restart.enabled" aria-labelledby="st-restart-enabled-l" aria-describedby="st-restart-enabled-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+            <div class="s-m" data-when="restart.enabled"><select class="input" name="restart.frequency" aria-label="How often"><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Once a month</option></select><span id="st-day-field"> <span id="st-day-label">on</span> <select class="input" name="restart.weekday" data-num aria-label="Restart day"><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select></span> at <input class="input" type="time" name="restart.time" required aria-label="Restart time"><div class="s-full" id="st-next"></div></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-restart-only-if-updates-l">Only if there are updates waiting</b><p id="st-restart-only-if-updates-p" data-on="If Ubuntu has nothing that needs a restart, it's skipped." data-off="It restarts every time, whether or not anything needs it.">If Ubuntu has nothing that needs a restart, it's skipped.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="restart.only_if_updates" data-key="restart.only_if_updates" aria-labelledby="st-restart-only-if-updates-l" aria-describedby="st-restart-only-if-updates-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss" data-page="server" data-find="busy reboot" hidden>
+          <div class="ss-h"><h2>Don't interrupt people</h2><p>Checked just before a scheduled restart.</p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-restart-wait-minecraft-l">Wait if someone is playing Minecraft</b><p id="st-restart-wait-minecraft-p" data-on="The restart holds off until they've left." data-off="A scheduled restart will end their game.">The restart holds off until they've left.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="restart.wait_minecraft" data-key="restart.wait_minecraft" aria-labelledby="st-restart-wait-minecraft-l" aria-describedby="st-restart-wait-minecraft-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-restart-wait-plex-l">Wait if someone is watching Plex</b><p id="st-restart-wait-plex-p" data-on="The restart holds off until they've finished." data-off="A scheduled restart will stop what they're watching.">The restart holds off until they've finished.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="restart.wait_plex" data-key="restart.wait_plex" aria-labelledby="st-restart-wait-plex-l" aria-describedby="st-restart-wait-plex-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+            <div class="s-m" data-when="restart.wait_plex"><label class="s-full s-tok"><span>Your Plex token, so LabKeel can see who's watching</span><span class="row"><input class="input masked" type="text" name="plex.token" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore aria-label="Plex token"><button class="linkbtn" type="button" id="st-plex-clear" hidden>Remove</button></span></label><a href="https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/" target="_blank" rel="noopener">How to find your Plex token</a></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-restart-if-still-busy-l">Restart anyway if it's been too long</b><p id="st-restart-if-still-busy-p" data-on="If the server is still in use after the wait, it restarts and people are cut off." data-off="If the server is still in use after the wait, the restart is skipped until next time.">If the server is still in use after the wait, it restarts and people are cut off.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="restart.if_still_busy" data-true="restart" data-false="skip" data-key="restart.if_still_busy" aria-labelledby="st-restart-if-still-busy-l" aria-describedby="st-restart-if-still-busy-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+            <div class="s-m" data-when="restart.wait_minecraft|restart.wait_plex">Wait up to <select class="input" name="restart.wait_hours" data-num aria-label="Wait up to"><option value="0">no time at all</option><option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option><option value="6">6 hours</option></select> <span class="s-back" data-back="restart.wait_hours" hidden></span></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss" data-page="server" data-find="power cost energy watts" hidden>
+          <div class="ss-h"><h2>Electricity</h2><p>Worked out from the hardware LabKeel finds. Parts with a sensor are measured, and the rest are estimated.</p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b>Price per kWh</b><p>It's on your bill. It applies to past history too. Leave it empty to hide costs.</p></div>
+              <div class="s-act"><select class="input flex-none w-68" name="power.currency" aria-label="Currency"><option>£</option><option>€</option><option>$</option></select><input class="input s-price" type="number" name="power.price" min="0" max="10" step="0.001" inputmode="decimal" placeholder="0.245" aria-label="Electricity price per kWh" data-num></div></div>
+          </div>
+          <div class="s"><b>What each part uses</b><div class="list" id="st-power"></div></div>
+          </div>
+        </section>
+        <section class="ss" data-page="server" data-find="reboot power off" hidden>
+          <div class="ss-h"><h2>Right now</h2><p>Everything on the server goes offline.</p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b>Restart the server</b><p>Back by itself in a few minutes. You'll be asked to confirm.</p></div>
+              <div class="s-act"><button class="btn danger" type="button" id="st-restart-now">Restart server…</button></div></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b>Shut the server down</b><p>It stays off until someone presses its power button.</p></div>
+              <div class="s-act"><button class="btn danger" type="button" id="st-shutdown-now">Shut down…</button></div></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss ss-big" aria-labelledby="gs-h" data-page="graphs" data-find="overview dial gauge rev counter tile chart" hidden>
+          <div class="ss-h"><h2 id="gs-h">Your graphs</h2><p>How the Overview draws your server's readings, live. They're yours alone, on every device you sign in to. Select a tile to change it.</p><button class="btn" type="button" id="gs-reset">Back to the usual</button></div>
+          <div class="ss-b ss-pad"><div class="vitals" id="gs-preview"><p class="muted">Loading…</p></div></div>
+        </section>
+        <section class="ss ss-big" aria-labelledby="gs-th" data-page="graphs" data-find="style colour dial gauge face red zone" hidden>
+          <div class="ss-h"><h2 id="gs-th">Change one</h2><p>Pick a tile here or above, then its style.</p></div>
+          <div class="ss-b ss-pad"><div class="ms-chips" id="gs-on" role="radiogroup" aria-label="Tile to change"></div>
           <div class="ms-syms gs-styles" id="gs-styles" role="radiogroup" aria-label="Style"></div><div class="ap-rows" id="gs-rows"></div></div>
-      </section>
-      <section class="set" aria-labelledby="gs-sh" data-page="graphs" hidden>
-        <div class="set-head"><div><h2 id="gs-sh">Change them all</h2><p class="muted set-lede">Every tile at once. You can still change any of them afterwards.</p></div></div>
-        <div class="set-body"><div class="ms-looks" id="gs-sets" role="radiogroup" aria-labelledby="gs-sh"></div></div>
-      </section>
-      <section class="set" aria-labelledby="gs-hh" data-page="graphs" hidden>
-        <div class="set-head"><div><h2 id="gs-hh">History charts</h2><p class="muted set-lede">The two charts under the tiles.</p></div></div>
-        <div class="set-body"><div class="seg" id="gs-hist" role="radiogroup" aria-labelledby="gs-hh"><button type="button" role="radio" data-gs="history" data-v="usual">Usual</button><button type="button" role="radio" data-gs="history" data-v="filled">Filled</button><button type="button" role="radio" data-gs="history" data-v="line">Line</button><button type="button" role="radio" data-gs="history" data-v="columns">Columns</button></div></div>
-      </section>
-      <section class="set admin-only" aria-labelledby="gs-eh" data-page="graphs" hidden>
-        <div class="set-head"><div><h2 id="gs-eh">What everyone starts with</h2><p class="muted set-lede">Show your saved graphs to people who haven't chosen their own. Anyone who has keeps theirs.</p></div>
-          <button class="btn" type="button" id="gs-start">Start everyone with mine</button></div>
-      </section>
-      <div data-page="graphs" hidden><div class="savebar" id="gs-savebar" hidden><span>You have unsaved changes to your graphs</span>
-        <span class="toolbar"><button class="btn" type="button" id="gs-discard">Discard</button><button class="btn primary" type="button" id="gs-save">Save changes</button></span></div></div>
-      <section class="set" aria-labelledby="ms-h" data-page="map" hidden>
-        <div class="set-head"><div><h2 id="ms-h">Your map</h2><p class="muted set-lede">How the Servers page looks, for everyone who signs in. Drag a machine to move it, or select it to change its symbol.</p></div>
-          <div class="seg" role="group" aria-label="Arrangement to change" id="ms-device"><button type="button" data-v="wide">Computer</button><button type="button" data-v="phone">Phone</button></div></div>
-        <div class="set-body"><div class="ms-frame" id="ms-frame"><div class="map editing" id="ms-preview"><p class="muted">Loading…</p></div></div>
+        </section>
+        <section class="ss ss-big" aria-labelledby="gs-sh" data-page="graphs" data-find="set gauge" hidden>
+          <div class="ss-h"><h2 id="gs-sh">Change them all</h2><p>Every tile at once. You can still change any of them afterwards.</p></div>
+          <div class="ss-b ss-pad"><div class="ms-looks" id="gs-sets" role="radiogroup" aria-labelledby="gs-sh"></div></div>
+        </section>
+        <section class="ss ss-big" aria-labelledby="gs-hh" data-page="graphs" data-find="history line columns" hidden>
+          <div class="ss-h"><h2 id="gs-hh">History charts</h2><p>The two charts under the tiles.</p></div>
+          <div class="ss-b ss-pad"><div class="seg" id="gs-hist" role="radiogroup" aria-labelledby="gs-hh"><button type="button" role="radio" data-gs="history" data-v="usual">Usual</button><button type="button" role="radio" data-gs="history" data-v="filled">Filled</button><button type="button" role="radio" data-gs="history" data-v="line">Line</button><button type="button" role="radio" data-gs="history" data-v="columns">Columns</button></div></div>
+        </section>
+        <section class="ss admin-only" aria-labelledby="gs-eh" data-page="graphs" data-find="default" hidden>
+          <div class="ss-h"><h2 id="gs-eh">Everyone else</h2><p>What people see until they choose their own.</p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b>Start everyone with your graphs</b><p>For people who haven't chosen their own. Anyone who has keeps theirs.</p></div>
+              <div class="s-act"><button class="btn" type="button" id="gs-start">Start everyone with mine</button></div></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss ss-big" aria-labelledby="ms-h" data-page="map" data-find="servers machines arrangement" hidden>
+          <div class="ss-h"><h2 id="ms-h">Your map</h2><p>How the Servers page looks, for everyone who signs in. Drag a machine to move it, or select it to change its symbol.</p><div class="seg" role="group" aria-label="Arrangement to change" id="ms-device"><button type="button" data-v="wide">Computer</button><button type="button" data-v="phone">Phone</button></div></div>
+          <div class="ss-b ss-pad"><div class="ms-frame" id="ms-frame"><div class="map editing" id="ms-preview"><p class="muted">Loading…</p></div></div>
           <div class="toolbar"><button class="btn" type="button" id="ms-tidy">Tidy up the arrangement</button><button class="btn" type="button" id="ms-reset">Back to the usual</button></div></div>
-      </section>
-      <section class="set" aria-labelledby="ms-lh" data-page="map" hidden>
-        <div class="set-head"><div><h2 id="ms-lh">Look</h2><p class="muted set-lede">Start from one of these, then change anything you like.</p></div></div>
-        <div class="set-body"><div class="ms-looks" id="ms-looks" role="radiogroup" aria-labelledby="ms-lh"></div><div class="ap-rows" id="ms-rows"></div></div>
-      </section>
-      <section class="set" aria-labelledby="ms-sh" data-page="map" hidden>
-        <div class="set-head"><div><h2 id="ms-sh">Symbols</h2><p class="muted set-lede">The picture for each machine, and whether it's on the map. A hidden machine still appears if it has a problem.</p></div></div>
-        <div class="set-body"><ul class="ms-machines" id="ms-machines"></ul></div>
-      </section>
-      <section class="set" aria-labelledby="ms-ch" data-page="map" id="ms-clusters-wrap" hidden>
-        <div class="set-head"><div><h2 id="ms-ch">Cluster colours</h2><p class="muted set-lede">Green, amber and red aren't offered, because they show a machine's health.</p></div></div>
-        <div class="set-body"><div class="ap-rows" id="ms-clusters"></div></div>
-      </section>
-      <div data-page="map" hidden><div class="savebar" id="ms-savebar" hidden><span>You have unsaved changes to the map</span>
-        <span class="toolbar"><button class="btn" type="button" id="ms-discard">Discard</button><button class="btn primary" type="button" id="ms-save">Save changes</button></span></div></div>
-      <section class="set" aria-labelledby="lk-h" data-page="general">
-        <div class="set-head"><div><h2 id="lk-h">LabKeel</h2><p class="muted set-lede" id="lk-lede">This dashboard's own version, and updates for it.</p></div>
-          <span class="toolbar"><button class="btn" type="button" id="lk-check">Check for an update</button>
-            <button class="btn primary" type="button" id="lk-install" hidden>Install update…</button></span></div>
-        <div class="set-body lk-body" id="lk-body"><div class="muted">Checking…</div></div>
-      </section>
-      <section class="set st-security" aria-labelledby="sec-h" data-page="security">
-        <div class="set-head"><div><h2 id="sec-h">Security</h2><p class="muted set-lede">How access to this dashboard is protected.</p></div></div>
-        <div class="set-body"><div class="sec-list" id="sec-list"><div class="muted">Checking…</div></div></div>
-        <div class="set-foot" id="sec-foot" hidden>
-          <div><b>Sign out</b><p class="muted">Sign out here, or on every phone and computer that's signed in.</p></div>
-          <span class="toolbar"><button class="btn" type="button" id="sec-out-all">Sign out everywhere…</button><button class="btn" type="button" id="sec-out">Sign out</button></span>
-        </div>
-      </section>
-      <section class="set st-security" aria-labelledby="pk-h" data-page="security">
-        <div class="set-head"><div><h2 id="pk-h">Passkeys</h2><p class="muted set-lede">Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of typing the password. They also confirm big changes. The password keeps working too.</p></div>
-          <button class="btn primary" type="button" id="pk-add" disabled>Add a passkey</button></div>
-        <div class="set-body"><div id="pk-list"><div class="muted">Checking…</div></div></div>
-      </section>
-      <section class="set st-security" aria-labelledby="app-h" data-page="security">
-        <div class="set-head"><div><h2 id="app-h">Phone app</h2><p class="muted set-lede">Put the dashboard on your phone's home screen, with its own icon. It opens full-screen, like an app.</p></div></div>
-        <div class="set-body"><div class="appicon">
+        </section>
+        <section class="ss ss-big" aria-labelledby="ms-lh" data-page="map" data-find="servers card size lines" hidden>
+          <div class="ss-h"><h2 id="ms-lh">Look</h2><p>Start from one of these, then change anything you like.</p></div>
+          <div class="ss-b ss-pad"><div class="ms-looks" id="ms-looks" role="radiogroup" aria-labelledby="ms-lh"></div><div class="ap-rows" id="ms-rows"></div></div>
+        </section>
+        <section class="ss ss-big" aria-labelledby="ms-sh" data-page="map" data-find="icon picture servers" hidden>
+          <div class="ss-h"><h2 id="ms-sh">Symbols</h2><p>The picture for each machine, and whether it's on the map. A hidden machine still appears if it has a problem.</p></div>
+          <div class="ss-b ss-pad"><ul class="ms-machines" id="ms-machines"></ul></div>
+        </section>
+        <section class="ss ss-big" aria-labelledby="ms-ch" data-page="map" id="ms-clusters-wrap" data-find="servers swarm group" hidden>
+          <div class="ss-h"><h2 id="ms-ch">Cluster colours</h2><p>Green, amber and red aren't offered, because they show a machine's health.</p></div>
+          <div class="ss-b ss-pad"><div class="ap-rows" id="ms-clusters"></div></div>
+        </section>
+        <section class="ss ss-big" aria-labelledby="th-h" data-page="appearance" data-find="dark light colour theme" hidden>
+          <div class="ss-h"><h2 id="th-h">Theme</h2><p>How LabKeel looks in this browser. Everyone chooses their own; nothing changes for other people.</p></div>
+          <div class="ss-b ss-pad"><div class="th-grid" id="th-grid" role="radiogroup" aria-labelledby="th-h"></div></div>
+        </section>
+        <section class="ss" aria-labelledby="ap-h" data-page="appearance" data-find="accent font width icons motion" hidden>
+          <div class="ss-h"><h2 id="ap-h">Your own touches</h2><p>Change the colour of buttons and charts, how wide pages are, the lettering and more. Kept in this browser, like the theme.</p><button class="btn" type="button" id="ap-reset">Back to the usual</button></div>
+          <div class="ss-b"><div class="ap-rows" id="ap-rows"></div></div>
+        </section>
+        <section class="ss ss-big" aria-labelledby="nv-h" data-page="appearance" data-find="order hide pages sidebar" hidden>
+          <div class="ss-h"><h2 id="nv-h">Menu</h2><p>Put the pages in the order you use them, and hide the ones you don't. A hidden page still opens from a link or its address. Kept in this browser.</p><button class="btn" type="button" id="nv-reset">Back to the usual order</button></div>
+          <div class="ss-b ss-pad"><ol class="nv-list" id="nv-list"></ol><p class="st-note">Files and Apps only appear for admins. On a phone, the first five are along the bottom and the rest are under More. Settings can't be hidden.</p></div>
+        </section>
+        <section class="ss" data-page="security" data-find="https certificate encryption tailscale" hidden>
+          <div class="ss-h"><h2>How you're protected</h2><p id="sec-lede">Checking…</p></div>
+          <div class="ss-b">
+          <div id="sec-list"></div>
+          </div>
+        </section>
+        <section class="ss" data-page="security" data-find="password users face id touch id" hidden>
+          <div class="ss-h"><h2>Signing in</h2><p>Who can open LabKeel, and how.</p></div>
+          <div class="ss-b">
+          <div class="s" id="sec-accounts" hidden><div class="s-t"><div class="s-x"><b>Accounts</b><p>Add people, change passwords, and choose who can only look.</p></div><div class="s-act"><a class="btn" href="/account">Manage accounts</a></div></div></div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b>Passkeys</b><p>Use your face, fingerprint, phone or a security key in place of the password. They also confirm big changes. Your password keeps working too.</p></div>
+              <div class="s-act"><button class="btn primary" type="button" id="pk-add" disabled>Add a passkey</button></div></div>
+            <div id="pk-list"><p class="muted">Checking…</p></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss" data-page="security" id="sec-foot" hidden>
+          <div class="ss-h"><h2>Signing out</h2><p>Lost a phone? Sign out everywhere.</p></div>
+          <div class="ss-b">
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b>This device</b><p>You'll need to sign in again here.</p></div>
+              <div class="s-act"><button class="btn" type="button" id="sec-out">Sign out</button></div></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b>Every device</b><p>Every phone and computer that's signed in, including this one.</p></div>
+              <div class="s-act"><button class="btn" type="button" id="sec-out-all">Sign out everywhere…</button></div></div>
+          </div>
+          </div>
+        </section>
+        <section class="ss" data-page="security" data-find="home screen app icon install" hidden>
+          <div class="ss-h"><h2>On your phone</h2><p>Opens full-screen, like an app, with its own icon.</p></div>
+          <div class="ss-b">
+          <div class="s"><div class="appicon">
           <img id="app-icon-img" src="/app-icon.png" alt="The home-screen icon" width="88" height="88">
           <div><div class="toolbar"><button class="btn" type="button" id="app-icon-pick">Choose a picture…</button><button class="btn" type="button" id="app-icon-reset" hidden>Use the built-in icon</button>
             <input type="file" id="app-icon-input" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div>
             <p class="st-note">Any picture works: it's cropped to a square and made 512 pixels across. Keep the important part in the middle, since phones round the corners.</p>
             <p class="st-note"><b>iPhone or iPad:</b> open the dashboard in Safari, tap Share, then Add to Home Screen. <b>Android:</b> in Chrome, tap ⋮, then Add to Home screen (or Install app). After changing the icon, remove the old one from your home screen and add it again.</p></div>
         </div></div>
-      </section>
-      <section class="set" aria-labelledby="su-h" data-page="general">
-        <div class="set-head"><div><h2 id="su-h">Set-up</h2><p class="muted set-lede">What LabKeel finds on this machine: pools, RAID arrays, drives, services worth adding, and what it may change.</p></div>
-          <a class="btn" href="#setup">Look again</a></div>
-      </section>
-      <section class="set" aria-labelledby="cfg-h" data-page="config" hidden>
-        <div class="set-head"><div><h2 id="cfg-h">Configuration files</h2><p class="muted set-lede">LabKeel's own docker-compose.yml, config.json, and each app's compose file. A change is checked before it's saved, the old file is kept, and it goes in the activity log.</p></div></div>
-        <div class="set-body">
+          </div>
+        </section>
+        <section class="ss ss-big" aria-labelledby="cfg-h" data-page="advanced" id="st-config" data-find="compose config.json yaml files" hidden>
+          <div class="ss-h"><h2 id="cfg-h">Configuration files</h2><p>You don't need these day to day: LabKeel's own docker-compose.yml, config.json, and each app's compose file.</p><p>These don't save by themselves. You review each change first, and the old file is kept.</p></div>
+          <div class="ss-b ss-pad">
           <div id="cfg-note"></div>
           <div class="cfg-bar"><div class="seg cfg-files" id="cfg-files" role="group" aria-label="File"></div>
             <div class="seg" id="cfg-mode" role="group" aria-label="Show as"><button type="button" data-mode="form">Form</button><button type="button" data-mode="text">Text</button></div></div>
@@ -428,194 +687,12 @@
           <textarea class="input cfg-text" id="cfg-text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-labelledby="cfg-h"></textarea>
           <div class="toolbar jc-end"><button class="btn" type="button" id="cfg-undo">Undo changes</button><button class="btn primary" type="button" id="cfg-review">Review and save…</button></div>
         </div>
-      </section>
-      <form id="st-form" novalidate>
-        <section class="set" data-page="general">
-          <div class="set-head"><div><h2>Dashboard</h2><p class="muted set-lede">How this dashboard behaves, on every device.</p></div></div>
-          <div class="set-body">
-            <div class="fields">
-              <label class="field"><span>Live numbers update every</span><select class="input" name="display.refresh_ms" data-num>
-                <option value="300">0.3 seconds</option><option value="400">0.4 seconds</option><option value="500">0.5 seconds</option>
-                <option value="1000">1 second</option><option value="2000">2 seconds (default)</option><option value="5000">5 seconds</option></select></label>
-            </div>
-            <p class="st-note mw-72ch">For the CPU, memory, network, GPU and power figures on Overview. The server only reads them this often while a dashboard page is open, so a fast setting costs nothing when nobody's looking.</p>
-          </div>
         </section>
-        <section class="set" data-page="containers">
-          <div class="set-head">
-            <div><h2>Container updates</h2><p class="muted set-lede">Look for newer versions of the images your containers run. Nothing is downloaded or changed: you choose when to update.</p></div>
-            <label class="switch"><input type="checkbox" name="updates.enabled"><span class="switch-ui" aria-hidden="true"></span><span class="sr">Check for container updates</span></label>
-          </div>
-          <div class="set-body" id="st-updates-body">
-            <div class="fields">
-              <label class="field"><span>Check every</span><select class="input" name="updates.hours" data-num>
-                <option value="1">Hour</option><option value="3">3 hours</option><option value="6">6 hours (default)</option><option value="12">12 hours</option><option value="24">Day</option></select></label>
-            </div>
-            <p class="st-note mw-72ch">LabKeel asks each image's registry (Docker Hub, GHCR and others) which version its tag points to now: one small request per image, which doesn't count towards Docker Hub's download limit. Images that need a login to read are skipped. To be told about new versions, tick it under Alerts.</p>
-          </div>
+        <section class="ss ss-big" data-page="advanced" id="st-activity" data-find="log history events who" hidden>
+          <div class="ss-h"><h2>Activity log</h2><p>What's happened, and who did it.</p></div>
+          <div class="ss-b"><div id="st-events"><p class="muted">Loading…</p></div></div>
         </section>
-        <section class="set" data-page="server">
-          <div class="set-head">
-            <div><h2>Restart schedule</h2><p class="muted set-lede">Restart the server on a regular schedule to apply updates and start fresh.</p></div>
-            <label class="switch"><input type="checkbox" name="restart.enabled"><span class="switch-ui" aria-hidden="true"></span><span class="sr">Scheduled restarts</span></label>
-          </div>
-          <div class="set-body" id="st-restart-body">
-            <p class="set-next" id="st-next"></p>
-            <div class="fields">
-              <label class="field"><span>How often</span><select class="input" name="restart.frequency"><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Once a month</option></select></label>
-              <label class="field" id="st-day-field"><span id="st-day-label">Day</span><select class="input" name="restart.weekday" data-num><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select></label>
-              <label class="field"><span>Time</span><input class="input" type="time" name="restart.time" required></label>
-            </div>
-            <fieldset class="checks">
-              <legend>Hold the restart while</legend>
-              <label class="check"><input type="checkbox" name="restart.wait_minecraft"> Someone is playing Minecraft</label>
-              <label class="check"><input type="checkbox" name="restart.wait_plex"> Someone is watching Plex</label>
-              <div class="field nested" id="st-plex-field">
-                <span>Plex token, so the dashboard can see who's watching</span>
-                <div class="row"><input class="input masked" type="text" name="plex.token" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore aria-label="Plex token"><button class="linkbtn" type="button" id="st-plex-clear" hidden>Remove</button></div>
-                <a class="faint small" href="https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/" target="_blank" rel="noopener">How to find your Plex token</a>
-              </div>
-            </fieldset>
-            <div class="fields">
-              <label class="field"><span>Keep checking for</span><select class="input" name="restart.wait_hours" data-num><option value="0">Don't wait</option><option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option><option value="6">6 hours</option></select></label>
-              <label class="field"><span>If it's still in use after that</span><select class="input" name="restart.if_still_busy"><option value="skip">Skip this time</option><option value="restart">Restart anyway</option></select></label>
-            </div>
-            <label class="check"><input type="checkbox" name="restart.only_if_updates"> Only restart when Ubuntu has updates waiting for one</label>
-          </div>
-          <div class="set-foot">
-            <div><b>Restart or shut down</b><p class="muted">Everything on the server goes offline. After a shut-down it stays off until someone presses the power button.</p></div>
-            <span class="toolbar"><button class="btn danger" type="button" id="st-shutdown-now">Shut down…</button><button class="btn danger" type="button" id="st-restart-now">Restart server…</button></span>
-          </div>
-        </section>
-
-        <section class="set" id="st-dc" data-page="storage">
-          <div class="set-head"><div><h2>Drive care</h2><p class="muted set-lede">What happens when a drive in a pool fails, and regular checks that catch problems early.</p></div></div>
-          <div class="set-body">
-            <div class="fields">
-              <label class="field"><span>Remind me about a drive waiting to be replaced</span><select class="input" name="drivecare.reminder_hours" data-num>
-                <option value="6">Every 6 hours</option><option value="12">Every 12 hours</option><option value="24">Once a day</option><option value="48">Every 2 days</option><option value="0">Don't remind me</option></select></label>
-              <label class="field"><span>When a replacement drive is plugged in</span><select class="input" name="drivecare.auto_replace" data-bool>
-                <option value="false">Tell me, and wait for me to start the rebuild</option><option value="true">Start rebuilding if it's blank and big enough</option></select></label>
-            </div>
-            <fieldset class="checks">
-              <legend>While a pool has no redundancy (a drive has failed, is offline or is being rebuilt)</legend>
-              <label class="check"><input type="checkbox" name="drivecare.hold_restarts"> Hold scheduled restarts</label>
-              <div class="field nested"><span>Pause these containers until the pool is healthy again</span><div class="ctr-picks" id="st-pause-list"></div></div>
-            </fieldset>
-            <div class="subset">
-              <h3>Warning limits</h3>
-              <div class="fields">
-                <label class="field"><span>NVMe drives hotter than</span><span class="unit"><input class="input" type="number" name="drivecare.nvme_hot" min="40" max="90" data-num><span>°C</span></span></label>
-                <label class="field"><span>Hard drives hotter than</span><span class="unit"><input class="input" type="number" name="drivecare.hdd_hot" min="35" max="70" data-num><span>°C</span></span></label>
-                <label class="field"><span>SSD endurance used: warn at</span><span class="unit"><input class="input" type="number" name="drivecare.wear_warn" min="10" max="99" data-num><span>%</span></span></label>
-                <label class="field"><span>Treat as failing at</span><span class="unit"><input class="input" type="number" name="drivecare.wear_bad" min="10" max="100" data-num><span>%</span></span></label>
-              </div>
-            </div>
-            <div class="subset">
-              <h3>Scrubs and self-tests</h3>
-              <label class="check">Remind me if a pool hasn't been scrubbed for <input class="input tiny" type="number" name="drivecare.scrub_days" min="0" max="365" data-num aria-label="Days"> days</label>
-              <p class="st-note">A scrub reads every block and repairs anything that has quietly gone wrong. Set 0 to turn the reminder off.</p>
-              <label class="check"><input type="checkbox" name="drivecare.selftest"> Run a self-test on every drive once a week</label>
-              <div class="fields" id="st-selftest-body">
-                <label class="field"><span>Day</span><select class="input" name="drivecare.selftest_weekday" data-num><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select></label>
-                <label class="field"><span>Time</span><input class="input" type="time" name="drivecare.selftest_time" required></label>
-              </div>
-              <label class="check" id="st-selftest-long"><input type="checkbox" name="drivecare.selftest_long_monthly"> Make the first one each month a long test</label>
-              <p class="st-note" id="st-selftest-note">Drives test themselves in the background and keep working meanwhile. A short test takes a couple of minutes; a long one reads the whole drive and can take hours on a big hard drive. You get an alert if one fails.</p>
-            </div>
-          </div>
-        </section>
-
-        <section class="set" data-page="alerts">
-          <div class="set-head"><div><h2>Alerts</h2><p class="muted set-lede">Get a notification on your phone or in Discord when something needs you. Each problem is sent once, and again when it's fixed.</p></div></div>
-          <div class="set-body">
-            <label class="field wide"><span>Send alerts to</span>
-              <span class="row"><input class="input" type="url" name="alerts.url" placeholder="https://ntfy.sh/your-topic or a Discord webhook" autocomplete="off" spellcheck="false"><button class="btn" type="button" id="st-test">Send test</button></span>
-              <span class="faint small" id="st-test-result">Works with the ntfy phone app or a Discord webhook. Leave it empty to only record alerts in the activity log.</span>
-            </label>
-          </div>
-        </section>
-
-        <section class="set" data-page="alerts">
-          <div class="set-head"><div><h2>What to tell you about</h2></div></div>
-          <div class="set-body alert-groups">
-            <div class="alert-group">
-              <h3>Drives and storage</h3>
-              <div class="alert-row"><label class="check"><input type="checkbox" name="alerts.drives"> A drive shows signs of failing or overheating</label></div>
-              <div class="alert-row"><label class="check"><input type="checkbox" name="alerts.pools"> A ZFS pool is degraded, has damaged files, or a scheduled snapshot fails</label></div>
-              <div class="alert-row"><label class="check"><input type="checkbox" name="alerts.pool_space"> A ZFS pool is filling up</label><label class="alert-limit">over <input class="input tiny" type="number" name="alerts.pool_threshold" min="50" max="99" data-num aria-label="Percent full, for ZFS pools"> % full</label></div>
-              <div class="alert-row"><label class="check"><input type="checkbox" name="alerts.disk_space"> A disk, or a dataset with a size limit, is filling up</label><label class="alert-limit">over <input class="input tiny" type="number" name="alerts.disk_threshold" min="50" max="99" data-num aria-label="Percent full, for disks and datasets"> % full</label></div>
-            </div>
-            <div class="alert-group">
-              <h3>Containers and services</h3>
-              <div class="alert-row"><label class="check"><input type="checkbox" name="alerts.containers"> A container crashes or keeps restarting</label></div>
-              <div class="alert-row"><label class="check"><input type="checkbox" name="alerts.services"> A service stops responding</label></div>
-              <div class="alert-row"><label class="check"><input type="checkbox" name="alerts.updates"> Newer images are out for your containers</label></div>
-            </div>
-            <div class="alert-group">
-              <h3>Servers</h3>
-              <div class="alert-row"><label class="check"><input type="checkbox" name="alerts.restarts"> The server restarts, or comes back online</label></div>
-              <div class="alert-row"><label class="check"><input type="checkbox" name="alerts.servers"> Another server you've added stops reporting, or has a problem</label></div>
-              <div class="alert-row"><label class="check"><input type="checkbox" name="alerts.slow"> The server slows down</label><label class="alert-limit">no readings for <input class="input tiny" type="number" name="alerts.slow_secs" min="5" max="300" data-num aria-label="Seconds without readings"> seconds</label></div>
-            </div>
-          </div>
-        </section>
-
-        <section class="set" data-page="alerts">
-          <div class="set-head">
-            <div><h2>Quiet hours</h2><p class="muted set-lede" id="st-quiet-note">Alerts that can wait arrive as one summary when quiet hours end. A failing drive, a degraded pool or repeated wrong passwords still get through straight away.</p></div>
-            <label class="switch"><input type="checkbox" name="alerts.quiet"><span class="switch-ui" aria-hidden="true"></span><span class="sr">Quiet hours</span></label>
-          </div>
-          <div class="set-body" id="st-quiet-body">
-            <div class="fields">
-              <label class="field"><span>From</span><input class="input" type="time" name="alerts.quiet_start"></label>
-              <label class="field"><span>To</span><input class="input" type="time" name="alerts.quiet_end"></label>
-            </div>
-          </div>
-        </section>
-
-        <section class="set" data-page="server">
-          <div class="set-head"><div><h2>Power use</h2><p class="muted set-lede">LabKeel finds this machine's hardware by itself and adds up what each part draws. Parts with a sensor are measured; the rest are estimated from what's fitted and how busy it is.</p></div></div>
-          <div class="set-body">
-            <div class="list" id="st-power"></div>
-            <div class="fields">
-              <div class="field minw-250"><span id="price-l">Electricity price per kWh</span>
-                <span class="row"><select class="input flex-none w-68" name="power.currency" aria-label="Currency"><option>£</option><option>€</option><option>$</option></select>
-                <input class="input" type="number" name="power.price" min="0" max="10" step="0.001" inputmode="decimal" placeholder="e.g. 0.245" aria-labelledby="price-l" data-num></span></div>
-            </div>
-            <p class="faint small m-0 mw-72ch">The price applies to past history too. Leave it empty to hide costs.</p>
-          </div>
-        </section>
-
-        <section class="set" data-page="containers">
-          <div class="set-head">
-            <div><h2>Weekly Docker clean-up</h2><p class="muted set-lede">Remove images no container is using, plus old build files, so they don't slowly fill the system drive. Anything removed downloads again when it's next needed.</p></div>
-            <label class="switch"><input type="checkbox" name="cleanup.enabled"><span class="switch-ui" aria-hidden="true"></span><span class="sr">Weekly Docker clean-up</span></label>
-          </div>
-          <div class="set-body" id="st-cleanup-body">
-            <div class="fields">
-              <label class="field"><span>Day</span><select class="input" name="cleanup.weekday" data-num><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select></label>
-              <label class="field"><span>Time</span><input class="input" type="time" name="cleanup.time" required></label>
-            </div>
-          </div>
-          <div class="set-foot">
-            <div><b>Clean up now</b><p class="muted" id="st-cleanup-last"></p></div>
-            <button class="btn" type="button" id="st-cleanup-now">Clean up now</button>
-          </div>
-        </section>
-
-        <div class="savebar" id="st-savebar" hidden>
-          <span>You have unsaved changes</span>
-          <span class="toolbar"><button class="btn" type="button" id="st-discard">Discard</button><button class="btn primary" type="submit">Save changes</button></span>
-        </div>
       </form>
-
-      <section class="st-activity" data-page="activity">
-        <h2>Activity</h2>
-        <div class="list" id="st-events"><div class="li muted">Loading…</div></div>
-      </section>
-      </div>
-      </div>
     </div>
 
     <!-- APPS -->
@@ -690,7 +767,7 @@
 <dialog id="tiles-dlg" class="dlg" aria-labelledby="td-title">
   <form id="td-form" method="dialog">
     <h2 id="td-title">Customise the Overview</h2>
-    <p class="muted fs-14 m-0">Choose the tiles along the top and their order. This changes it for everyone who signs in. How each one is drawn is in <a href="#settings:graphs" id="td-graphs">Settings → Overview graphs</a>.</p>
+    <p class="muted fs-14 m-0">Choose the tiles along the top and their order. This changes it for everyone who signs in. How each one is drawn is in <a href="#settings:graphs" id="td-graphs">Settings → Graphs</a>.</p>
     <ol class="tile-pick" id="td-list"></ol>
     <label class="field"><span>Second history chart</span>
       <select class="input" id="td-chart"><option value="auto">GPU if there is one, otherwise CPU and memory</option><option value="gpu">GPU</option><option value="cpumem">CPU and memory</option></select></label>

@@ -19,7 +19,7 @@ Each image ends up with one status:
   error    the check failed (registry down, tag deleted, rate limited…); `detail` says which
 
 Results are kept in the database (table image_checks, see db.py), so they survive restarts and the page
-reads them without waiting on any registry. The check runs on a schedule (Settings → Container updates) as
+reads them without waiting on any registry. The check runs on a schedule (Settings → Containers) as
 an asyncio task, and on demand from the Containers page.
 """
 import asyncio
@@ -400,7 +400,7 @@ def due(now=None):
 
 async def scheduler():
     """Runs for as long as LabKeel does (see main.BACKGROUND_TASKS). Looks every 10 minutes whether a check
-    is due (Settings → Container updates), so a changed setting applies without a restart."""
+    is due (Settings → Containers), so a changed setting applies without a restart."""
     await asyncio.sleep(START_DELAY)
     while True:
         try:

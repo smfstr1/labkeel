@@ -18,7 +18,7 @@ then `docker compose up -d`. Until then you can still browse the catalogue and s
 would get.
 
 Only admins see the Apps page. Adding or removing an app asks for your password again, and each step goes in
-**Settings → Activity**. LabKeel also needs `LABKEEL_HOST_COMMANDS` left on (the default) and Docker Compose on
+**Settings → Advanced**. LabKeel also needs `LABKEEL_HOST_COMMANDS` left on (the default) and Docker Compose on
 the machine (`docker compose version`).
 
 ## What happens when you add one

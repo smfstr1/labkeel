@@ -799,8 +799,14 @@ const MapSettings = {
   set(change, own = true) {
     Object.assign(this.draft, change);
     if (own) this.draft.look = "own";
-    this.dirty = true;
+    this.touched();
     this.render();
+  },
+  // saves by itself, a moment after the last change (an arrow key can move a machine several times a second)
+  touched() {
+    this.dirty = true;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.save(), 600);
   },
   width() {
     const room = $("#ms-frame").clientWidth - 2;
@@ -908,7 +914,7 @@ const MapSettings = {
           open = this.open === n.id,
           hid = d.hidden.includes(n.id);
         return `<li class="ms-row"><button type="button" class="ms-sym" data-ms="open" data-id="${esc(n.id)}" aria-expanded="${open}">${mapSvg(MAP_SYMBOLS[sym][1], 22)}<span><b>${esc(n.name)}</b><small>${MAP_SYMBOLS[sym][0]}</small></span><span class="ms-change">${open ? "Done" : "Change symbol"}</span></button>
-          <label class="check"><input type="checkbox" data-ms="show" data-id="${esc(n.id)}"${hid ? "" : " checked"}${n.own ? " disabled" : ""}> Show</label>
+          <label class="switch s-sw"><span class="s-on">${hid ? "Hidden" : "Shown"}</span><input type="checkbox" role="switch" aria-label="Show ${esc(n.name)} on the map" data-ms="show" data-id="${esc(n.id)}"${hid ? "" : " checked"}${n.own ? " disabled" : ""}><span class="switch-ui" aria-hidden="true"></span></label>
           ${
             open
               ? `<div class="ms-syms" role="radiogroup" aria-label="Symbol for ${esc(n.name)}">${Object.entries(
@@ -941,7 +947,6 @@ const MapSettings = {
         );
       })
       .join("");
-    $("#ms-savebar").hidden = !this.dirty;
     if (key)
       $$("[data-ms]")
         .find(x => x.dataset.ms === key[0] && x.dataset.v === key[1] && x.dataset.id === key[2])
@@ -974,19 +979,35 @@ const MapSettings = {
     if (what === "colour") return this.set({ colours: { ...d.colours, [id]: v } }, false);
     if (what === "show") return this.set({ hidden: flip(d.hidden, id) }, false);
   },
+  // Saves the draft. Anything changed while it's on its way is kept, and saved next.
   async save() {
-    const b = $("#ms-save");
-    b.disabled = true;
+    clearTimeout(this.timer);
+    if (this.saving || !this.dirty) return;
+    if (this.drag?.on) return this.touched(); // mid-drag: once it's put down
+    const was = this.copy(S.map),
+      sent = JSON.stringify(this.draft);
+    this.saving = true;
+    let ok = true;
     try {
       S.map = await apiSend("/api/map", this.draft, "PUT");
-      this.draft = this.copy(S.map);
-      this.dirty = false;
-      this.render();
-      toast("Saved. Everyone who signs in sees this map", "good");
+      toast("Saved. Everyone who signs in sees this map", "good", {
+        label: "Undo",
+        run: () => {
+          this.draft = this.copy(was);
+          this.touched();
+          this.render();
+        },
+      });
     } catch (e) {
-      if (!e.cancelled) toast(e.message, "bad");
+      ok = false;
+      if (e.message !== "Signed out") toast(`Not saved: ${e.message}`, "bad");
     }
-    b.disabled = false;
+    this.saving = false;
+    if (ok && JSON.stringify(this.draft) !== sent) return this.save();
+    this.dirty = false;
+    if (this.drag) return; // the next machine is already on the move: its own save follows
+    this.draft = this.copy(S.map);
+    this.render();
   },
 
   /* moving things: by dragging, or with the arrow keys */
@@ -1070,7 +1091,7 @@ const MapSettings = {
       if (b) return toast(`That would put another machine inside ${b.c.name}, so ${name(id)} went back`);
     }
     this.draft[this.key()] = Object.fromEntries(ids.map(x => [x, pos[x]]));
-    this.dirty = true;
+    this.touched();
   },
   // dropped inside a cluster it isn't in: ask, because that's a change to the cluster rather than to the map
   join(n, c) {
@@ -1124,11 +1145,6 @@ $("#ms-device").addEventListener("click", e => {
 });
 $("#ms-reset").addEventListener("click", () => MapSettings.set(MapSettings.copy(MAP_USUAL), false));
 $("#ms-tidy").addEventListener("click", () => MapSettings.set({ [MapSettings.key()]: {} }, false));
-$("#ms-save").addEventListener("click", () => MapSettings.save());
-$("#ms-discard").addEventListener("click", () => {
-  MapSettings.dirty = false;
-  MapSettings.show();
-});
 new ResizeObserver(() => MapSettings.refresh()).observe($("#ms-frame"));
 {
   const el = $("#ms-preview"),

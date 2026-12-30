@@ -3,40 +3,73 @@
 // itself.
 "use strict";
 
-// The Settings page: the form, saving (with the password where needed), status and the activity log
+// The Settings page: its tabs, saving each change as it's made (with the password where needed), finding a
+// setting, status and the activity log
 const Settings = {
   data: null,
-  dirty: false,
   inited: false,
-  timer: null,
+  PAGES: [
+    "general",
+    "alerts",
+    "containers",
+    "storage",
+    "server",
+    "graphs",
+    "map",
+    "appearance",
+    "security",
+    "advanced",
+  ],
+  OLD: { config: "advanced", activity: "advanced" }, // pages of their own until 0.5.10: old links still work
   form() {
     return $("#st-form");
   },
+  // every setting's box, by its name in settings.json. A few switches stand for a number or a list instead
+  // (data-virtual): off is 0 or none
   fields() {
     return [...this.form().elements].filter(el => el.name);
+  },
+  field(name) {
+    return this.fields().find(el => el.name === name);
+  },
+  virtual(path) {
+    return $(`#st-form [data-virtual="${path}"]`);
   },
   init() {
     if (this.inited) return;
     this.inited = true;
     const f = this.form();
-    f.addEventListener("input", () => this.markDirty());
-    f.addEventListener("change", () => this.markDirty());
     f.addEventListener("submit", e => {
       e.preventDefault();
-      this.save();
+      document.activeElement?.blur?.(); // Enter in a box: done with it, so it saves
     });
-    $("#st-discard").addEventListener("click", () => this.fill(this.data.settings));
+    f.addEventListener("change", e => this.changed(e.target));
+    // part-way through typing: a refresh mustn't put the old value back (see fill)
+    f.addEventListener("input", e => e.target.name && (e.target.dataset.typing = "1"));
+    f.addEventListener("focusout", e => {
+      this.flush();
+      delete e.target.dataset.typing;
+    });
+    window.addEventListener("pagehide", () => this.flush());
+    window.addEventListener("hashchange", () => this.flush());
+    f.addEventListener("click", e => {
+      const b = e.target.closest("[data-put-back]");
+      if (b) this.putBack(b.dataset.putBack);
+      const tab = e.target.closest(".ss-open");
+      if (tab) this.find("");
+    });
     $("#st-events").addEventListener("click", e => {
       if (e.target.id === "st-ev-more") {
         this.evShown = (this.evShown || 20) + 40;
         this.renderEvents();
       }
     });
-    $("#st-plex-clear").addEventListener("click", () => {
-      this.clearToken = true;
-      $("#st-plex-clear").hidden = true;
-      f.elements["plex.token"].placeholder = "Will be removed when you save";
-      this.markDirty();
+    $("#st-plex-clear").addEventListener("click", () =>
+      this.save({ plex: { clear_token: true } }, "Plex token removed").catch(() => {}),
+    );
+    $("#st-find").addEventListener("input", e => this.find(e.target.value));
+    $("#st-find").addEventListener("keydown", e => {
+      if (e.key === "Escape") this.find("");
     });
     $("#st-test").addEventListener("click", () => this.test());
     $("#st-restart-now").addEventListener("click", () => this.confirmRestart());
@@ -55,41 +88,28 @@ const Settings = {
       if (currentView === "settings" && !document.hidden) this.load();
     }, 30000);
   },
-  PAGES: [
-    "general",
-    "security",
-    "alerts",
-    "containers",
-    "storage",
-    "graphs",
-    "map",
-    "server",
-    "config",
-    "activity",
-    "appearance",
-  ],
   async open(page) {
     // a viewer has no settings to change, except how it looks for them
     if (document.body.classList.contains("viewer")) return this.page(page === "graphs" ? page : "appearance");
     this.init();
-    this.page(this.PAGES.includes(page) ? page : this.lastPage || "general");
+    const name = this.OLD[page] || page;
+    if (this.query) this.find("");
+    this.page(this.PAGES.includes(name) ? name : this.lastPage || "general");
+    if (this.OLD[page]) $(`#st-${page}`).scrollIntoView({ block: "start" });
     await this.load();
   },
-  // Settings is split into pages (General, Security, Alerts...): one shows at a time. The form behind them is
-  // still one form, so unsaved changes on one page are kept while you look at another.
+  // Settings is split into tabs: one shows at a time
   page(name) {
     this.lastPage = name;
     if (name === "appearance") Appearance.render();
-    if (name === "config") ConfigFiles.load();
+    if (name === "advanced") ConfigFiles.load();
     if (name === "map") MapSettings.show();
     if (name === "graphs") GraphSettings.show();
-    $$("#view-settings [data-page]").forEach(el => {
-      if (!el.closest("#st-nav")) el.hidden = el.dataset.page !== name;
-    });
+    $$("#st-form > section").forEach(el => (el.hidden = el.dataset.page !== name));
     $$("#st-nav a").forEach(a =>
       a.dataset.page === name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"),
     );
-    // phones show the menu as one scrolling row: bring the chosen page's tab into view
+    // where the tabs don't all fit they scroll sideways: bring the chosen one into view
     const nav = $("#st-nav"),
       tab = $(`#st-nav a[data-page="${name}"]`);
     if (tab && nav.scrollWidth > nav.clientWidth) {
@@ -98,6 +118,73 @@ const Settings = {
       nav.scrollLeft += t.left - n.left - (n.width - t.width) / 2;
     }
   },
+
+  /* ---- finding a setting: every tab at once, showing only the rows that match. They work as they are ---- */
+  find(text) {
+    const box = $("#st-find"),
+      q = text.trim().toLowerCase(),
+      was = this.query;
+    if (box.value !== text) box.value = text;
+    this.query = q;
+    $("#view-settings").classList.toggle("searching", !!q);
+    const mark = window.Highlight && CSS.highlights ? new Highlight() : null;
+    if (!q) {
+      $$("#st-form .no-hit").forEach(el => el.classList.remove("no-hit"));
+      $("#st-found").hidden = true;
+      CSS.highlights?.delete("st-find");
+      if (was) this.page(this.lastPage || "general");
+      return;
+    }
+    if (!was) Appearance.render(); // the one tab whose rows are only drawn when it's opened
+    let n = 0;
+    const words = q.split(/\s+/),
+      hit = t => words.every(w => t.toLowerCase().includes(w));
+    for (const sec of $$("#st-form > section")) {
+      const head = $(".ss-h", sec),
+        tab = $(`#st-nav a[data-page="${sec.dataset.page}"]`).textContent,
+        rows = $$(".ss-b > .s, .ss-b .ap-row, #sec-list > .s", sec);
+      if (!$(".ss-open", head))
+        head.insertAdjacentHTML(
+          "beforeend",
+          `<a class="ss-open" href="#settings:${sec.dataset.page}">Open ${esc(tab)}</a>`,
+        );
+      const named = hit(`${$("h2", head).textContent} ${tab} ${sec.dataset.find || ""}`),
+        found = rows.filter(r =>
+          hit(
+            $$("b, p, small", r)
+              .map(x => x.textContent)
+              .join(" "),
+          ),
+        ),
+        big = sec.classList.contains("ss-big"); // a whole page of its own: just say where it is
+      const show = big ? named : named || found.length;
+      sec.hidden = !show || !!sec.classList.contains("hidden");
+      rows.forEach(r => r.classList.toggle("no-hit", !big && found.length > 0 && !found.includes(r)));
+      if (!show) continue;
+      n += big ? 1 : found.length || rows.length;
+      if (mark)
+        for (const el of [$("h2", head), ...(big ? [] : rows.flatMap(r => $$("b, p", r)))])
+          for (const t of el.childNodes)
+            if (t.nodeType === 3)
+              for (const w of words)
+                for (
+                  let i = t.data.toLowerCase().indexOf(w);
+                  i >= 0;
+                  i = t.data.toLowerCase().indexOf(w, i + w.length)
+                ) {
+                  const r = new Range();
+                  r.setStart(t, i);
+                  r.setEnd(t, i + w.length);
+                  mark.add(r);
+                }
+    }
+    if (mark) CSS.highlights.set("st-find", mark);
+    $("#st-found").hidden = false;
+    $("#st-found").textContent = n
+      ? `${n} match${n === 1 ? "" : "es"} for “${text.trim()}”. Change them here, or open their tab.`
+      : `Nothing matches “${text.trim()}”. Try another word, such as restart, update or drive.`;
+  },
+
   async loadSecurity() {
     let d;
     try {
@@ -113,20 +200,20 @@ const Settings = {
     if (!d.https)
       conn = [
         "bad",
-        "Not encrypted",
+        "The connection isn't encrypted",
         'Passwords and everything on this page travel in plain text. Remove <span class="mono">LABKEEL_HTTPS: "off"</span> from docker-compose.yml, or only open the dashboard through Caddy over https.',
       ];
     else if (t.mode === "tailscale")
       conn = [
         t.error ? "warn" : "good",
-        "Encrypted with a trusted certificate",
-        `A Tailscale certificate for <span class="mono">${esc(t.domain)}</span>, renewed automatically. Valid until ${esc(until)}.` +
+        "The connection is encrypted",
+        `Nobody on your network can read what you send. A trusted Tailscale certificate for <span class="mono">${esc(t.domain)}</span>, renewed automatically. Valid until ${esc(until)}.` +
           (t.error ? ` ${esc(t.error)}. The dashboard keeps trying every 10 minutes.` : ""),
       ];
     else if (t.mode === "custom")
       conn = [
         "good",
-        "Encrypted with your certificate",
+        "The connection is encrypted, with your certificate",
         `Valid until ${esc(until)}${t.domain ? ` for <span class="mono">${esc(t.domain)}</span>` : ""}.`,
       ];
     else if (t.mode === "self-signed")
@@ -147,14 +234,15 @@ const Settings = {
     const auth = d.auth
       ? [
           "good",
-          "Sign-in required",
-          `${n("admins", "admin")} and ${n("viewers", "viewer")}. Passwords are stored only as Argon2id hashes. After 5 wrong passwords, sign-in from that address pauses for 15 minutes and you get an alert. <a href="/account">Manage accounts</a>.`,
+          "Everyone has to sign in",
+          `${n("admins", "admin")} and ${n("viewers", "viewer")}. Passwords are stored only as Argon2id hashes. After 5 wrong passwords, sign-in from that address pauses for 15 minutes and you get an alert.`,
         ]
       : [
           "bad",
-          "No sign-in",
+          "Nobody has to sign in",
           'Anyone who can reach this page can restart the server and change settings. Remove <span class="mono">LABKEEL_ALLOW_NO_SIGN_IN</span> from docker-compose.yml to set up an account.',
         ];
+    $("#sec-accounts").hidden = !d.auth;
     const rows = [conn, auth];
     if (d.proxy?.on)
       rows.push([
@@ -163,14 +251,21 @@ const Settings = {
         `Your reverse proxy signs people in and passes their name in <span class="mono">${esc(d.proxy.header)}</span>. Only requests from <span class="mono">LABKEEL_TRUSTED_PROXY</span> are believed.`,
       ]);
     if (d.hsts)
-      rows.push(["good", "HTTPS only", "Browsers are told to always use https:// for this address (LABKEEL_HSTS)."]);
+      rows.push([
+        "good",
+        "Browsers must use the secure address",
+        "They're told to always use https:// for this address (LABKEEL_HSTS).",
+      ]);
+    const poor = rows.filter(r => r[0] !== "good").length;
+    $("#sec-lede").textContent = !poor
+      ? "Everything here is as it should be."
+      : `${poor === 1 ? "One thing" : `${poor} things`} here could be better.`;
     $("#sec-list").innerHTML = rows
       .map(
-        ([lvl, title, text]) =>
-          `<div class="sec-row"><span class="dot ${lvl}"></span><div><b>${title}</b><p>${text}</p></div></div>`,
+        ([lvl, title, text]) => `<div class="s s-check">${secIcon(lvl)}<div><b>${title}</b><p>${text}</p></div></div>`,
       )
       .join("");
-    $("#sec-foot").hidden = !d.auth;
+    $("#sec-foot").classList.toggle("hidden", !d.auth);
   },
   async load() {
     this.loadSecurity();
@@ -180,122 +275,232 @@ const Settings = {
     $("#st-power").innerHTML = powerParts(S.sys?.power);
     try {
       const d = await api("/api/settings");
-      this.data = d;
-      if (!this.dirty) this.fill(d.settings);
-      this.renderStatus();
+      if (!this.busy()) this.got(d);
     } catch (e) {
       $("#st-banners").innerHTML = `<div class="banner bad">Couldn't load settings: ${esc(e.message)}</div>`;
     }
     this.loadEvents();
   },
+  got(d) {
+    this.data = d;
+    this.fill(d.settings);
+    this.renderStatus();
+  },
+
+  /* ---- showing what's saved ---- */
   fill(s) {
+    const typing = document.activeElement;
     for (const el of this.fields()) {
+      // leave a box alone while someone is part-way through typing in it
+      if (el === typing && el.dataset.typing && !["checkbox", "select-one"].includes(el.type)) continue;
       const v = getPath(s, el.name);
       if (el.name === "plex.token") {
         el.value = "";
         el.placeholder = s.plex.token_set ? "Saved. Paste a new one to replace it" : "Paste your Plex token";
         continue;
       }
-      if (el.type === "checkbox") el.checked = !!v;
-      else if (el.hasAttribute("data-bool")) el.value = String(!!v);
+      if (el.dataset.true) el.checked = v === el.dataset.true;
+      else if (el.type === "checkbox") el.checked = !!v;
       else if (el.name === "power.price") el.value = v ? String(v) : "";
+      else if (this.virtual(el.name) && !v)
+        el.value = String(getPath(this.data.defaults, el.name)); // off: what it'd be if it were on
       else if (v != null) el.value = String(v);
+    }
+    for (const el of $$("#st-form [data-virtual]")) {
+      const v = getPath(s, el.dataset.virtual);
+      el.checked = Array.isArray(v) ? v.length > 0 || (this.picking && el.checked) : !!v;
     }
     this.renderPauseList(s.drivecare.pause_containers || []);
     $("#st-plex-clear").hidden = !s.plex.token_set;
-    this.clearToken = false;
-    this.dirty = false;
-    $("#st-savebar").hidden = true;
     this.syncUI();
-  },
-  collect() {
-    const out = {};
-    for (const el of this.fields()) {
-      if (el.name === "plex.token" && !el.value.trim()) continue;
-      setPath(
-        out,
-        el.name,
-        el.type === "checkbox"
-          ? el.checked
-          : el.hasAttribute("data-num")
-            ? Number(el.value)
-            : el.hasAttribute("data-bool")
-              ? el.value === "true"
-              : el.value,
-      );
-    }
-    setPath(
-      out,
-      "drivecare.pause_containers",
-      $$("#st-pause-list input:checked").map(i => i.value),
-    );
-    if (this.clearToken) setPath(out, "plex.clear_token", true);
-    return out;
   },
   // containers to stop while a pool has no redundancy: everything Docker knows about, plus any saved name that's gone
   renderPauseList(selected) {
-    const el = $("#st-pause-list");
-    if (!el) return;
-    const chosen = new Set(selected);
+    const el = $("#st-pause-list"),
+      chosen = new Set(selected);
     const items = (S.containers?.items || []).filter(c => !c.is_self).map(c => [c.name, c.display || c.name]);
     for (const n of chosen) if (!items.some(([k]) => k === n)) items.push([n, n]);
     items.sort((a, b) => a[1].localeCompare(b[1]));
-    el.innerHTML = items.length
+    const html = items.length
       ? items
           .map(
             ([k, label]) =>
-              `<label class="check"><input type="checkbox" value="${esc(k)}"${chosen.has(k) ? " checked" : ""}><span title="${esc(k)}">${esc(label)}</span></label>`,
+              `<label class="check"><input type="checkbox" data-pause value="${esc(k)}"${chosen.has(k) ? " checked" : ""}><span title="${esc(k)}">${esc(label)}</span></label>`,
           )
           .join("")
       : `<span class="faint small">No containers found.</span>`;
+    const at = document.activeElement?.closest?.("[data-pause]")?.value;
+    el.innerHTML = html;
     this.pauseKey = items.map(i => i[0]).join("|");
+    if (at)
+      $$("[data-pause]", el)
+        .find(i => i.value === at)
+        ?.focus({ preventScroll: true });
   },
-  markDirty() {
-    this.dirty = true;
-    $("#st-savebar").hidden = false;
-    this.syncUI();
-    this.renderStatus();
-  },
+  // what follows from the boxes as they are now: each switch says what it means, and shows what goes with it
   syncUI() {
-    const f = this.form().elements,
-      freq = f["restart.frequency"].value;
-    $("#st-day-field").classList.toggle("hidden", freq === "daily");
-    $("#st-day-label").textContent = freq === "monthly" ? "On the first" : "Day";
-    $("#st-restart-body").classList.toggle("off", !f["restart.enabled"].checked);
-    $("#st-cleanup-body").classList.toggle("off", !f["cleanup.enabled"].checked);
-    $("#st-updates-body").classList.toggle("off", !f["updates.enabled"].checked);
-    $("#st-plex-field").classList.toggle("hidden", !f["restart.wait_plex"].checked);
-    f["alerts.disk_threshold"].disabled = !f["alerts.disk_space"].checked;
-    f["alerts.pool_threshold"].disabled = !f["alerts.pool_space"].checked;
-    f["alerts.slow_secs"].disabled = !f["alerts.slow"].checked;
-    const st = f["drivecare.selftest"].checked;
-    $("#st-selftest-body").classList.toggle("off", !st);
-    f["drivecare.selftest_weekday"].disabled =
-      f["drivecare.selftest_time"].disabled =
-      f["drivecare.selftest_long_monthly"].disabled =
-        !st;
-    f["alerts.quiet_start"].disabled = f["alerts.quiet_end"].disabled = !f["alerts.quiet"].checked;
-    $("#st-quiet-body").classList.toggle("off", !f["alerts.quiet"].checked);
-  },
-  async save() {
-    const btn = $("#st-savebar .primary");
-    btn.disabled = true;
-    btn.textContent = "Saving…";
-    try {
-      const d = await apiSend("/api/settings", this.collect(), "PUT");
-      this.data = d;
-      this.fill(d.settings);
-      this.renderStatus();
-      this.loadEvents();
-      applyRefresh(d.settings.display.refresh_ms);
-      return true;
-    } catch (e) {
-      if (!e.cancelled) alertBanner(`Couldn't save settings: ${e.message}`);
-      return false;
-    } finally {
-      btn.disabled = false;
-      btn.textContent = "Save changes";
+    const on = key => $(`#st-form [data-key="${key}"]`)?.checked;
+    for (const el of $$("#st-form [data-key]")) {
+      const p = $(`#${el.getAttribute("aria-describedby")}`);
+      p.textContent = el.checked ? p.dataset.on : p.dataset.off;
+      el.previousElementSibling.textContent = el.checked ? "On" : "Off";
     }
+    for (const el of $$("#st-form [data-when]")) el.hidden = !el.dataset.when.split("|").some(on);
+    const freq = this.field("restart.frequency").value;
+    $("#st-day-field").hidden = freq === "daily";
+    $("#st-day-label").textContent = freq === "monthly" ? "on the first" : "on";
+    // only means something while drives are tested, or while something is worth waiting for
+    this.pair("drivecare.selftest_long_monthly", on("drivecare.selftest"));
+    this.pair("restart.if_still_busy", on("restart.wait_minecraft") || on("restart.wait_plex"));
+    for (const k of ["restart.only_if_updates", "restart.wait_minecraft", "restart.wait_plex"])
+      this.pair(k, on("restart.enabled"));
+    if (!on("restart.enabled")) this.pair("restart.if_still_busy", false);
+    if (!this.data) return;
+    // a limit that isn't LabKeel's own: say so, with a way back
+    for (const el of $$("#st-form [data-back]")) {
+      const f = this.field(el.dataset.back),
+        usual = String(getPath(this.data.defaults, f.name)),
+        same = f.value === usual;
+      el.hidden = same;
+      if (same) continue;
+      const words = f.options ? [...f.options].find(o => o.value === usual).textContent : usual;
+      el.innerHTML = `<span class="pill info">Changed</span> <button class="linkbtn" type="button" data-put-back="${f.name}">Put back to ${esc(words)}</button>`;
+    }
+  },
+  pair(key, usable) {
+    const el = $(`#st-form [data-key="${key}"]`);
+    el.disabled = !usable;
+    el.closest(".s").classList.toggle("idle", !usable);
+  },
+
+  /* ---- saving: each change by itself, one at a time, in the order they were made ---- */
+  waiting: new Map(), // boxes changed a moment ago: a time or a number may still be on its way up
+  queue: Promise.resolve(),
+  sent: new Map(), // values on their way to the server
+  sending: 0,
+  busy() {
+    return this.sending > 0 || this.waiting.size > 0;
+  },
+  changed(el) {
+    if (el.matches("[data-pause]")) return this.changedPause();
+    if (el.dataset.virtual) return this.changedVirtual(el);
+    if (!el.name) return;
+    this.syncUI();
+    this.later(el, el.type === "time" || el.type === "number" ? 800 : 0);
+  },
+  later(el, ms) {
+    clearTimeout(this.waiting.get(el));
+    if (!ms) {
+      this.waiting.delete(el);
+      return this.commit(el);
+    }
+    this.waiting.set(
+      el,
+      setTimeout(() => this.later(el, 0), ms),
+    );
+  },
+  flush() {
+    for (const el of [...this.waiting.keys()]) this.later(el, 0);
+  },
+  value(el) {
+    if (el.dataset.true) return el.checked ? el.dataset.true : el.dataset.false;
+    if (el.type === "checkbox") return el.checked;
+    return el.hasAttribute("data-num") ? Number(el.value) : el.value.trim();
+  },
+  commit(el) {
+    delete el.dataset.typing;
+    const name = this.title(el);
+    if (!el.checkValidity()) {
+      const why =
+        el.min && el.max && el.type === "number"
+          ? `${name}: use a number from ${el.min} to ${el.max}`
+          : `${name}: that isn't something LabKeel can use`;
+      toast(`${why}. It's back as it was.`, "bad");
+      return this.fill(this.data.settings);
+    }
+    if (el.name === "plex.token") {
+      if (el.value.trim()) this.save({ plex: { token: el.value.trim() } }, "Plex token saved").catch(() => {});
+      return;
+    }
+    this.set(el.name, this.value(el), `${name}: ${this.said(el)}`);
+  },
+  // a switch that stands for a number: off is 0, and on is whatever its box says
+  changedVirtual(el) {
+    const path = el.dataset.virtual;
+    this.syncUI();
+    if (path === "drivecare.pause_containers") {
+      this.picking = el.checked; // nothing to save until one is ticked
+      if (!el.checked) this.set(path, [], `${this.title(el)}: off`);
+      return;
+    }
+    this.set(path, el.checked ? Number(this.field(path).value) : 0, `${this.title(el)}: ${el.checked ? "on" : "off"}`);
+  },
+  changedPause() {
+    const list = $$("#st-pause-list input:checked").map(i => i.value);
+    this.picking = true; // the last one unticked: leave the list open rather than snap it shut
+    this.set("drivecare.pause_containers", list, `Pause busy containers: ${list.length || "none"} chosen`);
+  },
+  // the words beside a box, for "Saved" and for problems
+  title(el) {
+    return ($("b", el.closest(".s"))?.textContent || "Setting").trim();
+  },
+  said(el) {
+    if (el.type === "checkbox") return el.checked ? "on" : "off";
+    if (el.name === "alerts.url" || el.name === "power.price") return el.value ? "changed" : "cleared";
+    const text = el.options ? el.selectedOptions[0].textContent : el.value,
+      unit = $(".s-u", el.closest(".s"))?.textContent || "";
+    return `${text}${unit && (unit === "%" ? unit : ` ${unit}`)}`;
+  },
+  // one setting, with Undo
+  set(path, value, what) {
+    // what it was: the last value sent, if that's still on its way
+    const was = this.sent.has(path) ? this.sent.get(path) : getPath(this.data.settings, path);
+    if (JSON.stringify(was) === JSON.stringify(value)) return;
+    const body = {};
+    setPath(body, path, value);
+    this.sent.set(path, value);
+    this.save(body, `Saved. ${what}`, () => this.set(path, was, `${what.split(":")[0]}: back as it was`)).catch(
+      () => {},
+    );
+  },
+  putBack(path) {
+    const el = this.field(path);
+    el.value = String(getPath(this.data.defaults, path));
+    this.syncUI();
+    this.commit(el);
+    el.focus({ preventScroll: true });
+  },
+  // Sends only what changed, after anything still being sent. If it's refused, or the password it asks for isn't
+  // given, the page goes back to what's really saved. Throws then, so Send test knows not to go on.
+  save(body, done, undo) {
+    this.sending++;
+    const job = this.queue.then(async () => {
+      let d = null;
+      try {
+        d = await apiSend("/api/settings", body, "PUT");
+        toast(done, "good", undo ? { label: "Undo", run: undo } : null);
+        applyRefresh(d.settings.display.refresh_ms);
+      } catch (e) {
+        if (e.message !== "Signed out")
+          toast(
+            e.cancelled ? "Not changed: it needs your password" : `Not saved: ${e.message}`,
+            e.cancelled ? "" : "bad",
+          );
+        throw e;
+      } finally {
+        this.sending--;
+        if (d) this.data = d;
+        // with more on its way, wait for the last answer rather than flick those switches back
+        if (!this.busy()) {
+          this.sent.clear();
+          if (!d) this.picking = false;
+          this.got(this.data);
+        }
+      }
+      this.loadEvents();
+    });
+    this.queue = job.catch(() => {});
+    return job;
   },
   when(iso) {
     const tz = this.data.status.timezone,
@@ -314,7 +519,7 @@ const Settings = {
     if (!this.data) return;
     const st = this.data.status,
       s = this.data.settings;
-    $("#st-tz").textContent = `Times are in ${st.timezone}, the server's time zone`;
+    $$(".st-tz").forEach(el => (el.textContent = `Times are in ${st.timezone}, the server's time zone.`));
     let b = "";
     if (st.reboot_required)
       b += `<div class="banner">Ubuntu has installed updates that need a restart${st.reboot_pkgs.length ? ` (${esc(st.reboot_pkgs.slice(0, 4).join(", "))}${st.reboot_pkgs.length > 4 ? " and more" : ""})` : ""}.</div>`;
@@ -322,14 +527,13 @@ const Settings = {
     $("#st-banners").innerHTML = b;
     settingsBadge();
     let next = "";
-    if (this.dirty) next = "";
-    else if (s.restart.enabled && st.next_restart) {
+    if (s.restart.enabled && st.next_restart) {
       next = `Next restart: <b>${esc(this.when(st.next_restart))}</b>`;
       if (st.waiting)
         next += `<br><span class="tag warn">Holding it now: ${esc(st.busy_now.join(", ") || "in use")}</span>`;
       else if (st.busy_now.length)
         next += `<br><span class="muted">In use right now: ${esc(st.busy_now.join(", "))}</span>`;
-    } else if (!s.restart.enabled) next = `<span class="muted">Scheduled restarts are off.</span>`;
+    }
     $("#st-next").innerHTML = next;
     const rb = $("#st-restart-now");
     rb.disabled = !st.can_reboot;
@@ -338,11 +542,11 @@ const Settings = {
       : "The dashboard container needs pid: host and privileged mode to restart the machine";
     $("#st-shutdown-now").disabled = !st.can_shutdown;
     $("#st-quiet-note").textContent = st.quiet_now
-      ? `Quiet hours now${st.held_alerts ? `: ${st.held_alerts} alert${st.held_alerts === 1 ? " is" : "s are"} waiting for the summary` : ""}. Urgent alerts still get through.`
-      : "Alerts that can wait arrive as one summary when quiet hours end. A failing drive, a degraded pool or repeated wrong passwords still get through straight away.";
+      ? `. It's quiet now${st.held_alerts ? `, and ${st.held_alerts} alert${st.held_alerts === 1 ? " is" : "s are"} waiting` : ""}.`
+      : "";
     // new containers may have appeared since the list was drawn
     const shown = new Set((this.pauseKey || "").split("|"));
-    if (!this.dirty && (S.containers?.items || []).some(c => !c.is_self && !shown.has(c.name)))
+    if (!this.busy() && (S.containers?.items || []).some(c => !c.is_self && !shown.has(c.name)))
       this.renderPauseList(s.drivecare.pause_containers || []);
     const last = st.cleanup_last;
     $("#st-cleanup-last").textContent =
@@ -382,7 +586,9 @@ const Settings = {
     }
     btn.disabled = true;
     btn.textContent = "Sending…";
-    if (this.dirty && !(await this.save())) {
+    this.flush();
+    await this.queue; // the address may only just have been typed
+    if (this.form().elements["alerts.url"].value.trim() !== this.data.settings.alerts.url) {
       btn.disabled = false;
       btn.textContent = "Send test";
       return;
@@ -434,6 +640,12 @@ const Settings = {
   },
 };
 
+// a tick in a circle, or the warning triangle Storage uses, for the Security tab's list
+const secIcon = lvl =>
+  lvl === "good"
+    ? `<svg class="s-ok" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Good"><circle cx="10" cy="10" r="7.5"/><path d="M6.8 10.2l2.2 2.2 4.2-4.6"/></svg>`
+    : tri(lvl, "Could be better");
+
 async function signOut(all) {
   try {
     await api(all ? "/api/logout-all" : "/api/logout", { method: "POST" });
@@ -479,7 +691,7 @@ document.addEventListener("keydown", e => {
   }
 });
 
-// LabKeel updating itself (see selfupdate.py): Settings → LabKeel, and "update" beside Settings in the sidebar
+// LabKeel updating itself (see selfupdate.py): Settings → General, and "update" beside Settings in the sidebar
 function settingsBadge() {
   const ready = Settings.data?.status?.reboot_required || SelfUpdate.d?.check?.status === "update";
   const ns = $("#nav-settings");
@@ -713,7 +925,7 @@ $("#lk-body").addEventListener("click", e => {
   if (e.target.closest("#lk-tidy")) SelfUpdate.tidy();
 });
 
-// Settings → Appearance: the theme, and the menu's order. Both are this browser's own (core.js keeps and applies
+// Settings → Looks: the theme, and the menu's order. Both are this browser's own (core.js keeps and applies
 // them), so they need no admin and nothing is sent to the server.
 const Appearance = {
   render() {
@@ -758,20 +970,16 @@ const Appearance = {
         ]),
       ) +
       row(
-        "Menu icons",
-        "A small picture beside each page's name in the menu on a computer.",
-        pick("icons", [
-          ["off", "Names only"],
-          ["on", "Icons and names"],
-        ]),
+        "Icons in the menu",
+        u.icons === "on" ? "A small picture beside each page's name, on a computer." : "The menu shows names only.",
+        onOff("Icons in the menu", u.icons === "on", `data-ui="icons" data-v="${u.icons === "on" ? "off" : "on"}"`),
       ) +
       row(
         "Movement",
-        "Rows gliding in, apps folding, menus easing open. Always off if the device asks for less motion.",
-        pick("motion", [
-          ["on", "On"],
-          ["off", "Off"],
-        ]),
+        u.motion === "on"
+          ? "Rows glide in and menus ease open. Always off if your device asks for less motion."
+          : "Everything appears straight away.",
+        onOff("Movement", u.motion === "on", `data-ui="motion" data-v="${u.motion === "on" ? "off" : "on"}"`),
       );
     $("#ap-reset").disabled = !stored("hd-ui");
     const viewer = document.body.classList.contains("viewer");
@@ -785,7 +993,7 @@ const Appearance = {
           name = esc($(".nav-lbl", a).textContent),
           off = hidden.includes(v);
         return `<li class="nv-row ${off ? "off" : ""}"><span class="nv-name">${name}</span>
-          <label><input type="checkbox" data-nv-show="${v}"${off ? "" : " checked"}${v === "settings" ? " disabled" : ""}> Show</label>
+          <label class="switch s-sw"><span class="s-on">${off ? "Hidden" : "Shown"}</span><input type="checkbox" role="switch" aria-label="Show ${name}" data-nv-show="${v}"${off ? "" : " checked"}${v === "settings" ? " disabled" : ""}><span class="switch-ui" aria-hidden="true"></span></label>
           <button class="btn small" type="button" data-nv-move="${v}" data-by="-1" aria-label="Move ${name} up"${i ? "" : " disabled"}>↑</button>
           <button class="btn small" type="button" data-nv-move="${v}" data-by="1" aria-label="Move ${name} down"${i < rows.length - 1 ? "" : " disabled"}>↓</button></li>`;
       })
@@ -835,7 +1043,9 @@ $("#ap-rows").addEventListener("click", e => {
   if (!b) return;
   UiPrefs.set(b.dataset.ui, b.dataset.v);
   Appearance.render();
-  $(`#ap-rows [data-ui="${b.dataset.ui}"][data-v="${b.dataset.v}"]`).focus();
+  (
+    $(`#ap-rows [data-ui="${b.dataset.ui}"][data-v="${b.dataset.v}"]`) || $(`#ap-rows [data-ui="${b.dataset.ui}"]`)
+  ).focus();
 });
 $("#ap-reset").addEventListener("click", () => {
   UiPrefs.reset();

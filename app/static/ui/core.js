@@ -200,7 +200,7 @@ const LOOKS = [
   ["mint", "Mint", "Light and green", "light", "#eef5f1", "#ffffff", "#17794f", "#14261d"],
   ["lavender", "Lavender", "Light and purple", "light", "#f2f0f8", "#ffffff", "#6447c4", "#1f1a33"],
 ];
-// Your own touches on top of the theme (Settings → Appearance), kept in this browser as "hd-ui".
+// Your own touches on top of the theme (Settings → Looks), kept in this browser as "hd-ui".
 // An accent: [name, label, on dark themes: the colour and its lighter focus ring, on light themes: the same two]
 const ACCENTS = [
   ["theme", "The theme's own"],

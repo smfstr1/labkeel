@@ -10,8 +10,8 @@ image or re-creates a container, so nothing changes until you decide to update.
 - In a container's panel, how to update it. For a compose project:
   `docker compose pull <service> && docker compose up -d <service>`, run in the project's folder.
   If you've already pulled the new image but not re-created the container, the panel says so.
-- Optionally, an alert (ntfy or Discord) when new versions turn up: **Settings → Alerts → Newer images are out
-  for your containers**. You're told once per new version, not on every check.
+- Optionally, an alert (ntfy or Discord) when new versions turn up: **Settings → Alerts → A container has an
+  update**. You're told once per new version, not on every check.
 
 ## How it works
 
@@ -24,7 +24,7 @@ compares that with the digest your container's image was pulled as.
 - At most 4 registries are asked at once, and each answer has 15 seconds.
 - Results are kept in `data/labkeel.db`, so they survive restarts.
 
-It runs every 6 hours by default (**Settings → Container updates**: every 1, 3, 6, 12 or 24 hours, or off),
+It runs every 6 hours by default (**Settings → Containers**: every 1, 3, 6, 12 or 24 hours, or off),
 and whenever an admin presses **Check for updates**. Viewers see the results but can't start a check.
 
 ## What each status means
@@ -48,7 +48,7 @@ Private images aren't checked yet: they'd need LabKeel to hold your registry pas
 
 ## Updating LabKeel itself
 
-**Settings → LabKeel** shows the version you're running and checks for a newer one on the same schedule:
+**Settings → General** shows the version you're running and checks for a newer one on the same schedule:
 
 - **Installed from source** (`build: .`, as in INSTALL.md): the new commits on the branch your copy follows,
   found with `git fetch`. Git runs as the folder's owner, with their own sign-in, so a private repository works.
@@ -85,7 +85,7 @@ doesn't, or the file is a link, or you were editing it at the time, the file is 
 why. The old file is kept as `docker-compose.yml.bak`, with the same owner and permissions as before.
 
 None of this changes what LabKeel does, so it doesn't restart for it: the next `docker compose up -d` picks
-the file up. If you update by hand, **Settings → LabKeel** says when your file is behind and has a **Bring it
+the file up. If you update by hand, **Settings → General** says when your file is behind and has a **Bring it
 up to date** button (admins only, password again, logged).
 
 ### What it won't do

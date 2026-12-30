@@ -58,7 +58,7 @@ then `docker compose up -d`. Everything on the page still works for looking. Wit
 - **Leave the Swarm** on this machine.
 
 Each of these asks for your password again (once per ten minutes on the same device), is admin-only, and is
-written to **Settings → Activity** with your name. LabKeel uses the Docker it already has: it opens no port,
+written to **Settings → Advanced** with your name. LabKeel uses the Docker it already has: it opens no port,
 installs nothing, and never stores or logs a join token.
 
 A service added here gets no folders from the machine and no environment variables, and Swarm services can't be

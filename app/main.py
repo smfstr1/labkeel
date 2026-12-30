@@ -26,7 +26,7 @@ selfupdate.py  LabKeel updating itself, from Settings.
 composefile.py bringing your docker-compose.yml up to date with a new version (new settings, new names).
 apps.py        the Apps page: adding popular apps (or your own compose file) in a couple of clicks.
 discover.py    the set-up page: what's on this machine (pools, RAID, drives) and services to add.
-configfiles.py Settings → Configuration files: compose files and config.json, checked, kept and applied.
+configfiles.py Settings → Advanced: compose files and config.json, checked, kept and applied.
 servers.py     other machines, each running LabKeel's agent (agent.py) and reporting in to this one.
 servermap.py   how the map on the Servers page looks: symbols, figures, colours and places (data/map.json).
 graphs.py      how the Overview's graphs look, for each person: gauges, lines, colours (data/graphs.json).
@@ -629,7 +629,7 @@ import apps  # noqa: E402  (the Apps page: adding popular apps in a couple of cl
 app.include_router(apps.router)
 import discover  # noqa: E402  (the set-up page: what's on this machine, and services to add)
 app.include_router(discover.router)
-import configfiles  # noqa: E402  (Settings → Configuration files: compose files and config.json)
+import configfiles  # noqa: E402  (Settings → Advanced: compose files and config.json)
 app.include_router(configfiles.router)
 import servers  # noqa: E402  (other machines, each reporting in through LabKeel's agent)
 app.include_router(servers.router)

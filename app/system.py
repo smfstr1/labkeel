@@ -34,7 +34,7 @@ _viewing = {"t": 0.0}
 
 
 def refresh_ms():
-    """How often the page refreshes the live figures (Settings → Display), in milliseconds."""
+    """How often the page refreshes the live figures (Settings → General), in milliseconds."""
     try:
         return int(upkeep.setting("display", "refresh_ms", 2000))
     except Exception:

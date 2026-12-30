@@ -280,14 +280,14 @@ async def check(fresh=True):
 def _announce(res):
     n = res.get("behind") or 0
     what = f"{n} new change{'s' if n != 1 else ''}" if res.get("mode") == "source" else "a newer image"
-    U().log("update", f"A LabKeel update is ready: {what}. Install it from Settings → LabKeel.")
+    U().log("update", f"A LabKeel update is ready: {what}. Install it from Settings → General.")
     if U().load_settings()["alerts"].get("updates"):
-        U().notify("LabKeel update", f"A LabKeel update is ready ({what}). Install it from Settings → LabKeel.", "arrow_up")
+        U().notify("LabKeel update", f"A LabKeel update is ready ({what}). Install it from Settings → General.", "arrow_up")
 
 
 async def scheduler():
     """Background task (see main.BACKGROUND_TASKS): looks for a newer LabKeel on the same schedule as the
-    container update checks (Settings → Container updates)."""
+    container update checks (Settings → Containers)."""
     await asyncio.sleep(updates.START_DELAY + 60)
     while True:
         try:
@@ -386,7 +386,7 @@ def finish_if_done():
         else:
             U().log("error", f"LabKeel update failed: {d['last']['detail']}")
             U().notify("LabKeel update failed", f"{d['last']['detail']} LabKeel is still running the old version. "
-                                                "Settings → LabKeel shows what happened.", "warning")
+                                                "Settings → General shows what happened.", "warning")
     finally:
         actor.reset(token)
     with _lock:

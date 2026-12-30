@@ -14,7 +14,7 @@ file, and LabKeel checks that the environment it gives LabKeel is exactly the ol
 renames. If it isn't, or the file changed meanwhile, the file is left alone. The old one is kept as
 docker-compose.yml.bak.
 
-It runs after LabKeel updates itself (selfupdate.py), and from Settings → LabKeel for anyone who updates by
+It runs after LabKeel updates itself (selfupdate.py), and from Settings → General for anyone who updates by
 hand. Adding settings at their defaults and renaming them changes nothing LabKeel does, so it doesn't restart:
 the next `docker compose up -d` picks the file up.
 """

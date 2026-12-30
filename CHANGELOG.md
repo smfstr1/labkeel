@@ -1,5 +1,60 @@
 # Changelog
 
+## 0.5.11-alpha
+
+### Added
+
+- **What's using it**, under the Overview's power chart: press it to see each part's watts, with a bar for its share of the
+  total. It's closed until you ask for it, so the chart isn't buried in text.
+
+### Changed
+
+- **The top of the Overview on a phone**: the title, **Graphs** and **Customise** share one line, with the processor's name
+  underneath. The buttons are taller, so they're easier to press.
+- **Less text on the power chart on a phone**: average, peak, cost and the monthly estimate sit side by side. The kWh used
+  shows there only when no electricity price is set; computers and tablets always show it.
+
+### Fixed
+
+- On phones and tablets the boxes for each CPU thread are in even rows, with none left over on a row of its own when the
+  number of threads divides evenly.
+- The word "Sensors" was cut off at the edge of the power chart. A phone now names the lines only above the chart.
+
+## 0.5.10-alpha
+
+### Added
+
+- **Settings save by themselves.** There's no Save button any more: change something and it's kept, with a short "Saved"
+  message and an **Undo**.
+- **Find a setting**: a search box that looks through every tab, and lets you change what it finds right there.
+- **Put back**: a limit you've changed shows LabKeel's own value beside it, one click away.
+- **Every switch says what it does**, with On or Off beside it and a sentence underneath for how it's set now. When the
+  weekly clean-up is off, for example, it says nothing is removed by itself.
+
+### Changed
+
+- **Settings is ten tabs along the top**, the same as a pool's page, in place of the second menu at the side: General,
+  Alerts, Containers, Drives, Power, Graphs, Servers map, Looks, Security and Advanced.
+  - LabKeel's updates and set-up are in General. Passkeys, signing out and the phone app are in Security. Configuration
+    files and the activity log are in Advanced. Links to the old pages still open the right place.
+- **Tick boxes and yes-or-no lists are now switches**, such as "Start the rebuild by itself" and "Restart anyway if it's
+  been too long".
+- Overview graphs and the Servers map save as you change them too, with an Undo.
+- Security starts with a plain list of how you're protected.
+- Configuration files still show you what will change before saving, because a mistake there can stop LabKeel starting.
+- Several quick changes to the Servers map are one line in the activity log, not one each.
+
+### Fixed
+
+- A number outside its range is explained and put back, and the rest of the page is saved as normal.
+
+### Security
+
+- Changes that lower the server's guard, such as turning an alert off, still ask for your password. If you cancel, the
+  setting goes back to how it was.
+- The activity log now names the alert that was turned on or off, and says when the alert address changed. It never
+  records the address itself, since anyone who has it could send messages to you.
+
 ## 0.5.9-alpha
 
 ### Added
@@ -15,8 +70,6 @@
   - **History charts** as a filled line, a plain line or columns.
 - **Your graphs are yours.** They're kept with your account, so they're the same on every device you sign in to, and viewers
   can choose their own. Admins can set the graphs that everyone else starts with.
-- **The demo is at the top of the README,** as a link that opens it straight in a browser through GitHub Pages. The file is
-  `docs/labkeel-demo.html`.
 
 ### Changed
 
