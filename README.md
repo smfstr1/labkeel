@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <b>Latest version: 0.5.15-alpha</b><br>
+  <b>Latest version: 0.5.16-alpha</b><br>
   <a href="#whats-new">What's new</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#install">Install</a> ·

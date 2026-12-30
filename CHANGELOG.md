@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.16-alpha
+
+### Added
+
+- **Show how many apps are running**, in Settings → Looks → Menu. Turn it on and the menu says how many beside Apps, such as
+  "3 running". That counts every app under **Your apps**, including ones you set up yourself. It's off to begin with, and
+  kept in the browser you're using, like the rest of the menu.
+
+### Changed
+
+- The number beside **Apps** in the menu used to count only apps added from the Apps page, so it could say 1 with three
+  running. Now something shows there only when apps have updates ready, such as "2 updates".
+- It's right as soon as LabKeel opens. Before, it stayed empty until you opened the Apps page.
+
+### Fixed
+
+- On a phone, the dot on **Containers** was always lit, even with nothing wrong. It now shows only when a container is down.
+
 ## 0.5.15-alpha
 
 The Containers page, rebuilt. It includes the security fixes in 0.5.14-alpha, below: if your reverse proxy signs people in to

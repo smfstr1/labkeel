@@ -4988,7 +4988,9 @@ dialog.dlg::backdrop {
     background: var(--warn);
     box-shadow: 0 0 0 2px var(--bg);
   }
-  .nav .count:empty {
+  /* a dot means something needs you: a plain count ("13/13", "3 running") isn't one */
+  .nav .count:empty,
+  .nav .count.quiet {
     display: none;
   }
   .nav .count.alert {
@@ -7088,6 +7090,11 @@ dialog.as-win:focus-visible {
   padding: 0;
   list-style: none;
 }
+#nv-apps {
+  margin-top: 16px;
+  padding-top: 2px;
+  border-top: 1px solid var(--rule);
+}
 .nv-row {
   display: flex;
   align-items: center;
@@ -7823,6 +7830,7 @@ dialog.as-win:focus-visible {
   /* "1 warning" and "2 down" don't fit: a dot, as on a phone */
   #nav-storage,
   #nav-services,
+  #nav-apps:not(.quiet),
   .nav .count.alert {
     width: 9px;
     height: 9px;
@@ -7835,6 +7843,9 @@ dialog.as-win:focus-visible {
     background: var(--bad);
   }
   .nav .count:empty {
+    display: none;
+  }
+  #nav-apps .w {
     display: none;
   }
   .rail-foot {

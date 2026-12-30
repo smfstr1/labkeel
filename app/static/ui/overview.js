@@ -164,6 +164,7 @@ function renderOverviewContainers() {
   const navc = $("#nav-containers");
   navc.textContent = bad ? `${bad} down` : items.length ? `${running}/${items.length}` : "";
   navc.classList.toggle("alert", !!bad);
+  navc.classList.toggle("quiet", !bad);
   if (currentView !== "overview") return;
   $("#ov-ctr-meta").innerHTML =
     (items.length ? `<span>${running} of ${items.length} running</span>` : "") + `<a href="#containers">View all</a>`;

@@ -1002,6 +1002,14 @@ const Appearance = {
           <button class="btn small" type="button" data-nv-move="${v}" data-by="1" aria-label="Move ${name} down"${i < rows.length - 1 ? "" : " disabled"}>↓</button></li>`;
       })
       .join("");
+    const running = AppCount.running();
+    $("#nv-apps").innerHTML = row(
+      "Show how many apps are running",
+      running
+        ? "The number beside Apps in the menu is how many are running."
+        : "A number shows beside Apps in the menu only when some have updates ready.",
+      onOff("Show how many apps are running", running, `data-apps-running="${running ? "" : "1"}"`),
+    );
     $("#nv-reset").disabled = order.join() === NavPrefs.usual.join() && !hidden.length;
   },
 };
@@ -1037,6 +1045,13 @@ $("#nv-list").addEventListener("click", e => {
     $(`#nv-list [data-nv-move="${v}"][data-by="${b.dataset.by}"]:not([disabled])`) ||
     $(`#nv-list [data-nv-show="${v}"]`)
   ).focus();
+});
+$("#nv-apps").addEventListener("click", e => {
+  const b = e.target.closest("[data-apps-running]");
+  if (!b) return;
+  AppCount.set(!!b.dataset.appsRunning);
+  Appearance.render();
+  $("#nv-apps [data-apps-running]").focus();
 });
 $("#nv-reset").addEventListener("click", () => {
   NavPrefs.set(NavPrefs.usual, []);

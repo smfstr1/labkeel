@@ -389,7 +389,7 @@ const NavPrefs = {
   mark() {
     const over = $$(".nav a.nav-over"),
       b = $("#nav-more"),
-      says = over.map(a => $(".count", a)).filter(c => c.classList.contains("alert") || /[a-z]/i.test(c.textContent));
+      says = over.map(a => $(".count", a)).filter(c => !c.classList.contains("quiet") && c.textContent);
     if (over.some(a => a.getAttribute("aria-current") === "page")) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
     const dot = $("#nav-more-dot"),

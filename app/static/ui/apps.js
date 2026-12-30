@@ -43,6 +43,7 @@ const Apps = {
       return;
     }
     this.render();
+    AppCount.load().catch(() => {});
     for (const slug of Object.keys(this.data.jobs || {}))
       if (this.data.jobs[slug].state === "running") this.follow(slug);
   },
@@ -88,7 +89,6 @@ const Apps = {
         ? ""
         : `<div class="banner info"><div><b>Have a look round; installing is switched off.</b> ${esc(d.why_not || "")}</div></div>`,
     );
-    $("#nav-apps").textContent = Object.keys(d.added || {}).length || "";
 
     // your apps, with any being added or removed first
     const mine = this.mine(),
@@ -218,6 +218,31 @@ const Apps = {
     } finally {
       btn.disabled = !this.data.available;
     }
+  },
+};
+
+// ---------- beside Apps in the menu: how many have an update ready or, if you'd rather (Settings, Looks), how many
+// are running. The server counts, so it's right on every page and with another machine chosen.
+const AppCount = {
+  data: null,
+  running: () => stored("hd-apps-running") === "1",
+  async load() {
+    this.data = await api("/api/apps/count", { here: true });
+    this.render();
+  },
+  render() {
+    const n = $("#nav-apps"),
+      on = this.running(),
+      d = this.data,
+      many = d ? (on ? d.running : d.updates) : 0,
+      word = on ? "running" : many === 1 ? "update" : "updates";
+    n.classList.toggle("quiet", on);
+    const html = many ? `${many}<span class="w"> ${word}</span>` : "";
+    if (n.innerHTML !== html) n.innerHTML = html;
+  },
+  set(on) {
+    store("hd-apps-running", on ? "1" : null);
+    this.render();
   },
 };
 

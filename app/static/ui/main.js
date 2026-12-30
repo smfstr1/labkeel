@@ -56,5 +56,8 @@ applyTheme();
   Polls.servers = poll(loadServers, () => (["servers", "containers"].includes(currentView) ? 10000 : 30000));
   Polls.clusters = poll(loadClusters, () => (["servers", "cluster"].includes(currentView) ? 10000 : 60000));
   poll(loadDrives, 60000);
-  if (S.meta?.user?.role === "admin" || (S.meta && !S.meta.auth)) poll(() => SelfUpdate.load(), 600000);
+  if (S.meta?.user?.role === "admin" || (S.meta && !S.meta.auth)) {
+    poll(() => SelfUpdate.load(), 600000);
+    poll(() => AppCount.load(), 15000);
+  }
 })();

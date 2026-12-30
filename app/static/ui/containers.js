@@ -377,6 +377,7 @@ async function loadUpdates() {
   if (changed("upd", S.updates)) {
     renderContainers();
     Logs.renderCtl();
+    if (AppCount.data) AppCount.load().catch(() => {});
   }
 }
 const Updates = {

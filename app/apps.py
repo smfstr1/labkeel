@@ -37,6 +37,7 @@ import containers
 import env
 import selfupdate
 import tls
+import updates
 
 router = APIRouter()
 
@@ -1417,6 +1418,22 @@ def api_apps():
     return {"catalogue": catalogue(), "categories": CATEGORIES, "added": mine, "jobs": jobs,
             "apps_dir": APPS_DIR, "available": w is None, "why_not": w, "suggest_folders": suggest_folders(),
             "https": https_choices(), "https_default_address": _default_address(), **_where()}
+
+
+def counts():
+    """How many of your apps are running, and how many have an update ready, for the menu: the ones under "Your apps"
+    on the page, whether they were added here or LabKeel found them."""
+    items = {c["name"]: c for c in containers.state.get("items") or []}
+    names = {a.get("container") for a in added().values()} | {a["running_as"] for a in catalogue() if a["running_as"]}
+    here = [items[n] for n in names if n in items]
+    status = updates.api_updates()["containers"]
+    return {"running": sum(c.get("state") == "running" for c in here),
+            "updates": sum((status.get(c["id"]) or {}).get("status") == "update" for c in here)}
+
+
+@router.get("/api/apps/count")
+def api_count():
+    return counts()
 
 
 def _where():
