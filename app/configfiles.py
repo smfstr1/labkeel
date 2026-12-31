@@ -12,6 +12,8 @@ give a container the whole machine (and LabKeel's own holds the switches for eve
      data/config-history/<file> (the last 10 of each)
   4. replaces the file whole, keeping its owner and permissions
 
+The folders on the Files page have their own way in, which can change those lines and nothing else: folders.py.
+
 LabKeel's switches (the set-up page's last step) can also be changed without that setting, by someone who
 shows they can get at the server, as editing docker-compose.yml there would: the account made with the set-up
 code, in its first hour, or anyone with a one-time code LabKeel prints in its log when asked. Only the switches,

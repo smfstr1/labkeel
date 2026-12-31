@@ -297,7 +297,7 @@ may do (files, ZFS, restarts, apps, clusters) on the set-up page in a minute.
 Now carry on from [step 6](#6-open-it-and-create-your-account), on your laptop or phone: your server needs no
 screen or browser of its own. Steps 3 to 5 are the same thing by hand. The one choice the installer doesn't ask
 about is which folders the Files page shows: the example shares `/srv/media`. To change that, edit the
-`/browse/` lines described in step 3, in **Settings → Advanced** (if you said yes) or with `nano`.
+`/browse/` lines described in step 3, with **Add a folder** on the Files page, in **Settings → Advanced** (if you said yes) or with `nano`.
 
 Running it again is safe: it keeps your files and shows where LabKeel is.
 
@@ -318,7 +318,8 @@ Your copies are yours to edit. Git ignores them, so updates will never overwrite
 
 Open `docker-compose.yml` in your favourite editor (`nano docker-compose.yml` works fine).
 
-**Pick the folders to browse.** At the bottom, each line under `volumes:` that ends in `/browse/...` shows
+**Pick the folders to browse.** You can leave this until LabKeel is running, and use **Add a folder** on its Files
+page. To do it here instead: at the bottom, each line under `volumes:` that ends in `/browse/...` shows
 up in the Files page:
 
 ```yaml

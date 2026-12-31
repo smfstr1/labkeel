@@ -11,7 +11,7 @@ LabKeel is one container that shows your server at a glance and lets you look af
 - **Files**: your folders as a list or as pictures, with thumbnails, a preview beside the list, a full-screen photo viewer, pinned folders, downloads and folder sizes; in folders mounted read-write, uploads, new folders, renaming, moving, editing text and a 30-day Bin
   With other machines joined, each is a group in the tree with its own folders, and **Two panes** puts any two folders side by side, on any machines, to copy and move between them ([servers.md](servers.md#files-on-your-other-machines)).
 - **Services**: links to everything you run, each with a live up/down check (HTTP, TCP, or a Minecraft Bedrock ping that shows players online), as logos, a list or detailed cards
-- **Apps** (admins): your apps, and an app store of popular self-hosted ones to install a step at a time, or your own compose file. LabKeel suggests where each should live and which folders it needs, writes the compose file into the app's own folder, starts it, waits until it answers and adds it to Services. Off until `LABKEEL_ALLOW_APP_INSTALLS=1` ([apps.md](apps.md)).
+- **Apps** (admins): your apps, and an app store of popular self-hosted ones to install a step at a time, or your own compose file. LabKeel suggests where each should live and which folders it needs, writes the compose file into the app's own folder, starts it, waits until it answers and adds it to Services. Off until `LABKEEL_ALLOW_APP_INSTALLS=1` ([apps.md](apps.md)). Apps can go on your other servers too, each once it allows it ([apps.md](apps.md#on-your-other-servers)).
 - **Overview graphs** (Settings → Graphs, or **Graphs** on the Overview): draw each tile as a line, columns, a level bar, a modern gauge, a rev counter, a VU meter or just the number, with its own colour, dial face and red zone. The history charts can be filled, plain lines or columns. Your choice is kept with your account, so it follows you to every device, and viewers can make their own. **Start everyone with mine** (admins) sets what people see until they choose. The red zone is only how a dial looks: alerts are set in Settings → Alerts.
 - **Looks** (Settings → Looks): choose one of fifteen themes, an accent colour, how wide pages are (they fill the screen unless you hold them to a width), the lettering, menu icons and whether things move, and arrange the menu. Beside Apps, the menu says when apps have updates ready; **Show how many apps are running** puts that number there instead. Both are yours alone and are kept in the browser you're using, so viewers can set them too, and your phone can differ from your computer.
 - **Clusters** (on the Servers page): machines looked after together. A **group of servers** is just a name for machines LabKeel already knows. **Docker Swarm** shows a Swarm's nodes, services and whether its managers can still agree, and with `LABKEEL_ALLOW_CLUSTER_CHANGES=1` lets admins drain a machine, scale and restart services and join machines ([clusters.md](clusters.md)). Kubernetes is planned for later.
@@ -34,7 +34,7 @@ LabKeel is one container that shows your server at a glance and lets you look af
 
    **Display names:** rename any container (open it, then Rename) or service (pencil on its card) from the dashboard. Names are saved in `./data/overrides.json` and survive rebuilds. They only change what the dashboard shows.
 2. **`config/config.json` → `drive_labels`** (optional): map a drive's serial (shown on its page in Storage) to a friendly name. Config changes apply without a restart.
-3. **`docker-compose.yml` → volumes under `/browse`**: these are the folders that appear on the Files page. To browse a ZFS pool, add its mountpoint (`zfs get mountpoint <pool>`).
+3. **`docker-compose.yml` → volumes under `/browse`**: these are the folders that appear on the Files page. **Add a folder** on that page writes them for you. To browse a ZFS pool, add its mountpoint (`zfs get mountpoint <pool>`).
 
 ## GPUs, power and history
 
@@ -104,7 +104,6 @@ Settings has ten tabs: General, Alerts, Containers, Drives, Power, Graphs, Serve
 - **Changes save by themselves.** There's no Save button. Change something and it's kept straight away, with a short "Saved" message and an **Undo**. A number or a time is saved once you stop typing. If a number is out of range, LabKeel says so and puts the old one back. The one exception is configuration files, which show you what will change first.
 - **Switches say what they do.** Each has On or Off beside it, and a sentence underneath for how it's set now.
 - **Find a setting** searches every tab, and you can change what it finds right there.
-- **Put back** appears beside a limit you've changed, with LabKeel's own value.
 
 What's in them:
 
@@ -240,6 +239,14 @@ On an iPhone, open the dashboard in Safari, tap Share, then **Add to Home Screen
 
 ### File browser
 
+**Choosing the folders.** **Add a folder**, under the folder list, puts another of your server's folders on the page. Tick
+the ones LabKeel found, or look for one, give it a name, and choose whether LabKeel may change files in it (it's read only
+unless you do). **Folder settings**, in a folder's menu, changes any of that later, or removes the folder from the page
+without touching what's in it. LabKeel writes the change in its `docker-compose.yml`, keeps the old copy in
+`data/config-history`, and restarts, which usually takes under ten seconds. If it doesn't start properly with the change, the
+old file is put back. It needs an admin's password, but not `LABKEEL_ALLOW_CONFIG_CHANGES`, because it can only change
+those lines. System folders, hidden folders, whole drives, Docker's data and LabKeel's own folder are refused.
+
 The file browser can change files in folders mounted read-write (`:rw`): new folders and files, uploads of any size (**Add**, or drag files onto the list; set `LABKEEL_UPLOAD_LIMIT_GB` only if you want a cap), uploading whole folders (Add → Upload a folder, or drop a folder onto the list; their structure is kept), searching a folder and everything inside it by name (type in the search box, which shows matches in this folder as you type, and press Enter), copying (Copy to…, Ctrl+C then Ctrl+V, or Ctrl-drag; copies run in the background and show in the strip at the top of the page, and a copy into the same folder is called "name (copy)"), renaming, moving anywhere (with Move to…, or by dragging onto a folder in the list, the tree or the path at the top, which always asks first), and editing text files up to 512 KB. A move on the same drive or dataset is instant. A move to another drive is a background job shown in the strip at the top of the page: everything is copied (links as links, owners, permissions and times kept), the copy's size is checked, and only then is the original deleted. Stopping a move, running out of space or a restart part-way leaves the original untouched and removes the partial copy; one move runs at a time. Deleting moves things to a Bin (a hidden `.dashboard-trash` folder at the top of that drive) where they can be put back for 30 days (`LABKEEL_BIN_DAYS`), then they're deleted for good. The first change asks for your password, then not again for 10 minutes. New things belong to whoever owns the folder they're made in. Folders mounted `:ro` stay read-only, and `LABKEEL_ALLOW_FILE_CHANGES: "0"` turns changing files off everywhere. Every change is in the activity log (a burst of uploads, such as a whole folder, is one line). Replacing a file with an upload puts the old one in the Bin. Uploads and copies always leave 5% of the drive free (at most 10 GB), so the boot drive can't be filled by accident; uploads go one file at a time.
 
 **Big uploads.** Files go up in 32 MB pieces. A piece that fails (Wi-Fi drop, the laptop sleeping, the dashboard restarting) is tried again, and what has already arrived is kept. Progress shows in a slim strip at the top of every page, so you can use the rest of the dashboard meanwhile; the browser asks before you close or refresh the tab while an upload is running. If the tab is closed anyway, the Files page shows **Unfinished upload** in that folder: upload the same file again and it carries on from where it stopped, or **Discard** it. Unfinished uploads untouched for 3 days are removed. The partly-uploaded file waits in the destination folder under a hidden name, so it never goes through the boot drive. With sign-in off, changing files is refused unless `LABKEEL_ALLOW_FILE_CHANGES: "1"` is set explicitly. Uploaded web pages and scripts are shown as plain text, never run, and every file opened from the browser is sandboxed.
@@ -329,6 +336,7 @@ Every Python file starts with a description of what it does, and each function s
 | `app/remote.py` | Files on other machines, and managing them: requests handed to their agents, which answer them with `filesapp.py`. |
 | `app/machine.py` | Managing another machine: which requests its agent answers, and what it allows. |
 | `app/filesapp.py` | LabKeel's own routes for files and for managing a machine, run from inside (by an agent, or for this machine's side of a copy). |
+| `app/folders.py` | Choosing the folders on the Files page: writing them in the compose file, restarting, and undoing it if that fails. |
 | `app/crosscopy.py` | Copying and moving between machines, checked file by file. |
 | `app/agent.py`, `agent.compose.yml` | The agent that runs on another machine and reports to this one. |
 | `app/drivecare.py` | Following failing drives through to their replacement, scrubs, SMART self-tests. |

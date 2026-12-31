@@ -1,4 +1,4 @@
-// LabKeel dashboard — services.js (9 of 21; index.html loads them in order).
+// LabKeel dashboard — services.js (9 of 22; index.html loads them in order).
 // The Services page, and the rename dialog for containers, services and drives.
 "use strict";
 

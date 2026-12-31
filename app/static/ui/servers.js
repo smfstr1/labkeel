@@ -1,4 +1,4 @@
-// LabKeel dashboard — servers.js (11 of 21; index.html loads them in order).
+// LabKeel dashboard — servers.js (11 of 22; index.html loads them in order).
 // Several servers: one server's page (the Servers page itself is map.js), the switcher behind the host name, adding a server,
 // and the Containers page's "All servers". Other machines report in through LabKeel's agent (app/servers.py).
 "use strict";
@@ -43,8 +43,9 @@ const OnMachine = {
   // on a question about to be answered: which machine it's about
   tag(sel) {
     const el = $(sel);
-    el.hidden = !(ON && ON_VIEWS.includes(currentView));
-    el.textContent = `On ${this.name() || "another server"}`;
+    const apps = currentView === "apps"; // whichever the app is on, or going on
+    el.hidden = apps ? !AppSrv.many() : !(ON && ON_VIEWS.includes(currentView));
+    el.textContent = `On ${(apps ? AppSrv.name() : this.name()) || "another server"}`;
   },
   render() {
     const el = $("#on-note"),
@@ -58,7 +59,6 @@ const OnMachine = {
         admin = !document.body.classList.contains("viewer"),
         what = {
           services: `These are ${esc(own)}'s services.`,
-          apps: `Apps are added to ${esc(own)}.`,
           settings: `These are the settings of LabKeel on ${esc(own)}.`,
           setup: `This sets up ${esc(own)}.`,
         }[currentView];
@@ -239,14 +239,29 @@ ${start} --build</pre></section>`;
     ? "LABKEEL_ALLOW_REMOTE_CHANGES"
     : !m.pools
       ? "LABKEEL_ALLOW_ZFS_CHANGES"
-      : "LABKEEL_ALLOW_RESTART";
+      : !m.apps
+        ? "LABKEEL_ALLOW_APP_INSTALLS"
+        : m.folders === false
+          ? "LABKEEL_ALLOW_FOLDER_CHANGES"
+          : "LABKEEL_ALLOW_RESTART";
   return `${head}<div class="list">${
     row(true, "Look", "its Overview, Containers and Storage") +
     row(m.changes, "Make changes", "start, stop, update and remove containers", "LABKEEL_ALLOW_REMOTE_CHANGES") +
     row(m.pools, "Change its pools", "needs Make changes too", "LABKEEL_ALLOW_ZFS_CHANGES") +
+    (m.apps == null
+      ? `<div class="li"><span class="dot"></span><span class="grow"><b>Install apps</b> <span class="faint">needs its agent updated to 0.5.19</span></span><span class="end">Off</span></div>`
+      : row(
+          m.apps,
+          "Install apps",
+          "whose containers can have full control of it; needs Make changes too",
+          "LABKEEL_ALLOW_APP_INSTALLS",
+        )) +
+    (m.folders == null
+      ? `<div class="li"><span class="dot"></span><span class="grow"><b>Add folders to Files</b> <span class="faint">needs its agent updated to 0.5.20</span></span><span class="end">Off</span></div>`
+      : row(m.folders, "Add folders to Files", "choose which of its folders you see there", "LABKEEL_ALLOW_FOLDER_CHANGES")) +
     row(m.shutdown, "Shut it down", "to swap a drive; needs Make changes too", "LABKEEL_ALLOW_RESTART")
   }</div>${
-    m.changes && m.pools && m.shutdown
+    m.changes && m.pools && m.apps && m.folders !== false && m.shutdown
       ? ""
       : `<p class="muted mt-14">These are turned on at ${esc(d.name)} itself, so nobody can do it from here. In a terminal there, in its <span class="mono">labkeel-agent</span> folder:</p><pre class="code-box">echo ${first}=1 >> .env
 ${start}</pre>`
@@ -267,7 +282,7 @@ function filesSection(d, r) {
     ${
       roots.length
         ? `<div class="list">${roots.map(x => `<div class="li"><span class="grow">${ICON.dir} <b>${esc(x.name)}</b></span><span class="end">${x.writable ? "read and change" : "read only"}</span></div>`).join("")}</div>`
-        : `<p class="muted">None yet. Mount folders under /browse in its agent.local.yml (copy agent.local.example.yml there), for example <span class="mono">/mnt/tank/media:/browse/media</span>, then start its agent with it.</p>`
+        : `<p class="muted">None yet. Choose <b>Add a folder</b> on the <a href="#files">Files page</a> to add some.</p>`
     }<p class="faint fs-13 m-0 mt-8">${state}</p></section>`;
 }
 function ctrRow(c) {

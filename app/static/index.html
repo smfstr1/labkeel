@@ -249,6 +249,7 @@
           <nav id="f-pins" aria-label="Pinned folders" hidden></nav>
           <h2 class="f-side-t">Folders</h2>
           <nav class="tree" id="f-tree" aria-label="Folder tree"></nav>
+          <button class="fd-add" type="button" data-fd-start><span data-ic="plus"></span>Add a folder</button>
         </div>
         <div class="scrim f-scrim" id="f-scrim"></div>
         <div class="pane" id="f-pane">
@@ -339,7 +340,7 @@
           <div class="ss-b">
           <div class="s">
             <div class="s-t"><div class="s-x"><b>Update them every</b><p>A shorter time looks smoother. It costs nothing when nobody has LabKeel open.</p></div>
-              <div class="s-act"> <span class="s-back" data-back="display.refresh_ms" hidden></span><select class="input" name="display.refresh_ms" data-num aria-label="Live numbers update every"><option value="300">0.3 seconds</option><option value="400">0.4 seconds</option><option value="500">0.5 seconds</option><option value="1000">1 second</option><option value="2000">2 seconds</option><option value="5000">5 seconds</option></select></div></div>
+              <div class="s-act"><select class="input" name="display.refresh_ms" data-num aria-label="Live numbers update every"><option value="300">0.3 seconds</option><option value="400">0.4 seconds</option><option value="500">0.5 seconds</option><option value="1000">1 second</option><option value="2000">2 seconds</option><option value="5000">5 seconds</option></select></div></div>
           </div>
           </div>
         </section>
@@ -376,12 +377,12 @@
           <div class="s">
             <div class="s-t"><div class="s-x"><b id="st-alerts-pool-space-l">A pool is getting full</b><p id="st-alerts-pool-space-p" data-on="ZFS slows down as it fills, so it helps to know early." data-off="You won't get a message when a pool fills up.">ZFS slows down as it fills, so it helps to know early.</p></div>
               <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="alerts.pool_space" data-key="alerts.pool_space" aria-labelledby="st-alerts-pool-space-l" aria-describedby="st-alerts-pool-space-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
-            <div class="s-m" data-when="alerts.pool_space">Tell me when it's over <input class="input tiny" type="number" inputmode="numeric" name="alerts.pool_threshold" min="50" max="99" required data-num aria-label="Percent full, for pools"> % full <span class="s-back" data-back="alerts.pool_threshold" hidden></span></div>
+            <div class="s-m" data-when="alerts.pool_space">Tell me when it's over <input class="input tiny" type="number" inputmode="numeric" name="alerts.pool_threshold" min="50" max="99" required data-num aria-label="Percent full, for pools"> % full</div>
           </div>
           <div class="s">
             <div class="s-t"><div class="s-x"><b id="st-alerts-disk-space-l">A disk is getting full</b><p id="st-alerts-disk-space-p" data-on="Also covers datasets with a size limit." data-off="You won't get a message when a disk fills up.">Also covers datasets with a size limit.</p></div>
               <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="alerts.disk_space" data-key="alerts.disk_space" aria-labelledby="st-alerts-disk-space-l" aria-describedby="st-alerts-disk-space-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
-            <div class="s-m" data-when="alerts.disk_space">Tell me when it's over <input class="input tiny" type="number" inputmode="numeric" name="alerts.disk_threshold" min="50" max="99" required data-num aria-label="Percent full, for disks and datasets"> % full <span class="s-back" data-back="alerts.disk_threshold" hidden></span></div>
+            <div class="s-m" data-when="alerts.disk_space">Tell me when it's over <input class="input tiny" type="number" inputmode="numeric" name="alerts.disk_threshold" min="50" max="99" required data-num aria-label="Percent full, for disks and datasets"> % full</div>
           </div>
           </div>
         </section>
@@ -397,7 +398,7 @@
               <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="alerts.services" data-key="alerts.services" aria-labelledby="st-alerts-services-l" aria-describedby="st-alerts-services-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
           </div>
           <div class="s">
-            <div class="s-t"><div class="s-x"><b id="st-alerts-updates-l">A container has an update</b><p id="st-alerts-updates-p" data-on="A newer version is out for something you run." data-off="You won't get a message. The Containers page still shows updates.">A newer version is out for something you run.</p></div>
+            <div class="s-t"><div class="s-x"><b id="st-alerts-updates-l">A container has an update</b><p id="st-alerts-updates-p" data-on="A newer version is out for something you run, including a new major version." data-off="You won't get a message. The Containers page still shows updates.">A newer version is out for something you run, including a new major version.</p></div>
               <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="alerts.updates" data-key="alerts.updates" aria-labelledby="st-alerts-updates-l" aria-describedby="st-alerts-updates-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
           </div>
           </div>
@@ -416,7 +417,7 @@
           <div class="s">
             <div class="s-t"><div class="s-x"><b id="st-alerts-slow-l">This server slows down</b><p id="st-alerts-slow-p" data-on="It's too busy to give a reading." data-off="You won't get a message when it's struggling.">It's too busy to give a reading.</p></div>
               <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="alerts.slow" data-key="alerts.slow" aria-labelledby="st-alerts-slow-l" aria-describedby="st-alerts-slow-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
-            <div class="s-m" data-when="alerts.slow">Tell me after <input class="input tiny" type="number" inputmode="numeric" name="alerts.slow_secs" min="5" max="300" required data-num aria-label="Seconds without a reading"> seconds without a reading <span class="s-back" data-back="alerts.slow_secs" hidden></span></div>
+            <div class="s-m" data-when="alerts.slow">Tell me after <input class="input tiny" type="number" inputmode="numeric" name="alerts.slow_secs" min="5" max="300" required data-num aria-label="Seconds without a reading"> seconds without a reading</div>
           </div>
           </div>
         </section>
@@ -436,7 +437,7 @@
           <div class="s">
             <div class="s-t"><div class="s-x"><b id="st-updates-enabled-l">Look for container updates</b><p id="st-updates-enabled-p" data-on="LabKeel only looks. Nothing is downloaded or changed until you choose Update." data-off="LabKeel doesn't look for newer versions.">LabKeel only looks. Nothing is downloaded or changed until you choose Update.</p></div>
               <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="updates.enabled" data-key="updates.enabled" aria-labelledby="st-updates-enabled-l" aria-describedby="st-updates-enabled-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
-            <div class="s-m" data-when="updates.enabled">Check every <select class="input" name="updates.hours" data-num aria-label="Check for container updates every"><option value="1">hour</option><option value="3">3 hours</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">day</option></select> <span class="s-back" data-back="updates.hours" hidden></span></div>
+            <div class="s-m" data-when="updates.enabled">Check every <select class="input" name="updates.hours" data-num aria-label="Check for container updates every"><option value="1">hour</option><option value="3">3 hours</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">day</option></select></div>
           </div>
           <div class="s">
             <div class="s-t"><div class="s-x"><b>Get a message about them</b><p>That's on the Alerts tab: “A container has an update”.</p></div>
@@ -473,7 +474,7 @@
           <div class="s">
             <div class="s-t"><div class="s-x"><b id="st-drivecare-scrub-days-on-l">Remind me to check my pools</b><p id="st-drivecare-scrub-days-on-p" data-on="A check (ZFS calls it a scrub) reads every file and repairs any damage it finds." data-off="You won't be reminded. A check (ZFS calls it a scrub) finds damage before it spreads.">A check (ZFS calls it a scrub) reads every file and repairs any damage it finds.</p></div>
               <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" data-virtual="drivecare.scrub_days" data-key="drivecare.scrub_days_on" aria-labelledby="st-drivecare-scrub-days-on-l" aria-describedby="st-drivecare-scrub-days-on-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
-            <div class="s-m" data-when="drivecare.scrub_days_on">Remind me after <input class="input tiny" type="number" inputmode="numeric" name="drivecare.scrub_days" min="1" max="365" required data-num aria-label="Days without a check"> days without one <span class="s-back" data-back="drivecare.scrub_days" hidden></span></div>
+            <div class="s-m" data-when="drivecare.scrub_days_on">Remind me after <input class="input tiny" type="number" inputmode="numeric" name="drivecare.scrub_days" min="1" max="365" required data-num aria-label="Days without a check"> days without one</div>
           </div>
           </div>
         </section>
@@ -483,7 +484,7 @@
           <div class="s">
             <div class="s-t"><div class="s-x"><b id="st-drivecare-reminder-hours-on-l">Keep reminding me</b><p id="st-drivecare-reminder-hours-on-p" data-on="Until the failed drive has been replaced." data-off="You're told once, and not again.">Until the failed drive has been replaced.</p></div>
               <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" data-virtual="drivecare.reminder_hours" data-key="drivecare.reminder_hours_on" aria-labelledby="st-drivecare-reminder-hours-on-l" aria-describedby="st-drivecare-reminder-hours-on-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
-            <div class="s-m" data-when="drivecare.reminder_hours_on">Every <select class="input" name="drivecare.reminder_hours" data-num aria-label="Remind me every"><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">day</option><option value="48">2 days</option></select> <span class="s-back" data-back="drivecare.reminder_hours" hidden></span></div>
+            <div class="s-m" data-when="drivecare.reminder_hours_on">Every <select class="input" name="drivecare.reminder_hours" data-num aria-label="Remind me every"><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">day</option><option value="48">2 days</option></select></div>
           </div>
           <div class="s">
             <div class="s-t"><div class="s-x"><b id="st-drivecare-auto-replace-l">Start the rebuild by itself</b><p id="st-drivecare-auto-replace-p" data-on="When you plug in a new drive that's blank and big enough, LabKeel starts rebuilding onto it." data-off="When you plug in a new drive, LabKeel tells you, and waits for you to start.">When you plug in a new drive that's blank and big enough, LabKeel starts rebuilding onto it.</p></div>
@@ -505,19 +506,19 @@
           <div class="ss-b">
           <div class="s">
             <div class="s-t"><div class="s-x"><b>NVMe drives hotter than</b><p>Above this, the drive shows a warning.</p></div>
-              <div class="s-act"> <span class="s-back" data-back="drivecare.nvme_hot" hidden></span><input class="input tiny" type="number" inputmode="numeric" name="drivecare.nvme_hot" min="40" max="90" required data-num aria-label="NVMe drives hotter than"><span class="muted s-u">°C</span></div></div>
+              <div class="s-act"><input class="input tiny" type="number" inputmode="numeric" name="drivecare.nvme_hot" min="40" max="90" required data-num aria-label="NVMe drives hotter than"><span class="muted s-u">°C</span></div></div>
           </div>
           <div class="s">
             <div class="s-t"><div class="s-x"><b>Hard drives hotter than</b><p>Above this, the drive shows a warning.</p></div>
-              <div class="s-act"> <span class="s-back" data-back="drivecare.hdd_hot" hidden></span><input class="input tiny" type="number" inputmode="numeric" name="drivecare.hdd_hot" min="35" max="70" required data-num aria-label="Hard drives hotter than"><span class="muted s-u">°C</span></div></div>
+              <div class="s-act"><input class="input tiny" type="number" inputmode="numeric" name="drivecare.hdd_hot" min="35" max="70" required data-num aria-label="Hard drives hotter than"><span class="muted s-u">°C</span></div></div>
           </div>
           <div class="s">
             <div class="s-t"><div class="s-x"><b>SSD wear: warn at</b><p>How much of its expected life a drive has used.</p></div>
-              <div class="s-act"> <span class="s-back" data-back="drivecare.wear_warn" hidden></span><input class="input tiny" type="number" inputmode="numeric" name="drivecare.wear_warn" min="10" max="99" required data-num aria-label="SSD wear: warn at"><span class="muted s-u">%</span></div></div>
+              <div class="s-act"><input class="input tiny" type="number" inputmode="numeric" name="drivecare.wear_warn" min="10" max="99" required data-num aria-label="SSD wear: warn at"><span class="muted s-u">%</span></div></div>
           </div>
           <div class="s">
             <div class="s-t"><div class="s-x"><b>SSD wear: treat as failing at</b><p>Time to replace it.</p></div>
-              <div class="s-act"> <span class="s-back" data-back="drivecare.wear_bad" hidden></span><input class="input tiny" type="number" inputmode="numeric" name="drivecare.wear_bad" min="10" max="100" required data-num aria-label="SSD wear: treat as failing at"><span class="muted s-u">%</span></div></div>
+              <div class="s-act"><input class="input tiny" type="number" inputmode="numeric" name="drivecare.wear_bad" min="10" max="100" required data-num aria-label="SSD wear: treat as failing at"><span class="muted s-u">%</span></div></div>
           </div>
           </div>
         </section>
@@ -550,7 +551,7 @@
           <div class="s">
             <div class="s-t"><div class="s-x"><b id="st-restart-if-still-busy-l">Restart anyway if it's been too long</b><p id="st-restart-if-still-busy-p" data-on="If the server is still in use after the wait, it restarts and people are cut off." data-off="If the server is still in use after the wait, the restart is skipped until next time.">If the server is still in use after the wait, it restarts and people are cut off.</p></div>
               <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="restart.if_still_busy" data-true="restart" data-false="skip" data-key="restart.if_still_busy" aria-labelledby="st-restart-if-still-busy-l" aria-describedby="st-restart-if-still-busy-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
-            <div class="s-m" data-when="restart.wait_minecraft|restart.wait_plex">Wait up to <select class="input" name="restart.wait_hours" data-num aria-label="Wait up to"><option value="0">no time at all</option><option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option><option value="6">6 hours</option></select> <span class="s-back" data-back="restart.wait_hours" hidden></span></div>
+            <div class="s-m" data-when="restart.wait_minecraft|restart.wait_plex">Wait up to <select class="input" name="restart.wait_hours" data-num aria-label="Wait up to"><option value="0">no time at all</option><option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option><option value="6">6 hours</option></select></div>
           </div>
           </div>
         </section>
@@ -808,12 +809,14 @@
     </div>
   </form>
 </dialog>
+<dialog id="fd-win" class="dlg as-win fd-win" aria-labelledby="fd-title" tabindex="-1"></dialog>
 <dialog id="app-win" class="dlg as-win" aria-labelledby="as-title" tabindex="-1"></dialog>
 <dialog id="app-dlg" class="dlg wide" aria-labelledby="app-title">
   <form id="app-form" method="dialog">
     <h2 id="app-title">Add your own compose file</h2>
     <p class="muted">Paste a Docker Compose file. Docker Compose checks it before anything starts, and it's kept in its own folder like the others.</p>
-    <div id="app-fields"><div class="fields"><label class="field"><span>Name</span><input class="input" name="name" maxlength="60" required placeholder="my-app"></label>
+    <div id="app-fields"><div class="fields"><label class="field full" id="app-srv" hidden><span>Server</span><select class="input"></select></label>
+      <label class="field"><span>Name</span><input class="input" name="name" maxlength="60" required placeholder="my-app"></label>
       <label class="field"><span>Web page port (optional)</span><input class="input" name="web_port" type="number" min="1" max="65535"></label>
       <label class="field full"><span>compose.yaml</span><textarea class="input" name="compose" spellcheck="false" required placeholder="services:&#10;  my-app:&#10;    image: ..."></textarea></label></div></div>
     <p class="banner bad" id="app-error" role="alert" hidden></p>
@@ -823,7 +826,7 @@
 <dialog id="srv-dlg" class="dlg wide" aria-labelledby="srv-dlg-title">
   <form id="srv-form" method="dialog">
     <h2 id="srv-dlg-title">Add a server</h2>
-    <p class="muted">Run LabKeel's small agent on the other machine. It connects out to this LabKeel over HTTPS, so that machine needs no open port. Then choose it in the menu at the top left to see its Overview, Containers and Storage.</p>
+    <p class="muted">Run LabKeel's small agent on the other machine. It connects out to this LabKeel over HTTPS, so that machine needs no open port. Then choose it in the menu at the top left to see its Overview, Containers and Storage, or install apps on it from the Apps page.</p>
     <div id="srv-step1">
       <div class="fields">
         <label class="field"><span>Name it</span><input class="input" id="srv-name" maxlength="40" placeholder="nas" required></label>
@@ -896,6 +899,7 @@
 <script src="/ui/files.js"></script>
 <script src="/ui/panes.js"></script>
 <script src="/ui/fileview.js"></script>
+<script src="/ui/folders.js"></script>
 <script src="/ui/dialogs.js"></script>
 <script src="/ui/settings.js"></script>
 <script src="/ui/setup.js"></script>

@@ -850,7 +850,7 @@ def _public(s):
 
 
 def _view(s):
-    """What the Settings page is sent: the settings, LabKeel's own values (for "Put back"), and how things stand."""
+    """What the Settings page is sent: the settings, LabKeel's own values (what a limit starts at when it's turned on), and how things stand."""
     return {"settings": _public(s), "defaults": _public(DEFAULTS), "status": _status(s)}
 
 

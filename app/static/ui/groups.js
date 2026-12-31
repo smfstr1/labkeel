@@ -1,4 +1,4 @@
-// LabKeel dashboard — groups.js (6 of 21; index.html loads them in order).
+// LabKeel dashboard — groups.js (6 of 22; index.html loads them in order).
 // The Containers page's groups: which apps are listed together (kept on the server, app/groups.py), and dragging
 // them in and out. It only changes where LabKeel lists an app: its container and compose file stay as they are.
 "use strict";

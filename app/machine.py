@@ -1,6 +1,6 @@
 """
 Managing another machine from this LabKeel: choose it in the menu at the top left, and the Overview, Containers and
-Storage pages are that machine's (docs/servers.md).
+Storage pages are that machine's, and the Apps page can install apps on it (docs/servers.md).
 
 The page asks for /api/on/<machine>/... instead of /api/..., and this hands the request to that machine's agent the
 way remote.py hands over file requests. The agent runs it with its own copy of the very same code (filesapp.py), so
@@ -11,6 +11,10 @@ What may be asked for is a fixed list, checked here and again on the agent:
   CHANGE   everything that changes the machine. Refused by the agent unless LABKEEL_ALLOW_REMOTE_CHANGES=1 is set on
            that machine; pools also need LABKEEL_ALLOW_ZFS_CHANGES=1 there, and shutting down
            LABKEEL_ALLOW_RESTART=1, the same as on this one.
+  APPS     part of CHANGE: installing and removing apps, which can hand a container the whole machine, so it also needs
+           LABKEEL_ALLOW_APP_INSTALLS=1 there. Looking through its folders and reading compose files count as this too.
+  FOLDERS  part of CHANGE, but with a setting of its own: LABKEEL_ALLOW_FOLDER_CHANGES=1 there lets admins here choose
+           which of its folders are on the Files page (folders.py), whether or not anything else is allowed.
 
 Passwords: where a page would ask for yours again, the agent answers "ask first" (428). It's asked for and checked
 here, and the request goes again saying so. The password itself never leaves this LabKeel.
@@ -30,6 +34,8 @@ import env
 router = APIRouter()
 CHANGES = env.flag("LABKEEL_ALLOW_REMOTE_CHANGES")  # read on the other machine, by its agent. Off unless turned on.
 SINCE = "0.5.12"        # the first agent that answers these
+SINCE_APPS = "0.5.19"   # ...and the first that installs apps
+SINCE_FOLDERS = "0.5.20"  # ...and the first that can add folders to Files
 ANSWER_MAX = 16_000_000  # bytes: the most one answer may be (a long log, a pool with thousands of snapshots)
 PREFIX = re.compile(r"/api/on/([0-9a-f]{12})(/.+)")
 
@@ -39,6 +45,7 @@ LOOK = {
         "/api/system", "/api/attention", "/api/history", "/api/processes", "/api/gpu", "/api/network/nic/{name}",
         "/api/containers", "/api/containers/{cid}/logs", "/api/containers/{cid}/update", "/api/updates",
         "/api/storage", "/api/drives", "/api/drivecare", "/api/drivecare/candidates", "/api/zfs/cache",
+        "/api/apps", "/api/apps/job/{slug}",
         "/api/zfs/free-drives", "/api/zfs/importable", _Z, _Z + "/datasets", _Z + "/folders", _Z + "/snapshots",
         _Z + "/history", _Z + "/contents")),
     # these start a look at something, and change nothing
@@ -54,7 +61,18 @@ POOLS = {
         *(_Z + "/" + x for x in ("props", "trim", "upgrade", "export", "destroy", "add", "attach", "detach", "remove")))),
     ("PUT", _Z + "/schedule"), ("PUT", "/api/zfs/autosnap"),
 }
-CHANGE = POOLS | {
+# installing apps: these need LABKEEL_ALLOW_APP_INSTALLS=1 on that machine as well
+APPS = {
+    ("GET", "/api/apps/folders"), ("GET", "/api/apps/{slug}/files"), ("POST", "/api/apps/preview"),
+    ("POST", "/api/apps/add"), ("POST", "/api/apps/{slug}/remove"),
+}
+# changing which of its folders are on the Files page, and looking for them. This has a setting of its own,
+# LABKEEL_ALLOW_FOLDER_CHANGES=1 on that machine, and needs none of the others
+FOLDERS = {
+    ("GET", "/api/folders"), ("GET", "/api/folders/found"), ("GET", "/api/folders/look"), ("GET", "/api/folders/check"),
+    ("POST", "/api/folders/save"),
+}
+CHANGE = POOLS | APPS | FOLDERS | {
     ("POST", "/api/containers/{cid}/action"), ("POST", "/api/containers/bulk"), ("POST", "/api/containers/{cid}/update"),
     ("POST", "/api/drives/hide"), ("POST", "/api/drives/show"), ("POST", "/api/drives/selftest"),
     ("POST", "/api/groups"), ("POST", "/api/groups/move"), ("PUT", "/api/groups/{gid}"), ("PUT", "/api/names"), ("PUT", "/api/filesystems/visibility"), ("POST", "/api/shutdown"),
@@ -78,8 +96,8 @@ def find(method, path):
 # --------------------------------------------------------------------------- on the other machine
 def allows():
     """What this machine lets the LabKeel it reports to do, for the report (agent.py) and the page's buttons."""
-    zfs, up, main = sys.modules["zfsmgr"], sys.modules["upkeep"], sys.modules["main"]
-    return {"look": True, "changes": CHANGES, "pools": CHANGES and zfs.WRITE,
+    zfs, up, main, apps, folders = (sys.modules[m] for m in ("zfsmgr", "upkeep", "main", "apps", "folders"))
+    return {"look": True, "changes": CHANGES, "pools": CHANGES and zfs.WRITE, "apps": CHANGES and apps.ALLOWED, "folders": folders.ALLOWED,
             "shutdown": CHANGES and bool(main.HOST_NS and up.ALLOW_REBOOT)}
 
 
@@ -89,10 +107,14 @@ def refusal(route):
     if route in LOOK:
         return None
     can = allows()
+    if route in FOLDERS:
+        return None if can["folders"] else "Adding folders from LabKeel is off on this server. " + how("LABKEEL_ALLOW_FOLDER_CHANGES")
     if not can["changes"]:
         return "This server can only be looked at from here. " + how("LABKEEL_ALLOW_REMOTE_CHANGES")
     if route in POOLS and not can["pools"]:
         return "Pool changes are off on this server. " + how("LABKEEL_ALLOW_ZFS_CHANGES")
+    if route in APPS and not can["apps"]:
+        return "Installing apps from LabKeel is off on this server. " + how("LABKEEL_ALLOW_APP_INSTALLS")
     if route[1] == "/api/shutdown" and not can["shutdown"]:
         return "Shutting down from LabKeel is off on this server. " + how("LABKEEL_ALLOW_RESTART")
     return None
@@ -136,6 +158,11 @@ def finish(path, d, can):
         d["can_power"] = bool(d.get("can_power")) and bool(can.get("shutdown"))
         if isinstance(d.get("zfs"), dict):
             d["zfs"]["write"] = d["zfs"].get("write") is True and bool(can.get("pools"))
+    elif path.startswith("/api/apps/job/"):
+        d = sys.modules["apps"].job_from_elsewhere(d)
+    elif path == "/api/apps":
+        d = sys.modules["apps"].from_elsewhere(d)
+        d["storage"]["zfs_write"] = d["storage"]["zfs_write"] and bool(can.get("pools"))
     elif path.startswith("/api/zfs/") and "write" in d:
         d["write"] = d["write"] is True and bool(can.get("pools"))
     return d
@@ -165,6 +192,10 @@ async def api_on(sid: str, rest: str, request: Request):
     can = servers.manage(sid, s)
     if not can.get("look"):
         raise HTTPException(409, f"{s.get('name')}'s agent is too old for this. Update it to {SINCE} or later.")
+    if path.startswith("/api/apps") and "apps" not in can:
+        raise HTTPException(409, f"{s.get('name')}'s agent is too old to install apps. Update it to {SINCE_APPS} or later.")
+    if route in FOLDERS and "folders" not in can:
+        raise HTTPException(409, f"{s.get('name')}'s agent is too old to have folders added from here. Update it to {SINCE_FOLDERS} or later.")
     body, confirm = None, "no"
     if method != "GET":
         try:
@@ -202,4 +233,6 @@ async def api_on(sid: str, rest: str, request: Request):
         out = clean(json.loads(data, parse_constant=_bad_constant))
     except (ValueError, RecursionError):
         return _error(502, f"{s.get('name')} gave an answer that couldn't be read.")
+    if status == 200 and route[1] in ("/api/apps/preview", "/api/apps/{slug}/files"):
+        out = sys.modules["apps"].files_as_written(out, json.loads(data))
     return JSONResponse(finish(path, out, can) if status == 200 else out, status_code=status)

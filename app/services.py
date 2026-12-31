@@ -337,6 +337,8 @@ def api_services(request: Request = None, fresh: bool = False):
             names_listed = {s["name"] for s in listed}
             listed += [s for s in sys.modules["apps"].service_entries() if s["name"] not in names_listed]  # added on Apps
             names_listed = {s["name"] for s in listed}
+            listed += [s for s in sys.modules["apps"].elsewhere_entries() if s["name"] not in names_listed]  # ...on other servers
+            names_listed = {s["name"] for s in listed}
             listed += [s for s in sys.modules["discover"].service_entries() if s["name"] not in names_listed]  # set-up page
             svcs = [s for s in listed if enabled_service(s)]
             with ThreadPoolExecutor(max_workers=16) as ex:

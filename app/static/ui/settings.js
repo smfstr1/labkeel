@@ -1,4 +1,4 @@
-// LabKeel dashboard — settings.js (18 of 21; index.html loads them in order).
+// LabKeel dashboard — settings.js (19 of 22; index.html loads them in order).
 // The Settings page: the form and saving, security, the activity log, signing out, and LabKeel updating
 // itself.
 "use strict";
@@ -53,8 +53,6 @@ const Settings = {
     window.addEventListener("pagehide", () => this.flush());
     window.addEventListener("hashchange", () => this.flush());
     f.addEventListener("click", e => {
-      const b = e.target.closest("[data-put-back]");
-      if (b) this.putBack(b.dataset.putBack);
       const tab = e.target.closest(".ss-open");
       if (tab) this.find("");
     });
@@ -359,17 +357,6 @@ const Settings = {
     for (const k of ["restart.only_if_updates", "restart.wait_minecraft", "restart.wait_plex"])
       this.pair(k, on("restart.enabled"));
     if (!on("restart.enabled")) this.pair("restart.if_still_busy", false);
-    if (!this.data) return;
-    // a limit that isn't LabKeel's own: say so, with a way back
-    for (const el of $$("#st-form [data-back]")) {
-      const f = this.field(el.dataset.back),
-        usual = String(getPath(this.data.defaults, f.name)),
-        same = f.value === usual;
-      el.hidden = same;
-      if (same) continue;
-      const words = f.options ? [...f.options].find(o => o.value === usual).textContent : usual;
-      el.innerHTML = `<span class="pill info">Changed</span> <button class="linkbtn" type="button" data-put-back="${f.name}">Put back to ${esc(words)}</button>`;
-    }
   },
   pair(key, usable) {
     const el = $(`#st-form [data-key="${key}"]`);
@@ -466,13 +453,6 @@ const Settings = {
     this.save(body, `Saved. ${what}`, () => this.set(path, was, `${what.split(":")[0]}: back as it was`)).catch(
       () => {},
     );
-  },
-  putBack(path) {
-    const el = this.field(path);
-    el.value = String(getPath(this.data.defaults, path));
-    this.syncUI();
-    this.commit(el);
-    el.focus({ preventScroll: true });
   },
   // Sends only what changed, after anything still being sent. If it's refused, or the password it asks for isn't
   // given, the page goes back to what's really saved. Throws then, so Send test knows not to go on.

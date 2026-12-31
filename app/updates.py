@@ -18,6 +18,10 @@ Each image ends up with one status:
            store, which records a digest even for local builds) one that only exists on this machine
   error    the check failed (registry down, tag deleted, rate limited…); `detail` says which
 
+A tag such as "v3" never moves on to version 4, so a container on it can be "current" with a whole new version out.
+find_major looks for that separately (see "new major versions" below). It's told apart from an ordinary update
+because a major version often needs something done by hand first.
+
 Results are kept in the database (table image_checks, see db.py), so they survive restarts and the page
 reads them without waiting on any registry. The check runs on a schedule (Settings → Containers) as
 an asyncio task, and on demand from the Containers page.
@@ -139,6 +143,10 @@ class CheckFailed(Exception):
         self.status, self.detail = status, detail
 
 
+class TagMissing(CheckFailed):
+    """The registry answered, and it has no such tag."""
+
+
 async def _read_capped(resp):
     """A response body, refusing anything bigger than MAX_BODY (a registry has no reason to send more)."""
     chunks, size = [], 0
@@ -178,12 +186,13 @@ async def _token(http, challenge, ref):
     return tok if isinstance(tok, str) and 0 < len(tok) < 16384 else None
 
 
-async def remote_digest(http, ref):
-    """The digest `ref`'s tag points to now. Raises CheckFailed if the registry can't say.
+async def _ask(http, ref, what):
+    """HEAD one manifest (`what` is a tag or a digest), signing in anonymously if asked. Returns the answer, and the
+    address and headers that got it.
 
-    A HEAD request first, signing in anonymously if asked. A registry may send us to another (lscr.io sends
-    you to GHCR) and that one may want its own token, so this follows up to three sign-ins, once per host."""
-    url = f"https://{ref.api_host}/v2/{ref.repo}/manifests/{ref.tag}"
+    A registry may send us to another (lscr.io sends you to GHCR) and that one may want its own token, so this
+    follows up to three sign-ins, once per host."""
+    url = f"https://{ref.api_host}/v2/{ref.repo}/manifests/{what}"
     headers = {"Accept": ACCEPT}
     tried = set()
     for _ in range(3):
@@ -199,11 +208,17 @@ async def remote_digest(http, ref):
             raise CheckFailed("unknown", NEEDS_LOGIN)
         headers = {"Accept": ACCEPT, "Authorization": f"Bearer {token}"}
         url = str(r.url)  # the registry that actually answered, after any redirect
+    return r, url, headers
+
+
+async def remote_digest(http, ref):
+    """The digest `ref`'s tag points to now. Raises CheckFailed if the registry can't say."""
+    r, url, headers = await _ask(http, ref, ref.tag)
     code = r.status_code
     if code in (401, 403):
         raise CheckFailed("unknown", NEEDS_LOGIN)
     if code == 404:
-        raise CheckFailed("error", f"The registry has no '{ref.tag}' tag for this image any more")
+        raise TagMissing("error", f"The registry has no '{ref.tag}' tag for this image any more")
     if code == 429:
         raise CheckFailed("error", "The registry asked LabKeel to slow down (rate limited). The next check will try again")
     if code >= 500:
@@ -284,13 +299,153 @@ async def check_image(http, name, image_ids, digests):
     return {**row, "status": "update" if behind else "current", "remote_digest": remote}
 
 
+# --------------------------------------------------------------------------- new major versions
+# "v3" → ("v", 3, "", ""), "16.4-alpine" → ("", 16, ".4", "-alpine"). Up to three digits: a year or a build number
+# (2026.12, 20261201) isn't a major version.
+_VERSION = re.compile(r"^(v?)(\d{1,3})((?:\.\d{1,9}){0,3})([-_][A-Za-z0-9_.-]+)?$")
+_REBUILD = re.compile(r"^-(?:ls|r)\d+$")   # "-ls250": which rebuild of one version it is, so no use in the next one's name
+MAX_AHEAD = 20                             # how many major versions ahead to look
+# An app chooses the database version it works with, and a newer one can't read the old one's files as they are. So
+# saying "version 19 is out" about Immich's PostgreSQL 14 would be bad advice.
+_DATABASES = re.compile(r"(?:^|[-_])(?:postgres|postgresql|pgvector|pgvecto|postgis|timescaledb|mysql|mariadb|percona|redis|"
+                        r"valkey|keydb|mongo|mongodb|influxdb|elasticsearch|opensearch|clickhouse)(?:$|[-_])")
+_SOURCE = re.compile(r"^https://(github\.com|gitlab\.com|codeberg\.org)/([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100})$")
+NO_MAJOR = {"major": None, "major_tag": None, "crosses": 0, "notes": None}
+
+
+def parse_version(text):
+    """(prefix, major, the rest of the number, suffix) for a tag or version that starts with a version number, else None."""
+    m = _VERSION.match(text) if isinstance(text, str) else None
+    if not m:
+        return None
+    suffix = m[4] or ""
+    return m[1], int(m[2]), m[3], "" if _REBUILD.match(suffix) else suffix
+
+
+def release_notes(source):
+    """The releases page for the project an image says it was built from, or None. The image's maker wrote `source`, so
+    only a plain repository address on a site we know becomes a link."""
+    m = _SOURCE.match(source.strip().rstrip("/").removesuffix(".git")) if isinstance(source, str) else None
+    if not m or m[2].strip(".") == "" or m[3].strip(".") == "":
+        return None
+    return f"https://{m[1]}/{m[2]}/{m[3]}/{'-/' if m[1] == 'gitlab.com' else ''}releases"
+
+
+async def _annotations(http, ref, digest):
+    """What an image's maker wrote on it (its version, where its code is): {} if nothing, or it can't be read. Not asked
+    of Docker Hub, where reading a manifest counts towards the pull limit."""
+    if not digest or ref.registry == "docker.io":
+        return {}
+    try:
+        r, url, headers = await _ask(http, ref, digest)
+        if r.status_code != 200:
+            return {}
+        async with http.stream("GET", str(r.url), headers=headers) as g:
+            if g.status_code != 200:
+                return {}
+            data = json.loads(await _read_capped(g))
+    except (CheckFailed, httpx.HTTPError, ValueError, RecursionError):
+        return {}
+    a = data.get("annotations") if isinstance(data, dict) else None
+    return a if isinstance(a, dict) else {}
+
+
+async def _newest_major(http, ref, version, prefixes):
+    """The newest major version with a tag like this one: (number, tag, digest), or None. Looks for the next number
+    until two in a row aren't there. Asking for a few tags by name beats listing them: some images have thousands."""
+    _, major, rest, suffix = version
+    best, missing, n = None, 0, major
+    while missing < 2 and n < major + MAX_AHEAD:
+        n += 1
+        found = None
+        for name in [f"{p}{n}{'.0' * zeros}{suffix}" for zeros in range(min(rest.count("."), 2) + 1) for p in prefixes]:
+            try:
+                found = (n, name, await remote_digest(http, Ref(ref.registry, ref.repo, name, None)))
+                break
+            except TagMissing:
+                continue
+        best, missing = (found, 0) if found else (best, missing + 1)
+    return best
+
+
+async def find_major(http, row, labels):
+    """Whether a newer major version is out than the one a checked image is on. `labels` are the local image's.
+    Returns the fields of NO_MAJOR filled in. Raises CheckFailed or httpx.HTTPError if the registry can't say.
+
+      major      the newest major version's number
+      major_tag  the tag to change to, for a tag that names a version ("v3" → "v4"); None for one that doesn't
+      crosses    1 if an ordinary update goes to it: a tag such as "latest" or "release" that has moved on to it
+      notes      the project's releases page"""
+    ref = parse_ref(row["image"])
+    if row["status"] not in ("current", "update") or ref is None or _DATABASES.search(ref.repo.rsplit("/", 1)[-1]):
+        return dict(NO_MAJOR)
+    label = labels.get("org.opencontainers.image.source")
+    version = parse_version(ref.tag)
+    if version:
+        best = await _newest_major(http, ref, version, (version[0],))
+        if not best:
+            return dict(NO_MAJOR)
+        source = label or (await _annotations(http, ref, best[2])).get("org.opencontainers.image.source")
+        return {"major": best[0], "major_tag": best[1], "crosses": 0, "notes": release_notes(source)}
+    if row["status"] != "update":
+        return dict(NO_MAJOR)   # "latest", and on it: there's nothing newer
+    # A tag without a number, with an update: does the update go to a new major version? Compare what the two images say
+    # they are. Failing that, see whether a newer major version's own tag is the very image the update would bring.
+    name = "org.opencontainers.image.version"
+    new = await _annotations(http, ref, row["remote_digest"])
+    old = await _annotations(http, ref, row["local_digest"])
+    a, b = parse_version(old.get(name)), parse_version(new.get(name))
+    if a and b:
+        major = b[1] if b[1] > a[1] else None
+    else:
+        have = parse_version(labels.get(name))   # may be the version of what it's built on: so only an exact match counts
+        best = await _newest_major(http, ref, (*have[:3], ""), ("", "v")) if have else None
+        major = best[0] if best and best[2] == row["remote_digest"] else None
+    if major is None:
+        return dict(NO_MAJOR)
+    return {"major": major, "major_tag": None, "crosses": 1,
+            "notes": release_notes(label or new.get("org.opencontainers.image.source"))}
+
+
+def _labels(ids):
+    """(Blocking.) The labels on the local images with these IDs, together. {} if Docker can't say."""
+    out = {}
+    for i in sorted(x for x in ids if x):
+        try:
+            out.update((containers.dclient().api.inspect_image(i).get("Config") or {}).get("Labels") or {})
+        except Exception:
+            continue
+    return out
+
+
+async def _full_check(http, name, image_ids, digests, old):
+    """One image's row, with any new major version. `old` is its last row: if the registry can't be asked about major
+    versions this time, what was known stays, so the notice doesn't come and go (and isn't announced twice)."""
+    row = await check_image(http, name, image_ids, digests)
+    if row["status"] not in ("current", "update"):
+        known = old if old and row["status"] in ("error", "unknown") else NO_MAJOR
+        return {**row, **{k: known[k] for k in NO_MAJOR}}
+    try:
+        return {**row, **await find_major(http, row, await asyncio.to_thread(_labels, image_ids))}
+    except (CheckFailed, httpx.HTTPError):
+        return {**row, **{k: (old or NO_MAJOR)[k] for k in NO_MAJOR}}
+
+
+_INSERT = ("INSERT OR REPLACE INTO image_checks "
+           "(image, status, local_digest, remote_digest, detail, checked, major, major_tag, crosses, notes) VALUES "
+           "(:image, :status, :local_digest, :remote_digest, :detail, :checked, :major, :major_tag, :crosses, :notes)")
+
+
+def _stored():
+    return {r["image"]: dict(r) for r in db.query("SELECT * FROM image_checks")}
+
+
 def _save(rows):
     """Replace the stored results with these (images no longer used are dropped). Returns the old ones."""
     with db.transaction() as con:
         old = {r["image"]: dict(r) for r in con.execute("SELECT * FROM image_checks")}
         con.execute("DELETE FROM image_checks")
-        con.executemany("INSERT INTO image_checks (image, status, local_digest, remote_digest, detail, checked) "
-                        "VALUES (:image, :status, :local_digest, :remote_digest, :detail, :checked)", rows)
+        con.executemany(_INSERT, rows)
     return old
 
 
@@ -298,6 +453,11 @@ def newly_found(old, rows):
     """Images with an update that wasn't already reported (a new one, or a newer one than last time)."""
     return [r["image"] for r in rows if r["status"] == "update" and not (
         old.get(r["image"], {}).get("status") == "update" and old[r["image"]].get("remote_digest") == r["remote_digest"])]
+
+
+def new_majors(old, rows):
+    """Images with a new major version that wasn't already reported."""
+    return [r for r in rows if r["major"] and r["major"] > ((old.get(r["image"]) or {}).get("major") or 0)]
 
 
 async def check_all():
@@ -308,20 +468,22 @@ async def check_all():
         by_name, digests = await asyncio.to_thread(_inventory)
     except Exception as e:
         raise DockerUnavailable(f"can't reach Docker ({type(e).__name__}: {e})") from e
+    before = await asyncio.to_thread(_stored)
     sem = asyncio.Semaphore(CONCURRENCY)
     async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True, headers={"User-Agent": USER_AGENT},
                                  transport=_transport()) as http:
         async def one(name, ids):
             async with sem:
-                return await check_image(http, name, ids, digests)
+                return await _full_check(http, name, ids, digests, before.get(name))
         rows = list(await asyncio.gather(*(one(n, ids) for n, ids in sorted(by_name.items())[:MAX_IMAGES])))
     old = await asyncio.to_thread(_save, rows)
     _state["finished"] = time.time()
     counts = {s: sum(1 for r in rows if r["status"] == s) for s in STATUSES}
     new = newly_found(old, rows)
     manual = bool((sys.modules["security"].ACTOR.get() or {}).get("user"))
-    await asyncio.to_thread(_report, rows, counts, new, manual)
-    return {"checked": len(rows), "counts": counts, "new": new}
+    await asyncio.to_thread(_report, rows, counts, new, manual, new_majors(old, rows))
+    return {"checked": len(rows), "counts": counts, "new": new,
+            "majors": sum(1 for r in rows if r["major"] and not r["crosses"])}
 
 
 def recheck(name):
@@ -336,30 +498,40 @@ def recheck(name):
     async def go():
         async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True, headers={"User-Agent": USER_AGENT},
                                      transport=_transport()) as http:
-            return await check_image(http, name, by_name[name], digests)
+            return await _full_check(http, name, by_name[name], digests, _stored().get(name))
     row = asyncio.run(go())
     with db.transaction() as con:
-        con.execute("INSERT OR REPLACE INTO image_checks (image, status, local_digest, remote_digest, detail, checked) "
-                    "VALUES (:image, :status, :local_digest, :remote_digest, :detail, :checked)", row)
+        con.execute(_INSERT, row)
     _img_cache["t"] = 0.0   # read the images' digests afresh on the next look
     return row
 
 
-def _report(rows, counts, new, manual):
+def _name_list(names):
+    return ", ".join(names[:8]) + (f" and {len(names) - 8} more" if len(names) > 8 else "")
+
+
+def _report(rows, counts, new, manual, majors=()):
     """Activity log and alerts for one check (blocking: run in a thread)."""
     if manual:
         n = counts["update"]
         U().log("update", f"Checked {len(rows)} image{'s' if len(rows) != 1 else ''} for updates: "
                           + (f"{n} {'has' if n == 1 else 'have'} a newer version" if n else "all up to date")
                           + (f"; {counts['error']} couldn't be checked" if counts["error"] else ""))
-    if not new:
-        return
-    names = ", ".join(new[:8]) + (f" and {len(new) - 8} more" if len(new) > 8 else "")
-    if not manual:
-        U().log("update", f"Newer images are out for {names}")
-    if U().load_settings()["alerts"].get("updates"):
-        U().notify("Container updates", f"Newer images are out for {names}. Pull them and re-create the containers "
-                                        "to use them (docker compose pull, then docker compose up -d).", "arrow_up")
+    plain = [n for n in new if n not in {r["image"] for r in majors if r["crosses"]}]   # each image in one message only
+    alerts = U().load_settings()["alerts"].get("updates")
+    if plain:
+        names = _name_list(plain)
+        if not manual:
+            U().log("update", f"Newer images are out for {names}")
+        if alerts:
+            U().notify("Container updates", f"Newer images are out for {names}. Pull them and re-create the containers "
+                                            "to use them (docker compose pull, then docker compose up -d).", "arrow_up")
+    if majors:
+        names = _name_list([f"{r['image']} (version {r['major']})" for r in majors])
+        U().log("update", f"New major versions are out for {names}")
+        if alerts:
+            U().notify("New major version", f"A new major version is out for {names}. It may need changes by hand, so read "
+                                            "its release notes before updating.", "arrow_up")
 
 
 def _transport():
@@ -448,21 +620,30 @@ def container_status(row, image_id, digests):
     return {"status": row["status"], "detail": None}
 
 
+def major_status(row, status):
+    """What a container's update status says about a new major version: {} if there isn't one, or it's already on it."""
+    if not row["major"] or (row["crosses"] and status != "update"):
+        return {}
+    return {"major": row["major"], "major_tag": row["major_tag"], "crosses": bool(row["crosses"]), "notes": row["notes"]}
+
+
 @router.get("/api/updates")
 def api_updates():
     """The latest results: per image, and per container (keyed by the short ID the Containers page uses)."""
-    rows = {r["image"]: r for r in db.query("SELECT image, status, local_digest, remote_digest, detail, checked FROM image_checks")}
+    rows = {r["image"]: r for r in db.query("SELECT * FROM image_checks")}
     items = containers.state["items"]
     digests = _image_digests({c.get("image_id") for c in items})
     per = {}
     for c in items:
         row = rows.get(c.get("image"))
         if row:
-            per[c["id"]] = container_status(row, c.get("image_id"), digests)
+            st = container_status(row, c.get("image_id"), digests)
+            per[c["id"]] = {**st, **major_status(row, st["status"])}
     s = U().load_settings()["updates"]
     return {"enabled": s["enabled"], "hours": s["hours"], "checking": checking(),
             "last": max((r["checked"] for r in rows.values()), default=None),
             "count": sum(1 for v in per.values() if v["status"] == "update"),
+            "majors": sum(1 for v in per.values() if v.get("major") and not v["crosses"]),
             "images": sorted(rows.values(), key=lambda r: r["image"]), "containers": per}
 
 

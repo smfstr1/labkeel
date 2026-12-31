@@ -102,9 +102,8 @@ def _child_indent(lines, start, end):
     return None
 
 
-def find_env(lines, service):
-    """Where LabKeel's environment section is: {"key": line of `environment:`, "entries": [(first line, last
-    line, key)], "style": "list" | "map", "indent": the entries' indentation, "end": the section's end}."""
+def find_service(lines, service):
+    """Where a service is: (its line, the end of its block, how far its own settings are indented)."""
     top = _key_line(lines, 0, len(lines), 0, "services")
     if top is None:
         raise CantTidy("It has no services: section that LabKeel could find.")
@@ -115,7 +114,16 @@ def find_env(lines, service):
         raise CantTidy(f"LabKeel's service ({service}) isn't in it, so it may be in another compose file.")
     svc_end = _block_end(lines, svc, si)
     ci = _child_indent(lines, svc, svc_end)
-    k = _key_line(lines, svc + 1, svc_end, ci, "environment") if ci else None
+    if not ci:
+        raise CantTidy(f"LabKeel's service ({service}) has nothing in it.")
+    return svc, svc_end, ci
+
+
+def find_env(lines, service):
+    """Where LabKeel's environment section is: {"key": line of `environment:`, "entries": [(first line, last
+    line, key)], "style": "list" | "map", "indent": the entries' indentation, "end": the section's end}."""
+    svc, svc_end, ci = find_service(lines, service)
+    k = _key_line(lines, svc + 1, svc_end, ci, "environment")
     if k is None:
         raise CantTidy("LabKeel's service has no environment: section to add to.")
     rest = _content(lines[k]).split(":", 1)[1].split("#", 1)[0].strip()

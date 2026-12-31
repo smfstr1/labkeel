@@ -87,6 +87,9 @@ server** dialog fills them in for you. See [servers.md](servers.md).
 | `LABKEEL_ALLOW_FILE_CHANGES` | `0` | On the agent (in `agent.local.yml`): 1 lets your main LabKeel's Files page change files in the folders mounted under `/browse` there. |
 | `LABKEEL_ALLOW_REMOTE_CHANGES` | `0` | On the agent (in its `.env`): 1 lets your main LabKeel start, stop, update and remove that machine's containers, run drive self-tests and set names. |
 | `LABKEEL_ALLOW_ZFS_CHANGES` | `0` | On the agent (in its `.env`): 1 lets it change that machine's pools, datasets and snapshots as well. Needs `LABKEEL_ALLOW_REMOTE_CHANGES=1` there too. |
+| `LABKEEL_ALLOW_APP_INSTALLS` | `0` | On the agent (in its `.env`): 1 lets admins of your main LabKeel install and remove apps there. An app can have full control of the machine. Needs `LABKEEL_ALLOW_REMOTE_CHANGES=1` there too. See [apps.md](apps.md#on-your-other-servers). |
+| `LABKEEL_ALLOW_FOLDER_CHANGES` | `0` | On the agent (in its `.env`): 1 lets admins of your main LabKeel choose which of its folders appear on the Files page. Works on its own, without the others. Your main LabKeel doesn't need it. See [servers.md](servers.md#sharing-a-machines-folders). |
+| `LABKEEL_APPS_DIR` | `/srv/labkeel/apps` | On the agent (in its `.env`): where apps installed there keep their compose files and settings. |
 | `LABKEEL_ALLOW_RESTART` | `0` | On the agent (in its `.env`): 1 lets it shut that machine down, to swap a drive. Needs `LABKEEL_ALLOW_REMOTE_CHANGES=1` there too. |
 
 ## Rarely needed

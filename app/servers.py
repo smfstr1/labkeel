@@ -10,8 +10,8 @@ How a machine joins:
 
 The agent connects out to the hub, so the other machine needs no port opened. Beyond its reports, the hub can ask it
 for two things, each from a fixed list of requests: files (remote.py), in the folders shared under /browse there, with
-changes only if LABKEEL_ALLOW_FILE_CHANGES=1 is set there; and what its Overview, Containers and Storage pages need
-(machine.py), with changes only if LABKEEL_ALLOW_REMOTE_CHANGES=1 is set there.
+changes only if LABKEEL_ALLOW_FILE_CHANGES=1 is set there; and what its Overview, Containers and Storage pages and
+installing apps on it need (machine.py), with changes only if LABKEEL_ALLOW_REMOTE_CHANGES=1 is set there.
 A machine is removed by deleting its token, after which its reports and answers are refused.
 
 Stored in data/servers.json: each machine's name, a hash of its token (never the token), when it joined and was
@@ -159,6 +159,17 @@ def manage(sid, s):
     """What a machine's agent lets this LabKeel do there (machine.allows, from its report). Empty: an agent from
     before 0.5.12, which can only be asked for files."""
     return _report(sid, s).get("manage") or {}
+
+
+def app_reports():
+    """[(name, address, state, its apps, how many run and have updates)] for each machine, from its latest report: for
+    the Services page and the number beside Apps in the menu (apps.py)."""
+    out = []
+    for sid, s in _load()["servers"].items():
+        rep = _report(sid, s)
+        seen = (_reports.get(sid) or {}).get("t") or s.get("last_seen")
+        out.append((s.get("name") or sid, s.get("ip"), _state(seen), rep.get("apps") or [], rep.get("app_count") or {}))
+    return out
 
 
 def _reachable(sid):
@@ -432,7 +443,14 @@ EVENT_KINDS = ("files", "container", "zfs", "drive", "error", "restart")
 
 def _clean_manage(m):
     """What the machine lets this LabKeel do there (machine.allows)."""
-    return {k: m.get(k) is True for k in ("look", "changes", "pools", "shutdown")} if isinstance(m, dict) else None
+    if not isinstance(m, dict):
+        return None
+    out = {k: m.get(k) is True for k in ("look", "changes", "pools", "shutdown")}
+    if "apps" in m:  # left out by agents from before 0.5.19, which can't install apps: the page says to update them
+        out["apps"] = m["apps"] is True
+    if "folders" in m:  # and from before 0.5.20, which can't have folders added
+        out["folders"] = m["folders"] is True
+    return out
 
 
 def for_agents():
@@ -468,6 +486,8 @@ REPORT = {
     "pools": (50, {"name": 255, "health": 40, "percent": "n", "used": "n", "usable": "n", "errors": _TEXT, "scan": _TEXT}),
     "drives": (100, {"name": 255, "model": 200, "status": 20, "temp": "n", "issues": [_TEXT]}),
     "gpus": (16, {"name": 200, "util": "n", "temp": "n", "mem_used": "n", "mem_total": "n", "power": "n"}),
+    "apps": (100, {"slug": 40, "name": 60, "app": 60, "port": "i", "scheme": 5, "host": 253, "path": 200}),
+    "app_count": {"running": "i", "updates": "i"},
     "version": 64, "error": _TEXT,
 }
 

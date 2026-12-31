@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <b>Latest version: 0.5.16-alpha</b><br>
+  <b>Latest version: 0.5.19-alpha</b><br>
   <a href="#whats-new">What's new</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#install">Install</a> ·
@@ -70,7 +70,8 @@ agent on your other machines to see their photo thumbnails. Everything that chan
 - **Containers**: see, start, stop and restart Docker containers, read their logs, and arrange them in your own groups
 - **Storage**: ZFS pools, datasets and snapshots, what's filling them, and disk space for every filesystem
 - **Drive health**: SMART readings, self-tests, warnings before a drive fails, and a step-by-step guide to replacing one
-- **Files**: browse, preview, upload, edit, move and delete files, with Undo and a Bin you can restore from
+- **Files**: browse, preview, upload, edit, move and delete files, with Undo and a Bin you can restore from. Add folders
+  from any of your servers on the page itself
 - **Services**: links to everything you run, each with a live up/down check
 - **Apps**: an app store for your server. Install Jellyfin, Immich, Home Assistant and more in a couple of clicks, as ordinary Docker Compose
 - **Clusters**: name machines you look after together, and see (and, if you turn it on, run) a Docker Swarm across them

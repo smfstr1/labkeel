@@ -1,4 +1,4 @@
-// LabKeel dashboard — files.js (14 of 21; index.html loads them in order).
+// LabKeel dashboard — files.js (14 of 22; index.html loads them in order).
 // The Files page: tree, list, previews and editing, uploads, search, moving and copying (with background
 // jobs), drag and drop, keyboard shortcuts and the Bin. How each file looks, the menus, the preview beside the
 // list, the photo viewer and pinned folders are in fileview.js.
@@ -91,6 +91,7 @@ const Files = {
         files: x.files,
         agent_version: x.agent_version,
         write: x.write,
+        folders: x.folders, // whether folders can be added from here; null when its agent is too old to say
         writable: Object.fromEntries((x.roots || []).map(r => [r.name, r.writable])),
         roots: (x.roots || []).map(r => r.name),
       });
@@ -106,14 +107,14 @@ const Files = {
   },
   // what a machine can't do right now, in a few words (or "")
   why(m) {
-    if (m.here) return m.roots.length ? "" : "No folders are mounted under /browse here yet.";
+    if (m.here) return m.roots.length ? "" : "No folders are shown here yet.";
     if (m.state === "offline") return `${m.name} is offline.`;
     if (!m.files)
       return `${m.name}'s agent${m.agent_version ? ` (${m.agent_version})` : ""} is older than 0.2.2: update it to see its files here.`;
     if (!m.connected)
       return `${m.name}'s agent isn't connected for files yet. If that lasts, its log says why: docker logs labkeel-agent on ${m.name}.`;
     if (!m.roots.length)
-      return `${m.name} shares no folders. Mount some under /browse in its agent.local.yml, then start its agent with it.`;
+      return `${m.name} shares no folders yet.`;
     return "";
   },
   // the same, in a word or two (beside a machine's name in a list)
@@ -156,8 +157,7 @@ const Files = {
       this.renderCrumbs();
       this.renderMode();
       Side.close();
-      $("#f-list").innerHTML =
-        `<div class="empty">${esc(why || "Nothing is shared here.")}${m.here && !m.roots.length ? ` Add volumes under /browse in docker-compose.yml, for example <span class="mono">/srv/media:/browse/media:ro</span>.` : ""}</div>`;
+      $("#f-list").innerHTML = FolderWin.empty(m) || `<div class="empty">${esc(why || "Nothing is shared here.")}</div>`;
       return;
     }
     await this.list(path || (same ? this.current : "") || m.roots[0], m.id);
@@ -394,10 +394,10 @@ const Files = {
         : !m.write
           ? `Read only${on} (turn on changing files with LABKEEL_ALLOW_FILE_CHANGES=1 in ${compose})`
           : m.writable[top] === false
-            ? `Read only: ${top}${on} is mounted that way (:ro in ${compose})`
+            ? `Read only: ${top}${on}`
             : "Read only here";
     $("#f-foot").innerHTML =
-      `<span>${[this.multi ? esc(m.name) : "", `${n} item${n === 1 ? "" : "s"}`, this.free != null ? `${fmtBytes(this.free)} free` : ""].filter(Boolean).join(" · ")}</span><span>${esc(can)}</span>`;
+      `<span>${[this.multi ? esc(m.name) : "", `${n} item${n === 1 ? "" : "s"}`, this.free != null ? `${fmtBytes(this.free)} free` : ""].filter(Boolean).join(" · ")}</span><span>${esc(can)}${m.write && this.current && m.writable[top] === false && FolderWin.item(top, m.id) ? ` · <button class="fd-foot" type="button" data-fd-edit="${esc(top)}">Change</button>` : ""}</span>`;
   },
   async loadUnfinished() {
     const bar = $("#f-unfinished");

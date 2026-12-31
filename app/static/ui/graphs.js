@@ -1,4 +1,4 @@
-// LabKeel dashboard — graphs.js (4 of 21; index.html loads them in order).
+// LabKeel dashboard — graphs.js (4 of 22; index.html loads them in order).
 // How the Overview's tiles draw their readings: lines, columns, level bars, gauges, rev counters, VU meters or just the
 // number. Settings → Graphs chooses (graphs.py keeps each person's choice with their account).
 "use strict";

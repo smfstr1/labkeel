@@ -16,6 +16,9 @@ folder either way. Making a dataset also needs LABKEEL_ALLOW_ZFS_CHANGES=1.
 Everything it made is ordinary Docker Compose: the folder can be managed by hand afterwards, and removing an
 app from here runs `docker compose down` and leaves the folder and its data alone.
 
+An app can go on another of your machines too: the page sends the same requests to that machine's agent (machine.py),
+which runs this same file there, with its own LABKEEL_ALLOW_APP_INSTALLS. from_elsewhere() checks what comes back.
+
 Adding apps can give a container full control of the machine (Home Assistant asks for that), so it's off
 unless LABKEEL_ALLOW_APP_INSTALLS=1, admins only, the password again, and every step is in the activity log.
 """
@@ -329,6 +332,7 @@ IMMICH_FILES = {"compose.yaml": "https://github.com/immich-app/immich/releases/l
 
 # --------------------------------------------------------------------------- what's allowed
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+OWN_NAMES = ("labkeel", "labkeel-agent")   # LabKeel's own Docker Compose projects
 SAFE_PATH_RE = re.compile(r"^/[A-Za-z0-9._/ +@-]{0,300}$")  # no quotes, $, ~, backslashes or line breaks
 # folders an app may not be given: the system itself, Docker's own, and LabKeel's apps folder as a whole
 SYSTEM_DIRS = ("/", "/bin", "/boot", "/dev", "/etc", "/lib", "/lib32", "/lib64", "/proc", "/root", "/run", "/sbin",
@@ -338,6 +342,13 @@ SYSTEM_DIRS = ("/", "/bin", "/boot", "/dev", "/etc", "/lib", "/lib32", "/lib64",
 class Invalid(HTTPException):
     def __init__(self, msg):
         super().__init__(400, msg)
+
+
+def _name_ok(slug):
+    if not SLUG_RE.match(slug):
+        raise Invalid("Give it a name with some letters or numbers in it.")
+    if slug in OWN_NAMES:
+        raise Invalid("LabKeel uses that name itself. Choose another.")
 
 
 def why_not():
@@ -804,8 +815,7 @@ def plan(app_id, values, adding=True):
     values = values if isinstance(values, dict) else {}
     name = _text(values.get("name") or a["name"], "Name", required=True, limit=60)
     slug = slugify(values.get("slug") or name)
-    if not SLUG_RE.match(slug):
-        raise Invalid("Give it a name with some letters or numbers in it.")
+    _name_ok(slug)
     if adding and a.get("eula") and not values.get("eula"):
         raise Invalid("Tick the box to accept the game's licence (EULA) first.")
     d = f"{APPS_DIR}/{slug}"          # the compose file's folder, always
@@ -972,8 +982,7 @@ def custom_plan(values):
     values = values if isinstance(values, dict) else {}
     name = _text(values.get("name"), "Name", required=True, limit=60)
     slug = slugify(name)
-    if not SLUG_RE.match(slug):
-        raise Invalid("Give it a name with some letters or numbers in it.")
+    _name_ok(slug)
     text = values.get("compose")
     if not isinstance(text, str) or not text.strip():
         raise Invalid("Paste a compose file.")
@@ -1016,6 +1025,56 @@ def _folder_state(p):
     return "again" if _removed_here(p) else "foreign"
 
 
+def reported():
+    """The apps added here, for an agent's report: what its LabKeel's Services page needs to list them."""
+    out = []
+    for slug, a in list(added().items())[:100]:
+        w = a.get("web") or {}
+        out.append({"slug": slug, "name": a.get("name") or slug, "app": a.get("app"), "port": w.get("port"),
+                    "scheme": w.get("scheme"), "host": w.get("host"), "path": w.get("path")})
+    return out
+
+
+def _safe_web(w):
+    """An app's web address from another machine, made safe to link to: http or https, a real port, a plain host name
+    and a plain path. None if it isn't one."""
+    if not isinstance(w, dict) or w.get("scheme", "http") not in ("http", "https"):
+        return None
+    port, host, path = w.get("port"), w.get("host"), w.get("path") or ""
+    if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+        return None
+    out = {"port": port, "scheme": w.get("scheme", "http"),
+           "path": path if isinstance(path, str) and re.fullmatch(r"(/[\w./~#-]{0,200})?", path) else ""}
+    if isinstance(host, str) and HOST_RE.match(host):
+        out["host"] = host
+    return out
+
+
+def elsewhere_entries():
+    """Apps added on other servers, as entries for this LabKeel's Services page. Each is checked at that server's own
+    address (or its Tailscale name), whatever else its report says, so a report can't point the checks anywhere else."""
+    out = []
+    for server, ip, _, listed, _ in sys.modules["servers"].app_reports():
+        try:
+            at = ipaddress.ip_address(ip or "")
+        except ValueError:
+            continue
+        at = f"[{at}]" if at.version == 6 else str(at)
+        for a in listed:
+            w = _safe_web({k: a.get(k) for k in ("port", "scheme", "host", "path") if a.get(k) is not None})
+            if not a.get("name") or not w:
+                continue  # with no web page there's nothing to open or to check from here
+            url = f"{w['scheme']}://{w.get('host') or at}:{w['port']}{w['path']}"
+            known = BY_ID.get(a.get("app")) or {}
+            # served by Tailscale, it's only there under its Tailscale name
+            to = w["host"] if (w.get("host") or "").endswith(".ts.net") else at.strip("[]")
+            out.append({"name": f"{a['name']} on {server}", "group": "Apps", "description": known.get("category"),
+                        "logo": known.get("id"), "url": url, "from_apps": True,
+                        "check": {"type": "tcp", "host": to, "port": w["port"], "tls": True} if w["scheme"] == "https"
+                        else {"type": "http", "url": f"http://{at}:{w['port']}{w['path']}"}})
+    return out
+
+
 def service_entries():
     """Apps added here, as entries for the Services page (beside the ones in config.json)."""
     out = []
@@ -1040,6 +1099,71 @@ def _repo(ref):
         if ref.startswith(pre):
             return ref[len(pre):]
     return ref
+
+
+def from_elsewhere(d):
+    """Another machine's GET /api/apps, before it goes on a page here. What each app is comes from this LabKeel's own
+    catalogue, and everything else is held to the type it should be, so a machine that's been taken over can't slip in
+    a link or a value the page isn't ready for."""
+    def text(v, n=300):
+        return v[:n] if isinstance(v, str) else None
+
+    def num(v):
+        return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+    def many(v, kind):
+        return v if isinstance(v, kind) else kind()
+    theirs = {a["id"]: a for a in many(d.get("catalogue"), list) if isinstance(a, dict) and isinstance(a.get("id"), str)}
+    cat = [{**a, "added": theirs[a["id"]].get("added") is True, "running_as": text(theirs[a["id"]].get("running_as"))}
+           for a in catalogue() if a["id"] in theirs]
+    mine = {}
+    for slug, a in list(many(d.get("added"), dict).items())[:200]:
+        if not SLUG_RE.match(slug) or not isinstance(a, dict):
+            continue
+        mine[slug] = {**{k: text(a.get(k)) for k in ("name", "app", "dir", "data", "dataset", "quota", "by", "container")},
+                      "added": num(a.get("added")), "web": _safe_web(a.get("web"))}
+        mine[slug]["phone_app"] = M().app_links({"name": mine[slug]["name"] or "", "logo": mine[slug]["app"] or ""})
+    jobs = {s: job_from_elsewhere(j) for s, j in list(many(d.get("jobs"), dict).items())[:200] if SLUG_RE.match(s) and isinstance(j, dict)}
+    st, https = many(d.get("storage"), dict), many(d.get("https"), dict)
+    pl = [{**{k: text(p.get(k)) for k in ("id", "kind", "path", "dataset", "pool", "fstype")},
+           **{k: num(p.get(k)) for k in ("free", "size", "quota")}}
+          for p in many(st.get("places"), list)[:500] if isinstance(p, dict) and isinstance(p.get("id"), str)
+          and isinstance(p.get("path"), str) and (p.get("kind") in ("default", "drive") or (
+              p.get("kind") == "zfs" and isinstance(p.get("dataset"), str) and isinstance(p.get("pool"), str)))]
+    pl = pl or [{"id": "default", "kind": "default", "path": APPS_DIR, "free": None}]
+    best, busy = many(st.get("best"), dict), many(d.get("busy_ports"), dict)
+    ts = text(https.get("tailscale"), 253)
+    return {"catalogue": cat, "categories": CATEGORIES, "added": mine, "jobs": jobs, "apps_dir": text(d.get("apps_dir")) or APPS_DIR,
+            "available": d.get("available") is True, "why_not": text(d.get("why_not")),
+            "suggest_folders": [f for f in many(d.get("suggest_folders"), list)[:100] if text(f)],
+            "https": {"tailscale": ts if ts and HOST_RE.match(ts) else None, "why": text(https.get("why"))},
+            "https_default_address": text(d.get("https_default_address"), 253),
+            "storage": {"places": pl, "zfs_write": st.get("zfs_write") is True,
+                        "best": {k: text(best.get(k)) or "default" for k in ("library", "small")}},
+            "folders": {k: {"path": f["path"], "exists": f.get("exists") is True}
+                        for k, f in list(many(d.get("folders"), dict).items())[:50] if isinstance(f, dict) and text(f.get("path"))},
+            "busy_ports": {k: [p for p in many(busy.get(k), list)[:5000] if num(p) is not None] for k in ("tcp", "udp")}}
+
+
+def job_from_elsewhere(j):
+    """How far another machine has got with adding or removing an app, held to the types the page expects."""
+    if j.get("state") not in ("running", "done", "failed"):
+        return {"state": None}
+    steps = j.get("steps") if isinstance(j.get("steps"), list) else []
+    return {"state": j["state"], "kind": "remove" if j.get("kind") == "remove" else "add",
+            **{k: (j[k][:1000] if isinstance(j.get(k), str) else None) for k in ("name", "app", "by", "detail")},
+            "steps": [{"text": x["text"][:1000]} for x in steps[:50] if isinstance(x, dict) and isinstance(x.get("text"), str)]}
+
+
+def files_as_written(out, raw):
+    """A compose file from another machine, with the quotes and brackets machine.clean() took out put back, so what's
+    shown is what's written. The page only ever shows these as text."""
+    if isinstance(raw, dict) and isinstance(out, dict):
+        if isinstance(raw.get("compose"), str):
+            out["compose"] = raw["compose"][:200_000]
+        if isinstance(raw.get("files"), dict):
+            out["files"] = {str(k)[:100]: v[:200_000] for k, v in list(raw["files"].items())[:10] if isinstance(v, str)}
+    return out
 
 
 def _running_images():
@@ -1287,7 +1411,10 @@ def _run_add(p):
                 pass
         r = host(_compose_cmd(p, "pull"), PULL_TIMEOUT)
         if r.returncode != 0:
-            raise RuntimeError(f"The download failed: {selfupdate._err(r)[0]}")
+            why = selfupdate._err(r)[0]
+            if "no matching manifest" in why:
+                raise RuntimeError("This app isn't made for this machine's kind of processor. Install it on another server.")
+            raise RuntimeError(f"The download failed: {why}")
         say("Downloaded its images")
         r = host(_compose_cmd(p, "up", "-d"), UP_TIMEOUT)
         if r.returncode != 0:
@@ -1433,7 +1560,13 @@ def counts():
 
 @router.get("/api/apps/count")
 def api_count():
-    return counts()
+    """On every machine together, as the page shows them: the others say how many in their reports."""
+    n = counts()
+    for _, _, state, _, c in sys.modules["servers"].app_reports():
+        if state == "online":
+            for k in n:
+                n[k] += max(0, c.get(k) or 0)
+    return n
 
 
 def _where():

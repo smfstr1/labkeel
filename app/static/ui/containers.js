@@ -1,4 +1,4 @@
-// LabKeel dashboard — containers.js (5 of 21; index.html loads them in order).
+// LabKeel dashboard — containers.js (5 of 22; index.html loads them in order).
 // The Containers page: its two sections (groups, and apps by themselves; groups.js keeps the groups), filters,
 // update badges, bulk and whole-group actions, the side drawer, a container's logs and details,
 // start/stop/restart/remove, and toast messages.
@@ -21,7 +21,7 @@ function cMatches(c, f) {
       : f === "attention"
         ? ["bad", "warn"].includes(cState(c))
         : f === "updates"
-          ? cUpdate(c)?.status === "update"
+          ? cUpdate(c)?.status === "update" || !!cUpdate(c)?.major
           : c.state !== "running")
   );
 }
@@ -195,7 +195,7 @@ const CRow = {
       ? `href="${esc(machineHref(c.far))}"`
       : `tabindex="0" role="button" data-cid="${esc(c.id)}" aria-label="Open ${name}"`;
     return `<${tag} class="crow item${run ? "" : " alt"}" style="--i:${Math.min(i, 24)}" ${link}>
-      <span class="cname">${allServers() ? "" : c.is_self ? `<span class="csel none"></span>` : this.tick(`data-sel="${esc(c.id)}"`, `Select ${dname(c)}`, CSel.has(c.id))}<span class="c-logo">${ctrLogo(c)}<span class="dot ${cState(c)}"></span></span><b>${name}</b>${cUpdate(c)?.status === "update" ? `<em class="upd">Update</em>` : ""}${this.state(c)}</span>
+      <span class="cname">${allServers() ? "" : c.is_self ? `<span class="csel none"></span>` : this.tick(`data-sel="${esc(c.id)}"`, `Select ${dname(c)}`, CSel.has(c.id))}<span class="c-logo">${ctrLogo(c)}<span class="dot ${cState(c)}"></span></span><b>${name}</b>${updBadge(c)}${this.state(c)}</span>
       <span class="c-up">${run && c.uptime ? fmtDur(c.uptime) : "–"}</span>
       <span class="metric">${ctrCpu(c)}${run ? bar(st.cpu || 0, ` class="cpu"`) : ""}</span>
       <span class="metric">${ctrMem(c)}${run && st.mem_limit ? bar((st.mem / st.mem_limit) * 100) : ""}</span>
@@ -372,6 +372,13 @@ $("#c-table").addEventListener("change", e => {
 function cUpdate(c) {
   return S.updates?.containers?.[c.id];
 }
+// A new major version is told apart from an ordinary update, as it may need something done by hand first
+function updBadge(c) {
+  const u = cUpdate(c);
+  if (u?.major && (u.crosses || u.status !== "update"))
+    return `<em class="upd major" title="Version ${esc(u.major)} is out">v${esc(u.major)}</em>`;
+  return u?.status === "update" ? `<em class="upd">Update</em>` : "";
+}
 async function loadUpdates() {
   S.updates = await api("/api/updates");
   if (changed("upd", S.updates)) {
@@ -390,7 +397,7 @@ const Updates = {
       : u.checking
         ? "Checking for newer images…"
         : u.last
-          ? `Images checked for updates ${ago(u.last)}${u.count ? `: ${u.count} container${u.count === 1 ? " has" : "s have"} a newer one.` : "."}`
+          ? `Images checked for updates ${ago(u.last)}${u.count ? `: ${u.count} container${u.count === 1 ? " has" : "s have"} a newer one.` : "."}${u.majors ? ` New major versions: ${u.majors}.` : ""}`
           : u.enabled
             ? "Images haven't been checked for updates yet."
             : "";
@@ -400,7 +407,28 @@ const Updates = {
     if (job?.state === "running" || (job?.finished && Date.now() / 1000 - job.finished < 120))
       return CtrUpdate.banner(c, job);
     const u = cUpdate(c);
-    if (!u || u.status === "current") return "";
+    if (!u) return "";
+    return this.ready(c, u) + (u.major && !u.crosses ? this.major(c, u) : "");
+  },
+  notes: u =>
+    u.notes ? `<a class="btn small" href="${esc(u.notes)}" target="_blank" rel="noopener noreferrer">Release notes</a>` : "",
+  // a new major version, for a container whose tag names the one it's on: LabKeel says so, and how to move to it
+  major(c, u) {
+    const tag = c.image.split("@")[0].split(":").pop(),
+      cmd = c.project ? "docker compose pull &amp;&amp; docker compose up -d" : "";
+    return `<div class="upd-bar major"><b>Version ${esc(u.major)} is out</b>
+      <details><summary>How to move to it</summary><ol>
+        <li>Read the release notes. A new major version can need changes by hand, so LabKeel doesn't install it for you.</li>
+        <li>Back up the app's data. Going back afterwards may not work.</li>
+        <li>${
+          c.project
+            ? `In the folder with the <b>${esc(c.project)}</b> compose file, change <code>${esc(tag)}</code> to <code>${esc(u.major_tag)}</code>. It's in the compose file, or in <code>.env</code> beside it.`
+            : `Change <code>${esc(tag)}</code> to <code>${esc(u.major_tag)}</code> in the image's name, and re-create the container with the same settings.`
+        }</li>${cmd ? `<li>There, run <code>${cmd}</code>.</li>` : ""}
+      </ol></details>${this.notes(u)}</div>`;
+  },
+  ready(c, u) {
+    if (u.status === "current") return "";
     if (u.status !== "update") return u.detail ? `<p class="faint small">Update check: ${esc(u.detail)}.</p>` : "";
     const how =
       c.project && c.service
@@ -411,8 +439,11 @@ const Updates = {
         ? `<button class="btn primary small" type="button" data-ctr-update="${esc(c.name)}">Update now</button>`
         : "";
     if (button)
-      return `<div class="upd-bar"><b>Update ready</b><details><summary>By hand</summary>${how}</details>${button}</div>`;
+      return `<div class="upd-bar${u.crosses ? " major" : ""}"><b>${u.crosses ? `Version ${esc(u.major)} is ready` : "Update ready"}</b><details><summary>By hand</summary>${how}</details>${u.crosses ? this.notes(u) : ""}${button}</div>`;
     return (
+      (u.crosses
+        ? `<div class="upd-bar major"><b>This is a new major version (${esc(u.major)})</b><span>Read its release notes first: it can need changes by hand.</span>${this.notes(u)}</div>`
+        : "") +
       `<div class="banner info upd-banner"><div><b>${u.pulled ? "A newer image is downloaded" : "A newer image is out"}</b> for ` +
       `<code>${esc(c.image)}</code>.<br>${how}</div></div>`
     );
@@ -431,11 +462,16 @@ const Updates = {
       const n = r.counts.update,
         bad = r.counts.error + r.counts.unknown;
       toast(
-        (n ? `${n} image${n === 1 ? " has" : "s have"} a newer version` : "Every image is up to date") +
+        (n
+          ? `${n} image${n === 1 ? " has" : "s have"} a newer version`
+          : r.majors
+            ? "No ordinary updates"
+            : "Every image is up to date") +
+          (r.majors ? `. New major versions: ${r.majors}` : "") +
           (bad ? ` (${bad} couldn't be checked)` : ""),
-        n ? "" : "good",
+        n || r.majors ? "" : "good",
       );
-      if (n) CFilter.set("updates");
+      if (n || r.majors) CFilter.set("updates");
     } catch (e) {
       if (!e.cancelled && e.message !== "Signed out") toast(e.message, "bad");
     } finally {
@@ -1109,5 +1145,16 @@ const CtrUpdate = {
 };
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-ctr-update]");
-  if (b) CtrUpdate.start(b.dataset.ctrUpdate);
+  if (!b) return;
+  const name = b.dataset.ctrUpdate,
+    c = S.containers?.items.find(x => x.name === name),
+    u = c && cUpdate(c);
+  if (!u?.crosses) return CtrUpdate.start(name);
+  Confirm.open({
+    title: `Update ${dname(c)} to version ${u.major}?`,
+    ok: "Update",
+    body: `<p>This is a new major version, so it can need changes by hand, and going back afterwards may not work.</p>
+      <p>Read its release notes and back up its data first.</p>${u.notes ? `<p><a href="${esc(u.notes)}" target="_blank" rel="noopener noreferrer">Release notes</a></p>` : ""}`,
+    onOk: () => CtrUpdate.start(name),
+  });
 });

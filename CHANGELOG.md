@@ -1,5 +1,108 @@
 # Changelog
 
+## 0.5.20-alpha
+
+### Added
+
+- **Add folders to the Files page without a terminal.** Choose **Add a folder** under the folder list, or in the **Add**
+  and **⋯** menus. Pick the server, tick folders LabKeel found on its drives and pools (or look for another), check the
+  names, and LabKeel does the rest.
+- **Folder settings**, in a folder's menu, renames it, changes whether LabKeel may change files in it, or removes it from
+  Files. Nothing in the folder is touched. Pinned folders follow a new name.
+- It works for your other servers too, once each one allows it. A server that shares nothing yet has an **Add a folder**
+  button in place of instructions.
+- **Add folders to Files** in a server's details on the Servers page says whether it's on there.
+
+### Security
+
+- For admins only, with your password. It's logged, and it isn't offered while sign-in is off.
+- New folders are **read only** unless you switch on changing files for that one, and only where changing files is on.
+- LabKeel refuses the system's own folders, hidden folders, Docker's data, whole drives, the folder it keeps apps in, and
+  the folders of LabKeel and its agents. A link is followed first, so it can't lead to one of those.
+- On another server it's **off until you turn it on there**, with `LABKEEL_ALLOW_FOLDER_CHANGES=1`. It can't be turned on
+  from the main LabKeel. **Allow this** in the window shows the commands.
+- Only the lines for those folders change in the compose file. Docker Compose reads the file before and after, and if
+  anything else would differ, nothing is saved.
+
+### Changed
+
+- LabKeel restarts much faster when other servers are joined. It used to wait for their agents to hang up, which could take
+  25 seconds.
+- An agent that has just restarted answers straight away. Requests could be lost for up to 25 seconds before.
+
+### Good to know
+
+- LabKeel, or that server's agent, restarts to add a folder: usually under ten seconds. Your apps keep running. If it
+  doesn't start properly, the old settings are put back and it says why.
+- Changing folders waits while files are being moved or copied, or an app is being installed.
+- Things in the Bin from a folder you've removed can be put back once the folder is added again with the same name.
+- It needs the usual Docker Compose set-up on a machine with systemd. Elsewhere, add folders in the compose file as before.
+- The other server's agent needs 0.5.20 or later. Update your main LabKeel first, then the agent.
+
+## 0.5.19-alpha
+
+### Added
+
+- **Install apps on your other servers.** Once another server allows it, **Install** on the Apps page first asks which
+  server the app should go on, with each one's free space. The server chosen at the top left is already picked. The rest is
+  the same few steps, using that server's own drives, folders and ports, and the last button says where it's going:
+  **Install on nas**.
+- **Your apps** shows the apps from every server together, each with its server's name under it. Open one to see its
+  address, folder and compose file, or to remove it.
+- **Add any app with a compose file** can go on another server too.
+- Apps installed on another server appear on the Services page with that server's name, such as "Films on nas", and are
+  checked at that server's address.
+- **Install apps** in a server's details on the Servers page says whether it's on there.
+
+### Security
+
+- Installing on another server is **off until you turn it on at that server**, with `LABKEEL_ALLOW_REMOTE_CHANGES=1` and
+  `LABKEEL_ALLOW_APP_INSTALLS=1`, because an app's containers can have full control of the machine they run on. It can't be
+  turned on from the main LabKeel. **Allow apps** in the install window shows the commands.
+- It's for admins only, asks for your password, and is logged on both machines. Each server checks everything it's asked
+  itself, and only takes requests on a fixed list.
+- An app can no longer be called `labkeel` or `labkeel-agent`, so it can't be mixed up with LabKeel's own containers.
+
+### Changed
+
+- The number beside **Apps** in the menu counts apps on every server that allows installing them.
+- When an app isn't made for a server's kind of processor, as can happen on a Raspberry Pi, LabKeel says so plainly.
+
+### Good to know
+
+- The other server's agent needs 0.5.19 or later. Update your main LabKeel first, then the agent.
+- With only one server, the Apps page works as it did.
+
+## 0.5.18-alpha
+
+### Changed
+
+- **Settings is quieter.** A limit you've changed no longer has a "Changed" label and a "Put back" link beside it. Your
+  values stay as they are, and **Undo** still appears each time you change one.
+
+## 0.5.17-alpha
+
+### Added
+
+- **New major versions.** An app set to follow version 3 gets every version 3 update, but nothing said when version 4 came
+  out: LabKeel called it up to date. Now it says **Version 4 is out** on the Apps page, the Containers page and in the
+  container's panel, with a link to the release notes and the steps to move to it. Immich is one app this affects.
+- LabKeel only tells you about these, as a major version often needs changes by hand first. They have their own colour, and
+  aren't counted in the menu's number of updates.
+- If you have **A container has an update** turned on in Settings → Alerts, you get a message once for each new major version.
+
+### Changed
+
+- When an ordinary update would take an app to a new major version, as happens with tags such as `latest` and `release`,
+  **Update now** says so and asks you first. This depends on the image saying what version it is.
+- The **Updates** filter on the Containers page includes new major versions.
+
+### Good to know
+
+- Databases such as PostgreSQL and Redis are left out: the app using one chooses the version it works with.
+- LabKeel's own database gains four columns the first time this version starts. An older LabKeel won't open it afterwards,
+  so keep a copy of the data folder if you might go back.
+
 ## 0.5.16-alpha
 
 ### Added

@@ -1,6 +1,6 @@
-// LabKeel dashboard — apps.js (10 of 21; index.html loads them in order).
+// LabKeel dashboard — apps.js (10 of 22; index.html loads them in order).
 // The Apps page: your apps, a catalogue of popular ones to install, and the window that installs one a step at a
-// time (where its data lives, your folders, then a check of everything LabKeel has filled in), shows how it's
+// time (which server, if you have several, where its data lives, your folders, then a check of everything LabKeel has filled in), shows how it's
 // going, and shows the details of one you have. The server side is app/apps.py.
 "use strict";
 
@@ -14,8 +14,159 @@ const APP_STEPS = [
 ];
 const DARK_LOGOS = ["owncloud", "vaultwarden", "paperless"]; // these get a light plate, so they show on dark themes
 
+// ---------- which server: with others joined, their apps are on this page too, and Install asks where to put one. Each
+// is asked through its agent (/api/on/<id>/apps, app/machine.py), which refuses unless apps are turned on there.
+const AppSrv = {
+  on: "this", // the one the window is about. Apps.data is that one's
+  how: null, // the one whose steps for allowing apps are open
+  d: {}, // each one's /api/apps
+  c: {}, // its containers
+  u: {}, // and which of those have an update
+  bad: {}, // those that didn't answer
+  list() {
+    const s = S.servers;
+    return s ? [{ id: "this", name: s.this.name }, ...(s.servers || [])] : [{ id: "this", name: "this server" }];
+  },
+  get(id = this.on) {
+    return this.list().find(s => s.id === id);
+  },
+  name(id = this.on) {
+    return this.get(id)?.name || "that server";
+  },
+  many() {
+    return this.list().length > 1;
+  },
+  // ok, or why not: down, old (its agent), off (not turned on there), cant (it says why), wait (still asking)
+  state(id) {
+    const s = this.get(id),
+      d = this.d[id];
+    if (!s) return "down";
+    if (id !== "this") {
+      if (s.state === "offline" || !s.connected) return "down";
+      if (s.manage?.apps == null) return "old";
+      if (!s.manage.changes || !s.manage.apps) return "off";
+    }
+    if (this.bad[id]) return "down";
+    return !d ? "wait" : d.available ? "ok" : "cant";
+  },
+  // the one to offer first: the one asked for or chosen in the menu, then this one, then any that can
+  first(want) {
+    return [want, ON, "this", ...this.list().map(s => s.id)].find(id => id && this.state(id) === "ok") || "this";
+  },
+  as(id, fn) {
+    const was = this.on;
+    this.on = id;
+    try {
+      return fn();
+    } finally {
+      this.on = was;
+    }
+  },
+  url(path, id = this.on) {
+    return id === "this" ? path : path.replace(/^\/api\//, `/api/on/${id}/`);
+  },
+  api(path, id = this.on) {
+    return api(this.url(path, id), { here: true });
+  },
+  send(path, body) {
+    return apiSend(this.url(path), body);
+  },
+  chosen() {
+    return this.on === (ON || "this"); // the rest of LabKeel's pages are showing it
+  },
+  known() {
+    return this.chosen() ? !!S.containers : !!this.c[this.on];
+  },
+  ctrs() {
+    return (this.chosen() ? S.containers : this.c[this.on])?.items || [];
+  },
+  upd(c) {
+    return this.chosen() ? cUpdate(c) : this.u[this.on]?.containers?.[c.id];
+  },
+  host() {
+    const ip = this.get()?.ip;
+    return this.on === "this" || !ip ? location.hostname : ip.includes(":") ? `[${ip}]` : ip;
+  },
+  onText() {
+    return this.many() ? ` on ${esc(this.name())}` : "";
+  },
+  // room for an app's data, at the place LabKeel would choose for it
+  free(id, a) {
+    const st = this.d[id]?.storage,
+      best = st?.best?.[a.library ? "library" : "small"] || "default";
+    return st?.places.find(p => p.id === best)?.free;
+  },
+  async load(id) {
+    const s = this.get(id);
+    if (id !== "this" && ["down", "old"].includes(this.state(id)) && !this.bad[id]) return;
+    try {
+      const get = p => (id === (ON || "this") ? null : this.api(p, id));
+      const [d, c, u] = await Promise.all([this.api("/api/apps", id), get("/api/containers"), get("/api/updates")]);
+      this.d[id] = d;
+      if (c) Object.assign(this, { c: { ...this.c, [id]: c }, u: { ...this.u, [id]: u } });
+      delete this.bad[id];
+    } catch (e) {
+      this.bad[id] = e.message;
+      if (id === "this") throw e;
+    }
+  },
+  // how to turn it on. It's done at the machine itself, so nobody who gets into this LabKeel can do it from here
+  lock(id) {
+    const n = esc(this.name(id)),
+      st = this.state(id);
+    if (st === "cant" || id === "this") return `<div class="as-lock"><p>${esc(this.d[id]?.why_not || "")}</p></div>`;
+    return `<div class="as-lock"><b>${st === "old" ? `Update LabKeel's agent on ${n}, and let it have apps` : `Let ${n} have apps installed from here`}</b>
+      <p>You turn this on at ${n} itself, so nobody who gets into this LabKeel can do it for you. In a terminal on ${n}, in the folder that holds <code>labkeel-agent</code>:</p>
+      <pre class="code-box">${esc(this.steps(id))}</pre>
+      <div class="toolbar"><button class="btn primary" type="button" data-srv-check="${esc(id)}"${this.checking ? " disabled" : ""}>${this.checking ? "Checking…" : "Check again"}</button><button class="btn" type="button" data-srv-steps="${esc(id)}">Copy</button></div></div>`;
+  },
+  steps(id) {
+    const m = this.get(id)?.manage || {},
+      old = m.apps == null;
+    return [
+      "cd labkeel-agent",
+      old && "git pull",
+      !m.changes && "echo LABKEEL_ALLOW_REMOTE_CHANGES=1 >> .env",
+      !m.apps && "echo LABKEEL_ALLOW_APP_INSTALLS=1 >> .env",
+      `docker compose -f agent.compose.yml $([ -f agent.local.yml ] && echo -f agent.local.yml) up -d${old ? " --build" : ""}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  },
+  // its agent takes a moment to start and report, so keep looking for half a minute
+  async check(id) {
+    const s = AppWin.s,
+      open = () => AppWin.s === s && $("#app-win").open && !AppWin.job && !AppWin.key;
+    this.checking = true;
+    AppWin.draw();
+    for (let n = 0; n < 10 && open(); n++) {
+      if (n) await new Promise(r => setTimeout(r, 3000));
+      await loadServers().catch(() => {});
+      if (["ok", "wait", "cant"].includes(this.state(id)) || this.bad[id]) await this.load(id).catch(() => {});
+      if (this.state(id) === "ok") break;
+    }
+    this.checking = false;
+    if (!open()) return;
+    if (this.state(id) !== "ok") {
+      toast(`${this.name(id)} hasn't said it's allowed yet`, "bad");
+      return AppWin.draw();
+    }
+    this.how = null;
+    toast(`${this.name(id)} can have apps installed now`, "good");
+    if (!s.step) AppWin.pick(id);
+  },
+  // while the page is open: whether the other servers' apps are still running
+  async refresh() {
+    if (currentView !== "apps" || !this.d.this || !this.many()) return;
+    await Promise.all(this.list().map(s => (s.id === (ON || "this") ? null : this.load(s.id).catch(() => {}))));
+    Apps.render();
+  },
+};
+
 const Apps = {
-  data: null,
+  get data() {
+    return AppSrv.d[AppSrv.on] || null;
+  },
   cat: "All",
   q: "",
   html: {}, // what each part of the page last showed, so a part is only redrawn when it has changed
@@ -32,11 +183,11 @@ const Apps = {
   },
   link(a) {
     const w = a.web;
-    return w ? `${w.scheme || "http"}://${w.host || location.hostname}:${w.port}${w.path || ""}` : null;
+    return w ? `${w.scheme || "http"}://${w.host || AppSrv.host()}:${w.port}${w.path || ""}` : null;
   },
   async load() {
     try {
-      this.data = await api("/api/apps");
+      await Promise.all([AppSrv.load("this"), S.servers || loadServers().catch(() => {})]);
     } catch (e) {
       this.html = {};
       $("#apps-grid").innerHTML = `<div class="banner bad"><div>${esc(e.message)}</div></div>`;
@@ -44,14 +195,24 @@ const Apps = {
     }
     this.render();
     AppCount.load().catch(() => {});
-    for (const slug of Object.keys(this.data.jobs || {}))
-      if (this.data.jobs[slug].state === "running") this.follow(slug);
+    this.watch("this");
+    // the others as each one answers, so a slow one holds nothing up
+    for (const { id } of AppSrv.list())
+      if (id !== "this")
+        AppSrv.load(id).then(() => {
+          this.render();
+          this.watch(id);
+          if (AppWin.asking() && $("#app-win").open) AppWin.draw();
+        });
+  },
+  watch(id) {
+    for (const [slug, j] of Object.entries(AppSrv.d[id]?.jobs || {})) if (j.state === "running") this.follow(slug, id);
   },
   // every app that's here: the ones added on this page, and the ones LabKeel can see running
   mine() {
     const d = this.data,
       out = [];
-    const ctr = name => ownContainers().find(c => c.name === name);
+    const ctr = name => AppSrv.ctrs().find(c => c.name === name);
     for (const [slug, a] of Object.entries(d.added || {}))
       out.push({ key: slug, slug, id: a.app, name: a.name, c: ctr(a.container), added: a, url: this.link(a) });
     for (const a of d.catalogue) {
@@ -59,18 +220,30 @@ const Apps = {
       const c = ctr(a.running_as),
         web = a.ports.find(p => p.web),
         port = c?.ports?.find(p => String(p.container).endsWith("/tcp"))?.host || (a.host_network && web?.default);
-      const known = (S.services?.items || []).find(s => s.container === a.running_as)?.url;
-      const url = known || (web && port ? `http://${location.hostname}:${port}` : null);
+      const known = (AppSrv.on === "this" ? S.services?.items || [] : []).find(s => s.container === a.running_as)?.url;
+      const url = known || (web && port ? `http://${AppSrv.host()}:${port}` : null);
       out.push({ key: `running:${a.id}`, id: a.id, name: a.name, c, url });
     }
-    for (const m of out) m.update = !!m.c && cUpdate(m.c)?.status === "update";
-    return out.sort((x, y) => !!y.added - !!x.added || y.update - x.update || x.name.localeCompare(y.name));
+    for (const m of out) {
+      const u = m.c && AppSrv.upd(m.c);
+      m.update = u?.status === "update";
+      m.major = u?.major || null; // a new major version, which may need something done by hand (see updates.py)
+      m.crosses = !!u?.crosses; // the ordinary update goes to it
+    }
+    return out.sort(
+      (x, y) => !!y.added - !!x.added || y.update - x.update || !!y.major - !!x.major || x.name.localeCompare(y.name),
+    );
   },
+  // how it is and, with several servers, which one it's on (a phone has room for only one of the two)
   state(m) {
-    if (m.update) return `<small class="as-upd">Update ready</small>`;
-    if (!(ON ? S.own?.containers : S.containers)) return "<small>&nbsp;</small>"; // not known yet
-    const up = m.c?.state === "running";
-    return `<small><span class="dot ${up ? "good" : "bad"}"></span>${up ? "Running" : "Stopped"}</small>`;
+    const at = AppSrv.many() ? esc(AppSrv.name()) : "",
+      ready = text => `<small class="as-upd">${text}${at ? `<span class="as-at-srv"> · ${at}</span>` : ""}</small>`;
+    if (m.major && (m.crosses || !m.update)) return ready(`Version ${esc(m.major)} is out`);
+    if (m.update) return ready("Update ready");
+    if (!AppSrv.known()) return `<small>${at || "&nbsp;"}</small>`; // not known yet
+    const up = m.c?.state === "running",
+      word = up ? "Running" : "Stopped";
+    return `<small><span class="dot ${up ? "good" : "bad"}"></span>${at ? `<span class="sr">${word} on </span><span class="as-srv">${at}</span>` : word}</small>`;
   },
   put(sel, html) {
     if (this.html[sel] === html) return;
@@ -80,38 +253,58 @@ const Apps = {
     el.innerHTML = html;
     el.scrollLeft = at;
   },
+  // your apps on one server, as tiles, with any being added or removed first
+  tiles(id) {
+    return AppSrv.as(id, () => {
+      const d = this.data;
+      if (!d) return [];
+      const jobs = Object.entries(d.jobs || {}).filter(([, j]) => j.state === "running" || j.state === "failed"),
+        tile = (what, key, logo, name, st) =>
+          `<button class="as-app" type="button" data-srv="${esc(id)}" data-app-${what}="${esc(key)}">${logo}<span class="t"><b>${esc(name)}</b>${st}</span></button>`;
+      const doing = jobs.map(([slug, j]) => {
+        const name = j.name || slug,
+          st =
+            j.state === "failed"
+              ? `<small class="as-bad">Didn't work</small>`
+              : `<small><span class="spin" aria-hidden="true"></span>${j.kind === "remove" ? "Removing" : "Installing"}</small>`;
+        return { rank: 9, name, html: tile("job", slug, this.logo(j.app, name), name, st) };
+      });
+      const mine = this.mine().filter(m => !jobs.some(([slug]) => slug === m.slug));
+      return [
+        ...doing,
+        ...mine.map(m => ({
+          id: m.id,
+          key: m.key,
+          name: m.name,
+          rank: (m.added ? 4 : 0) + (m.update ? 2 : 0) + (m.major ? 1 : 0),
+          html: tile("mine", m.key, this.logo(m.id, m.name), m.name, this.state(m)),
+        })),
+      ];
+    });
+  },
   render() {
-    const d = this.data;
+    const d = AppSrv.d.this;
     if (!d) return;
+    const many = AppSrv.many(),
+      ids = AppSrv.list().map(s => s.id),
+      can = ids.some(id => ["ok", "wait"].includes(AppSrv.state(id)));
     this.put(
       "#apps-off",
-      d.available
+      can
         ? ""
         : `<div class="banner info"><div><b>Have a look round; installing is switched off.</b> ${esc(d.why_not || "")}</div></div>`,
     );
 
-    // your apps, with any being added or removed first
-    const mine = this.mine(),
-      jobs = Object.entries(d.jobs || {}).filter(([, j]) => j.state === "running" || j.state === "failed");
-    const tiles = jobs.map(([slug, j]) => {
-      const st =
-        j.state === "failed"
-          ? `<small class="as-bad">Didn't work</small>`
-          : `<small><span class="spin" aria-hidden="true"></span>${j.kind === "remove" ? "Removing" : "Installing"}</small>`;
-      return `<button class="as-app" type="button" data-app-job="${esc(slug)}">${this.logo(j.app, j.name || slug)}<span class="t"><b>${esc(j.name || slug)}</b>${st}</span></button>`;
-    });
-    for (const m of mine)
-      if (!jobs.some(([slug]) => slug === m.slug))
-        tiles.push(
-          `<button class="as-app" type="button" data-app-mine="${esc(m.key)}">${this.logo(m.id, m.name)}<span class="t"><b>${esc(m.name)}</b>${this.state(m)}</span></button>`,
-        );
+    const tiles = ids.flatMap(id => this.tiles(id).map(t => ({ ...t, srv: id })));
+    tiles.sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name));
     $("#apps-mine-wrap").hidden = !tiles.length;
-    this.put("#apps-mine", tiles.join(""));
+    this.put("#apps-mine", tiles.map(t => t.html).join(""));
 
-    // more to install: what you haven't got, or anything at all that matches a search
+    // more to install: what you haven't got, or anything at all that matches a search. With several servers, one you
+    // have can go on another, so those are listed too, after the rest
     const q = this.q.trim().toLowerCase(),
-      got = new Set(mine.map(m => m.id)),
-      free = d.catalogue.filter(a => !got.has(a.id));
+      got = id => tiles.filter(t => t.id === id),
+      free = many ? d.catalogue : d.catalogue.filter(a => !got(a.id).length);
     const cats = ["All", ...d.categories.filter(c => free.some(a => a.category === c))];
     if (!cats.includes(this.cat)) this.cat = "All";
     this.put(
@@ -123,18 +316,24 @@ const Apps = {
         )
         .join(""),
     );
-    const shown = q
-      ? d.catalogue.filter(a => `${a.name} ${a.short} ${a.description} ${a.category}`.toLowerCase().includes(q))
-      : free.filter(a => this.cat === "All" || a.category === this.cat);
+    const shown = (
+      q
+        ? d.catalogue.filter(a => `${a.name} ${a.short} ${a.description} ${a.category}`.toLowerCase().includes(q))
+        : free.filter(a => this.cat === "All" || a.category === this.cat)
+    ).slice();
+    if (many) shown.sort((a, b) => !!got(a.id).length - !!got(b.id).length);
     this.put(
       "#apps-grid",
       shown
         .map(a => {
-          const m = mine.find(x => x.id === a.id);
-          return `<div class="as-card">${this.logo(a.id)}<div class="t"><b>${esc(a.name)}</b><p>${esc(a.short)}</p></div>${
-            m
-              ? `<button class="btn" type="button" data-app-mine="${esc(m.key)}" aria-label="View ${esc(a.name)}">View</button>`
-              : `<button class="btn primary" type="button" data-app-add="${esc(a.id)}" aria-label="Install ${esc(a.name)}">Install</button>`
+          const has = got(a.id),
+            on = many && has.length ? [...new Set(has.map(t => AppSrv.name(t.srv)))] : null;
+          return `<div class="as-card">${this.logo(a.id)}<div class="t"><b>${esc(a.name)}</b><p>${esc(a.short)}</p>${
+            on ? `<span class="as-has">On ${esc(on.join(", ").replace(/, ([^,]*)$/, " and $1"))}</span>` : ""
+          }</div>${
+            has.length && !many
+              ? `<button class="btn" type="button" data-app-mine="${esc(has[0].key)}" aria-label="View ${esc(a.name)}">View</button>`
+              : `<button class="btn${has.length ? "" : " primary"}" type="button" data-app-add="${esc(a.id)}" aria-label="Install ${esc(a.name)}">Install</button>`
           }</div>`;
         })
         .join("") ||
@@ -142,33 +341,44 @@ const Apps = {
     );
   },
   // keep up with an add or a remove until it's finished
-  async follow(slug) {
-    if (this.following?.has(slug)) return;
-    (this.following ||= new Set()).add(slug);
+  async follow(slug, id = AppSrv.on) {
+    const key = `${id}/${slug}`,
+      open = () => AppWin.job === slug && AppSrv.on === id && $("#app-win").open;
+    if (this.following?.has(key)) return;
+    (this.following ||= new Set()).add(key);
     try {
       for (;;) {
         await new Promise(r => setTimeout(r, 1000));
         let j;
         try {
-          j = await api(`/api/apps/job/${encodeURIComponent(slug)}`);
+          j = await AppSrv.api(`/api/apps/job/${encodeURIComponent(slug)}`, id);
         } catch {
+          if (!AppSrv.get(id)) break; // that server has been removed
           continue;
         }
-        this.data.jobs = { ...(this.data.jobs || {}), [slug]: j };
+        const d = AppSrv.d[id],
+          name = j.name || slug;
+        d.jobs = { ...(d.jobs || {}), [slug]: j };
         if (j.state !== "running") {
-          await (ON ? loadOwn : loadContainers)().catch(() => {}); // first, so the page shows the new containers running
-          await Promise.all([this.load(), loadServices(true).catch(() => {})]);
-          if (AppWin.job === slug && $("#app-win").open) AppWin.draw();
+          if (id === (ON || "this")) await loadContainers().catch(() => {}); // first, so the page shows them running
+          await Promise.all([AppSrv.load(id).catch(() => {}), loadServices(true).catch(() => {})]);
+          this.render();
+          AppCount.load().catch(() => {});
+          const on = AppSrv.as(id, () => (AppSrv.many() ? ` on ${AppSrv.name()}` : ""));
+          if (open()) AppWin.draw();
           else if (j.state === "done")
-            toast(`${j.name || slug} ${j.kind === "remove" ? "removed" : "is ready"}`, "good");
-          else toast(`${j.name || slug}: that didn't work`, "bad");
+            toast(
+              j.kind === "remove" ? `${name} removed${on.replace(" on ", " from ")}` : `${name} is ready${on}`,
+              "good",
+            );
+          else toast(`${name}${on}: that didn't work`, "bad");
           break;
         }
         if (currentView === "apps") this.render();
-        if (AppWin.job === slug && $("#app-win").open) AppWin.draw();
+        if (open()) AppWin.draw();
       }
     } finally {
-      this.following.delete(slug);
+      this.following.delete(key);
     }
   },
   started(slug, job) {
@@ -179,13 +389,13 @@ const Apps = {
   async remove(slug) {
     const a = this.data.added[slug];
     const ok = await confirmAsync(
-      `Remove ${a.name}?`,
+      `Remove ${a.name}${AppSrv.many() ? ` from ${AppSrv.name()}` : ""}?`,
       `<p class="m-0">This stops and removes its containers (<code>docker compose down</code>). Its folder <code>${esc(a.dir)}</code>, with its settings and data, stays where it is${a.data ? `, and so does its data in <code>${esc(a.data)}</code>` : ""}.</p>`,
       "Remove",
     );
     if (!ok) return;
     try {
-      await apiSend(`/api/apps/${encodeURIComponent(slug)}/remove`, {});
+      await AppSrv.send(`/api/apps/${encodeURIComponent(slug)}/remove`, {});
       $("#app-win").close();
       this.started(slug, { kind: "remove", name: a.name, app: a.app });
     } catch (e) {
@@ -196,6 +406,15 @@ const Apps = {
   custom() {
     $("#app-form").reset();
     $("#app-error").hidden = true;
+    AppSrv.on = AppSrv.first();
+    $("#app-srv").hidden = !AppSrv.many();
+    $("#app-srv select").innerHTML = AppSrv.list()
+      .map(({ id, name }) => {
+        const st = AppSrv.state(id),
+          why = { down: " (not answering)", wait: " (not answering yet)", ok: "" }[st] ?? " (apps not allowed yet)";
+        return `<option value="${esc(id)}"${id === AppSrv.on ? " selected" : ""}${st === "ok" ? "" : " disabled"}>${esc(name)}${why}</option>`;
+      })
+      .join("");
     $("#app-ok").disabled = !this.data.available;
     $("#app-ok").title = this.data.available ? "" : this.data.why_not || "";
     $("#app-dlg").showModal();
@@ -206,7 +425,7 @@ const Apps = {
     btn.disabled = true;
     try {
       const values = Object.fromEntries(["name", "web_port", "compose"].map(k => [k, f.elements[k].value]));
-      const r = await apiSend("/api/apps/add", { app: "custom", values });
+      const r = await AppSrv.send("/api/apps/add", { app: "custom", values });
       $("#app-dlg").close();
       this.started(r.slug, { name: values.name });
       AppWin.showJob(r.slug);
@@ -269,7 +488,24 @@ const AppWin = {
   },
 
   // ---------- installing: everything starts filled in
-  start(id) {
+  start(id, want) {
+    AppSrv.on = AppSrv.first(want);
+    AppSrv.how = null;
+    this.fill(id);
+  },
+  // another server: everything LabKeel fills in is worked out again for that one
+  pick(srv) {
+    AppSrv.on = srv;
+    this.fill(this.s.id);
+  },
+  // with several servers, the first step is which one
+  asks() {
+    return AppSrv.many();
+  },
+  asking() {
+    return !!this.s && !this.job && !this.key && this.asks() && !this.s.step;
+  },
+  fill(id) {
     const d = Apps.data,
       a = Apps.app(id),
       names = Apps.mine().map(m => m.name.toLowerCase());
@@ -295,7 +531,7 @@ const AppWin = {
         folders[f.key] = g?.path || "";
         if (g) exists[g.path] = g.exists;
       }
-    const host = location.hostname;
+    const host = AppSrv.host();
     this.s = {
       id,
       a,
@@ -367,10 +603,40 @@ const AppWin = {
     };
   },
 
+  // ---------- step: which server
+  serverStep() {
+    const s = this.s;
+    const opts = AppSrv.list().map(({ id, name }) => {
+      const st = AppSrv.state(id),
+        a = AppSrv.d[id]?.catalogue.find(x => x.id === s.id),
+        has = AppSrv.as(id, () => !!Apps.data && Apps.mine().some(m => m.id === s.id)),
+        ok = st === "ok" && !!a && !(has && a.ports.some(p => p.fixed)), // (one that needs a certain port can't be there twice)
+        free = ok ? AppSrv.free(id, a) : null;
+      const right = ["off", "old", "cant"].includes(st)
+        ? `<button class="as-link" type="button" data-srv-how="${esc(id)}" aria-expanded="${AppSrv.how === id}" aria-label="Allow apps on ${esc(name)}">Allow apps</button>`
+        : `<span class="fr">${st === "down" ? "Not answering" : st === "wait" ? "Looking…" : free != null ? `${fmtBytes(free)} free` : ""}</span>`;
+      return `<label class="as-opt${ok ? "" : " off"}"><input type="radio" name="as-srv" value="${esc(id)}"${ok ? "" : " disabled"}${ok && id === AppSrv.on ? " checked" : ""}><span class="t"><b>${esc(name)}</b>${
+        has ? `<span class="as-tag">Already has it</span>` : ""
+      }</span>${right}</label>${AppSrv.how === id && right.startsWith("<button") ? AppSrv.lock(id) : ""}`;
+    });
+    return this.q(
+      "Which server should it go on?",
+      "",
+      `<div class="as-opts" role="radiogroup" aria-label="Server">${opts.join("")}</div>`,
+    );
+  },
+
   // ---------- step: where its data lives
   option(p) {
     const s = this.s,
-      name = p.kind === "default" ? "This server's own drive" : p.kind === "zfs" ? p.dataset : p.path;
+      name =
+        p.kind === "default"
+          ? AppSrv.on === "this"
+            ? "This server's own drive"
+            : `${AppSrv.name()}'s own drive`
+          : p.kind === "zfs"
+            ? p.dataset
+            : p.path;
     const best = p.id === s.best && Apps.data.storage.places.length > 1;
     return `<label class="as-opt"><input type="radio" name="as-place" value="${esc(p.id)}"${s.place === p.id ? " checked" : ""}><span class="t"><b>${esc(name)}</b>${
       best ? `<span class="as-best">Best choice</span>` : ""
@@ -508,7 +774,7 @@ const AppWin = {
     let d = null,
       err = "";
     try {
-      d = await api(`/api/apps/folders?path=${encodeURIComponent(path)}`);
+      d = await AppSrv.api(`/api/apps/folders?path=${encodeURIComponent(path)}`);
     } catch (e) {
       err = e.message;
     }
@@ -585,7 +851,7 @@ const AppWin = {
       main = web || a.ports[0],
       auto = a.folders.filter(f => f.default);
     const host = !a.https
-      ? location.hostname
+      ? AppSrv.host()
       : s.https === "tailscale"
         ? Apps.data.https.tailscale
         : s.address || "this server";
@@ -602,7 +868,10 @@ const AppWin = {
       `<input class="input" type="number" min="1" max="65535" inputmode="numeric" data-port="${p.i}" value="${esc(s.ports[p.i])}" aria-label="${p.web ? "Port" : esc(`${p.name} port`)}">`;
     const ownName = a.https && s.https === "self-signed",
       others = a.ports.filter(p => p !== main && !p.fixed);
-    let h = row(
+    let h = !this.asks()
+      ? ""
+      : `<div class="as-row"><span class="k">Server</span><span class="v">${esc(AppSrv.name())}</span><button class="as-link" type="button" data-step="${-s.step}" aria-label="Change: server">Change</button></div>`;
+    h += row(
       "Name",
       esc(s.name),
       "name",
@@ -631,12 +900,12 @@ const AppWin = {
     h += row(
       "Can see",
       a.full_control
-        ? "Everything on this server"
-        : `Only the folders you've seen here${a.host_network ? "<small>It uses this server's network directly</small>" : ""}`,
+        ? `Everything on ${AppSrv.many() ? esc(AppSrv.name()) : "this server"}`
+        : `Only the folders you've seen here${a.host_network ? "<small>It uses the server's network directly</small>" : ""}`,
     );
     h += row("Compose file", "Written for you", "file", "", `<div class="wide" id="as-file">${this.files()}</div>`);
     const full = a.full_control
-      ? `<div class="as-warn"><b>${esc(a.name)} asks for full control of this server.</b> Its own instructions say it needs that, to reach things like USB sticks and Bluetooth. Only install it if you're happy with that.</div>`
+      ? `<div class="as-warn"><b>${esc(a.name)} asks for full control of ${AppSrv.many() ? esc(AppSrv.name()) : "this server"}.</b> Its own instructions say it needs that, to reach things like USB sticks and Bluetooth. Only install it if you're happy with that.</div>`
       : "";
     return `${full}${this.q("LabKeel has sorted the rest", "", `<div class="as-sum">${h}</div>`)}<div id="as-check" aria-live="polite">${this.notes()}</div>`;
   },
@@ -662,7 +931,7 @@ const AppWin = {
     const ask = (s.asked = (s.asked || 0) + 1);
     let c;
     try {
-      c = await apiSend("/api/apps/preview", { app: s.id, values: this.values() });
+      c = await AppSrv.send("/api/apps/preview", { app: s.id, values: this.values() });
       for (const f of this.yours()) {
         const v = s.folders[f.key];
         if (v) s.exists[v] = !c.new_folders?.includes(v);
@@ -681,7 +950,7 @@ const AppWin = {
 
   steps() {
     const a = this.s.a,
-      out = [() => this.whereStep()];
+      out = [...(this.asks() ? [() => this.serverStep()] : []), () => this.whereStep()];
     if (this.yours().length) out.push(() => this.foldersStep());
     if (a.fields.length || a.https || a.eula) out.push(() => this.extrasStep());
     return [...out, () => this.checkStep()];
@@ -690,6 +959,8 @@ const AppWin = {
   missing() {
     const s = this.s,
       on = sel => $(`#app-win ${sel}`);
+    if (this.asking() && !on('[name="as-srv"]:checked'))
+      return "Choose a server first. If none can have apps yet, allow one.";
     if (s.browse) return "Press Use this first, or choose another folder.";
     if (on(".as-pick")) {
       const f = this.yours().find(x => !x.optional && !s.folders[x.key]);
@@ -724,7 +995,7 @@ const AppWin = {
     btn.disabled = true;
     s.err = "";
     try {
-      const r = await apiSend("/api/apps/add", { app: s.id, values: this.values() });
+      const r = await AppSrv.send("/api/apps/add", { app: s.id, values: this.values() });
       s.slug = r.slug;
       Apps.started(r.slug, { name: s.name, app: s.id });
       if (this.s !== s) return;
@@ -741,7 +1012,9 @@ const AppWin = {
     return `<button class="as-x" type="button" data-close aria-label="Close">${ic("close")}</button>`;
   },
   head(id, name, sub) {
-    return `<div class="as-top">${Apps.logo(id, name, "big")}<div class="t"><h2 id="as-title">${esc(name)}</h2><p>${sub}</p></div>${this.x()}</div>`;
+    return `<div class="as-top">${Apps.logo(id, name, "big")}<div class="t"><h2 id="as-title">${esc(name)}</h2><p>${sub}</p>${
+      AppSrv.many() && !this.asking() ? `<span class="as-on">On ${esc(AppSrv.name())}</span>` : ""
+    }</div>${this.x()}</div>`;
   },
   form() {
     const s = this.s,
@@ -752,7 +1025,7 @@ const AppWin = {
       <div class="as-body">${steps[s.step]()}${last && off ? `<p class="as-warn">${esc(Apps.data.why_not || "")}</p>` : ""}${s.err ? `<p class="banner bad as-err" role="alert">${esc(s.err)}</p>` : ""}</div>
       <div class="as-foot"><span class="as-at">Step ${s.step + 1} of ${steps.length}</span>${s.step ? `<button class="btn" type="button" data-step="-1">Back</button>` : ""}${
         last
-          ? `<button class="btn primary" type="button" data-install${off ? " disabled" : ""}>Install ${esc(s.a.name)}</button>`
+          ? `<button class="btn primary" type="button" data-install${off ? " disabled" : ""}>Install${AppSrv.onText() || ` ${esc(s.a.name)}`}</button>`
           : `<button class="btn primary" type="button" data-step="1">Next</button>`
       }</div>`;
   },
@@ -764,7 +1037,8 @@ const AppWin = {
       ad = m.added,
       slug = m.slug || "",
       up = m.c?.state === "running",
-      logs = m.c && !ON; // (with another machine chosen, Containers shows that machine's)
+      logs = m.c && AppSrv.chosen(), // (Containers shows the server chosen in the menu)
+      there = `/${AppSrv.on === "this" ? "" : `?on=${encodeURIComponent(AppSrv.on)}`}#containers`;
     const row = (k, v, more = "") =>
       `<div class="as-row"><span class="k">${k}</span><span class="v">${v}</span>${more}</div>`;
     let rows = row("Address", m.url ? esc(m.url.replace(/^https?:\/\//, "")) : "It has no web page");
@@ -794,12 +1068,12 @@ const AppWin = {
       );
     const btn = t => `<button class="btn" type="button" data-logs="${esc(m.c.id)}">${t}</button>`,
       again = a && !a.ports.some(p => p.fixed); // (an app that needs one certain port can't be here twice)
-    return `${this.head(m.id, m.name, `<span class="dot ${up ? "good" : "bad"}"></span> ${up ? "Running" : "Stopped"}${m.update ? " · update ready" : ""}`)}
+    return `${this.head(m.id, m.name, `<span class="dot ${up ? "good" : "bad"}"></span> ${up ? "Running" : "Stopped"}${m.update && !m.crosses ? " · update ready" : ""}${m.major ? ` · version ${esc(m.major)} is out` : ""}`)}
       <div class="as-body"><div class="toolbar">${
         m.url
           ? `<a class="btn primary" href="${esc(m.url)}" target="_blank" rel="noopener" data-app-open="${esc(slug)}">Open ${esc(m.name)}</a>`
           : ""
-      }${logs && m.update ? btn("Update") : ""}${logs ? btn("Logs") : ""}</div>
+      }${logs && (m.update || m.major) ? btn(m.update ? "Update" : `About version ${esc(m.major)}`) : ""}${logs ? btn("Logs") : m.c ? `<a class="btn" href="${there}">${m.update || m.major ? "Update in Containers" : "Open Containers"}</a>` : ""}</div>
       <div class="as-sum">${rows}</div>
       <div class="as-ends">${again ? `<button class="as-link" type="button" data-app-add="${esc(m.id)}">Install a second copy</button>` : "<span></span>"}${ad ? `<button class="as-link bad" type="button" data-remove="${esc(slug)}">Remove</button>` : ""}</div></div>`;
   },
@@ -826,7 +1100,7 @@ const AppWin = {
     if (j.state === "done") {
       const url = ad && Apps.link(ad),
         pw = ours && a?.fields.find(f => f.secret && !f.optional);
-      return `${top}<div class="as-body"><div class="as-go"><span class="as-tick">${logo}</span><h2 id="as-title">${esc(name)} is ready</h2><p>${url ? esc(url.replace(/^https?:\/\//, "")) : "It's running now"}</p>
+      return `${top}<div class="as-body"><div class="as-go"><span class="as-tick">${logo}</span><h2 id="as-title">${esc(name)} is ready${AppSrv.onText()}</h2><p>${url ? esc(url.replace(/^https?:\/\//, "")) : "It's running now"}</p>
         ${a?.next ? `<div class="as-next"><b>First thing to do</b>${esc(a.next)}</div>` : ""}${pw ? `<div class="as-next"><b>Its password</b><span class="as-pw"><code>${esc(this.s.fields[pw.key])}</code><button class="btn" type="button" data-copy="${esc(pw.key)}">Copy</button></span></div>` : ""}</div></div>
         <div class="as-foot"><button class="btn" type="button" data-close>Done</button>${url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener" data-app-open="${esc(slug)}">Open ${esc(name)}</a>` : ""}</div>`;
     }
@@ -842,7 +1116,7 @@ const AppWin = {
       const mark = i < at ? "✓" : i === at ? `<span class="spin" aria-hidden="true"></span>` : "·";
       return `<li class="${i < at ? "ok" : i === at ? "now" : ""}"><span>${mark}</span><span>${t}</span></li>`;
     });
-    return `${top}<div class="as-body"><div class="as-go" data-run="${esc(slug)}">${logo}<h2 id="as-title">Installing ${esc(name)}</h2><p>You can close this. It carries on by itself.</p>
+    return `${top}<div class="as-body"><div class="as-go" data-run="${esc(slug)}">${logo}<h2 id="as-title">Installing ${esc(name)}${AppSrv.onText()}</h2><p>You can close this. It carries on by itself.</p>
       <div class="as-bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${at}"><i style="width:${8 + at * 18}%"></i></div>
       <ol class="as-steps">${list.join("")}</ol></div></div>`;
   },
@@ -900,7 +1174,14 @@ const AppWin = {
       this.draw();
       return this.checkSoon();
     }
-    if (d.appAdd) return this.start(d.appAdd);
+    if (d.srvHow) {
+      e.preventDefault(); // (it's inside the choice's label)
+      AppSrv.how = AppSrv.how === d.srvHow ? null : d.srvHow;
+      return this.draw();
+    }
+    if (d.srvCheck) return void AppSrv.check(d.srvCheck);
+    if (d.srvSteps) return void this.copy(AppSrv.steps(d.srvSteps));
+    if (d.appAdd) return this.start(d.appAdd, AppSrv.on);
     if (d.remove) return void Apps.remove(d.remove);
     if (d.logs) {
       $("#app-win").close();
@@ -936,7 +1217,7 @@ const AppWin = {
       this.draw();
       let t;
       try {
-        t = (await api(`/api/apps/${encodeURIComponent(slug)}/files`)).compose;
+        t = (await AppSrv.api(`/api/apps/${encodeURIComponent(slug)}/files`)).compose;
       } catch (e) {
         t = e.message;
       }
@@ -950,6 +1231,7 @@ const AppWin = {
       d = t.dataset,
       s = this.s;
     if (!s) return;
+    if (t.name === "as-srv") return this.pick(t.value);
     s.err = ""; // what was missing may not be now
     $("#app-win .as-err")?.remove();
     if (t.name === "as-place") s.place = t.value;
@@ -1002,6 +1284,7 @@ $("#view-apps").addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b || !Apps.data) return;
   const d = b.dataset;
+  AppSrv.on = d.srv || "this";
   if (d.appAdd) AppWin.start(d.appAdd);
   if (d.appMine) AppWin.showMine(d.appMine);
   if (d.appJob) AppWin.showJob(d.appJob);
@@ -1024,6 +1307,12 @@ $("#app-win").addEventListener("keydown", e => {
   e.preventDefault();
   AppWin.look(e.target.value.trim());
 });
+$("#app-srv select").addEventListener("change", e => (AppSrv.on = e.target.value));
+// with both windows shut, Apps.data is this LabKeel's own again
+for (const sel of ["#app-win", "#app-dlg"])
+  $(sel).addEventListener("close", () => {
+    if (!$("#app-win").open && !$("#app-dlg").open) AppSrv.on = "this";
+  });
 $("#app-form").addEventListener("submit", e => {
   e.preventDefault();
   Apps.addCustom();

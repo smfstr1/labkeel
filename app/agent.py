@@ -8,7 +8,7 @@ them every few seconds. It only connects out, so it needs no open port.
 The hub hands it requests (a few are always waiting at the hub, remote.py), and it runs them with LabKeel's own code
 (filesapp.py). Only two kinds, each on a fixed list, and everything that changes this machine is off to start with:
   - Files, in the folders mounted under /browse here. They only read, unless LABKEEL_ALLOW_FILE_CHANGES=1 is set here.
-  - This machine's Overview, Containers and Storage pages (machine.py). They only read, unless
+  - This machine's Overview, Containers and Storage pages, and its apps (machine.py). They only read, unless
     LABKEEL_ALLOW_REMOTE_CHANGES=1 is set here.
 
 Settings (agent.compose.yml passes them in):
@@ -21,6 +21,8 @@ Settings (agent.compose.yml passes them in):
   LABKEEL_ALLOW_REMOTE_CHANGES 1 = the hub may change this machine: start, stop and update containers, and so on
   LABKEEL_ALLOW_ZFS_CHANGES    1 = ...and its pools and datasets
   LABKEEL_ALLOW_RESTART        1 = ...and shut it down (when swapping a drive)
+  LABKEEL_ALLOW_APP_INSTALLS   1 = ...and install and remove apps, whose containers can have full control of it
+  LABKEEL_ALLOW_FOLDER_CHANGES 1 = the hub may choose which of this machine's folders are on its Files page
 
   python agent.py            run
   python agent.py --health   Docker's health check: did the last report get through?
@@ -31,6 +33,7 @@ import hashlib
 import http.client
 import json
 import os
+import secrets
 import socket
 import ssl
 import sys
@@ -234,6 +237,7 @@ def _num(x):
 
 def report():
     """This machine, as the hub's Servers page shows it."""
+    import apps
     import containers
     import machine
     import main
@@ -264,11 +268,15 @@ def report():
         live = main.metrics.live()
     except Exception:
         live = {"power": {}, "gpu": {"items": []}}
+    try:
+        app_count = apps.counts()
+    except Exception:
+        app_count = None
     gpus = [{k: g.get(k) for k in ("name", "util", "temp", "mem_used", "mem_total", "power")} for g in live["gpu"]["items"]]
     return {"version": version(), "host": main.HOST_INFO, "system": system,
             "power": {"total": live["power"].get("total")} if live["power"].get("available") else {},
             "containers": ctrs, "filesystems": fss, "pools": pools, "drives": drives, "gpus": gpus,
-            "files": files_info(), "manage": machine.allows(), "error": containers.state.get("error") or stg.get("error")}
+            "files": files_info(), "manage": machine.allows(), "apps": apps.reported(), "app_count": app_count, "error": containers.state.get("error") or stg.get("error")}
 
 
 def files_info():
@@ -332,6 +340,7 @@ def _start_readings():
     import containers
     import drivecare
     import fileops
+    import folders
     import machine
     import main
     import metrics
@@ -344,12 +353,14 @@ def _start_readings():
     drivecare.start()  # the drives in the pools, and a replacement as it rebuilds
     if machine.allows()["pools"]:
         zfsmgr.start()  # the snapshots, scrubs and TRIMs scheduled from the hub
+    folders.resume()  # started again by a change to the folders it shares: say how it went
     fileops.start()  # the Bin's clear-out, unfinished uploads, and moves between drives here
 
 
 # --------------------------------------------------------------------------- requests from the hub
 WORKERS = 10      # requests the hub can have this machine working on at once
 WAIT_FOR = 45     # seconds to wait for the hub's answer to a wait (it answers within 25)
+RUN = secrets.token_hex(8)  # this start of the agent, so the hub can drop the waits an earlier one left behind
 _workers = []
 _link_state = {"up": None, "fails": 0}  # the file connection, as last said in the log
 _link_lock = threading.Lock()
@@ -359,8 +370,8 @@ def sharing():
     """What this machine shares with the hub's Files page, in a sentence for the log."""
     f = files_info()
     if not f["roots"]:
-        return ("Sharing no folders with the hub's Files page: mount some under /browse in agent.local.yml "
-                "(copy agent.local.example.yml), then start the agent with it.")
+        return ("Sharing no folders with the hub's Files page. Add some there with Add a folder, or in agent.local.yml "
+                "(copy agent.local.example.yml).")
     names = ", ".join(r["name"] for r in f["roots"][:8]) + (" and more" if len(f["roots"]) > 8 else "")
     how = "changes allowed" if f["write"] else "read only; LABKEEL_ALLOW_FILE_CHANGES=1 in agent.local.yml allows changes"
     return f"Sharing {len(f['roots'])} folder{'s' if len(f['roots']) != 1 else ''} with the hub's Files page: {names} ({how})."
@@ -370,11 +381,12 @@ def managing():
     """What the hub may do with this machine itself, in a sentence for the log."""
     import machine
     can = machine.allows()
+    pick = " It can choose which folders here are on its Files page." if can["folders"] else ""
     if not can["changes"]:
         return ("The hub can look at this machine, not change it. LABKEEL_ALLOW_REMOTE_CHANGES=1 in the .env file here "
-                "allows changes.")
-    also = [w for k, w in (("pools", "change its pools"), ("shutdown", "shut it down")) if can[k]]
-    return "The hub can manage this machine's containers" + "".join(f", and {w}" for w in also) + "."
+                "allows changes." + pick)
+    also = [w for k, w in (("pools", "change its pools"), ("apps", "install apps"), ("shutdown", "shut it down")) if can[k]]
+    return "The hub can manage this machine's containers" + "".join(f", and {w}" for w in also) + "." + pick
 
 
 def _link_went(up, why=""):
@@ -410,7 +422,7 @@ def _work(state):
     link = Link(state)
     while state.get("token"):
         try:
-            req = post(state, "/api/agent/wait", {}, token=state["token"], timeout=WAIT_FOR, link=link)
+            req = post(state, "/api/agent/wait", {"run": RUN}, token=state["token"], timeout=WAIT_FOR, link=link)
             pause = 1
             _link_went(True)
         except Refused:

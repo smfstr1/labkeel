@@ -1,4 +1,4 @@
-// LabKeel dashboard — core.js (2 of 21; index.html loads them in order).
+// LabKeel dashboard — core.js (2 of 22; index.html loads them in order).
 // The basics everything else uses: $ and esc, api(), number and date formatting, the page state (S), the
 // theme, routing between pages (#overview, #files:...), polling and the loaders that fetch each kind of data.
 //
@@ -493,7 +493,7 @@ function route() {
   if (currentView === "setup") Setup.open();
   NavPrefs.mark();
   OnMachine.render();
-  if (ON && ["settings", "apps"].includes(currentView)) loadOwn();
+  if (ON && currentView === "settings") loadOwn();
   if (currentView === "servers" || currentView === "containers") Polls.servers?.now();
   if (currentView === "servers") {
     Polls.clusters?.now();
@@ -604,8 +604,8 @@ function changed(key, d) {
   _sig[key] = sig;
   return true;
 }
-// Settings and Apps are always this LabKeel's own, so with another machine chosen they need this machine's
-// containers and power figures as well.
+// Settings are always this LabKeel's own, so with another machine chosen they need this machine's containers and
+// power figures as well.
 const ownContainers = () => (ON ? S.own?.containers : S.containers)?.items || [];
 const ownSystem = () => (ON ? S.own?.system : S.sys);
 async function loadOwn() {
@@ -613,7 +613,6 @@ async function loadOwn() {
   const [containers, system] = await Promise.all(["/api/containers", "/api/system"].map(p => api(p, { here: true })));
   S.own = { containers, system };
   if (currentView === "settings") $("#st-power").innerHTML = powerParts(system.power);
-  if (currentView === "apps" && Apps.data) Apps.render();
 }
 async function loadContainers() {
   S.containers = await api("/api/containers");

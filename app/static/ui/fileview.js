@@ -1,4 +1,4 @@
-// LabKeel dashboard — fileview.js (16 of 21; index.html loads them in order).
+// LabKeel dashboard — fileview.js (16 of 22; index.html loads them in order).
 // How the Files page looks and is worked: each file's tile and thumbnail, list or pictures, the menu on every
 // file, the preview beside the list, the full-screen photo viewer, pinned folders, and Undo after deleting.
 "use strict";
@@ -248,6 +248,7 @@ function itemMenu(row, at) {
       w && !!Files.current && { i: "move", t: "Move to…", run: act("move") },
       here && !!Files.current && (w || Files.canCopyOut) && { i: "copy", t: "Copy to…", run: act("copy") },
       e.dir && pinItem(path, id),
+      e.dir && FolderWin.item(path, id),
       e.dir && { i: "size", t: "Folder size", run: () => measure(path, id) },
       here && {
         i: "tick",
@@ -291,6 +292,8 @@ function addMenu() {
       { i: "up", t: "Upload a folder", run: act("uploaddir") },
       { i: "newfolder", t: "New folder", k: "Shift N", run: act("mkdir") },
       { i: "newfile", t: "New text file", run: act("newfile") },
+      null,
+      { i: "plus", t: "Add a folder from a server", run: () => FolderWin.start() },
     ],
     $("#f-add"),
   );
@@ -305,6 +308,8 @@ function moreMenu() {
     "",
     [
       narrow() && { i: "folder", t: "Folders", run: () => showTree(true) },
+      { i: "plus", t: "Add a folder", run: () => FolderWin.start() },
+      !!cur && FolderWin.item(cur, Files.m.id),
       !!cur && pinItem(cur, Files.m.id, true),
       !!cur && { i: "size", t: "Size of this folder", run: () => measure(cur, Files.m.id) },
       null,

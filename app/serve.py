@@ -19,6 +19,7 @@ import uvicorn
 
 import env
 import main
+import remote
 import security
 import tls
 
@@ -238,7 +239,9 @@ async def run():
         # the proxy's own address (sign-in by proxy header needs to know the request came from the proxy)
         config = uvicorn.Config(main.app, host=HOST, port=PORT, proxy_headers=False, limit_concurrency=MAX_CONNECTIONS,
                                 log_level=LOG_LEVEL, access_log=False, server_header=False)
-        await uvicorn.Server(config).serve()
+        server = uvicorn.Server(config)
+        remote.stopping = lambda: server.should_exit
+        await server.serve()
         return
 
     crt, key = await asyncio.to_thread(tls.obtain)
@@ -258,6 +261,7 @@ async def run():
     config.load()
     tls.harden(config.ssl)  # TLS 1.2 at least, whatever the machine's OpenSSL would allow
     server = uvicorn.Server(config)
+    remote.stopping = lambda: server.should_exit  # or the waits agents hold open would each delay a restart
     tls.set_context_getter(lambda: config.ssl)
     tls.start_renewal()
 

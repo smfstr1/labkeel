@@ -6,6 +6,7 @@ image or re-creates a container, so nothing changes until you decide to update.
 ## What you see
 
 - An **Update** badge next to each container that's behind, and an **Updates** filter on the Containers page, saying how many.
+- A **v4** badge (or whichever number it is) when a whole new major version is out: see [below](#new-major-versions).
 - A line under the list saying when images were last checked.
 - In a container's panel, how to update it. For a compose project:
   `docker compose pull <service> && docker compose up -d <service>`, run in the project's folder.
@@ -13,12 +14,33 @@ image or re-creates a container, so nothing changes until you decide to update.
 - Optionally, an alert (ntfy or Discord) when new versions turn up: **Settings → Alerts → A container has an
   update**. You're told once per new version, not on every check.
 
+## New major versions
+
+A container set to `v3` gets every version 3 update, but never version 4: the `v3` tag doesn't move on to it. So it can be
+up to date and still have a new version waiting. LabKeel says **Version 4 is out** on the Apps page, the Containers page
+and in the container's panel, with a link to its release notes and the steps to move to it.
+
+LabKeel doesn't install these for you, because a major version often needs changes by hand first. They aren't counted in
+the menu's number of updates either.
+
+A tag without a number, such as `latest` or `release`, does move on to a new major version. When an update would do that,
+its button asks you first.
+
+- It works for tags that start with a version number: `v3`, `3.4`, `16-alpine`. Years (`2026.12`) don't count.
+- Databases (PostgreSQL, MariaDB, Redis and so on) are left out: the app using one chooses the version it works with, and
+  a newer one often can't read the old one's files.
+- LabKeel asks the registry for the next numbers by name, so an app that skips two numbers in a row, or names its tags
+  another way, won't be noticed.
+- With a tag such as `latest`, it depends on the image saying what version it is. Not all do.
+- The release notes link shows only when the image says its code is on GitHub, GitLab or Codeberg.
+
 ## How it works
 
 For each image a container uses, LabKeel asks the image's registry which digest its tag points to now, and
 compares that with the digest your container's image was pulled as.
 
-- One `HEAD` request per image (plus a token request where the registry asks for one). Docker Hub doesn't
+- One `HEAD` request per image (plus a token request where the registry asks for one), and a few more for an image whose
+  tag names a version, to look for the next major one. Docker Hub doesn't
   count `HEAD` requests towards its pull limit.
 - Requests are anonymous: LabKeel never sends a password or your Docker credentials anywhere.
 - At most 4 registries are asked at once, and each answer has 15 seconds.

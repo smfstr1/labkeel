@@ -102,6 +102,7 @@ async def lifespan(_app):
     zfsmgr.start()
     fileops.start()
     selfupdate.resume()  # finish reporting an update that replaced the previous LabKeel
+    folders.resume()  # and the same for a change to the folders on the Files page
     tasks = [asyncio.create_task(t(), name=t.__module__ + "." + t.__name__) for t in BACKGROUND_TASKS]
     try:
         yield
@@ -652,3 +653,5 @@ app.include_router(machine.router)
 import crosscopy  # noqa: E402  (copying and moving between machines)
 app.include_router(crosscopy.router)
 crosscopy.load()
+import folders  # noqa: E402  (adding folders to the Files page, from the page)
+app.include_router(folders.router)

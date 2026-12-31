@@ -43,6 +43,9 @@ services:
       - LABKEEL_ALLOW_REMOTE_CHANGES=${LABKEEL_ALLOW_REMOTE_CHANGES:-0}   # start, stop, update and remove containers
       - LABKEEL_ALLOW_ZFS_CHANGES=${LABKEEL_ALLOW_ZFS_CHANGES:-0}         # and change its ZFS pools and datasets
       - LABKEEL_ALLOW_RESTART=${LABKEEL_ALLOW_RESTART:-0}                 # and shut it down
+      - LABKEEL_ALLOW_APP_INSTALLS=${LABKEEL_ALLOW_APP_INSTALLS:-0}       # and install apps, which can have full control of it
+      - LABKEEL_ALLOW_FOLDER_CHANGES=${LABKEEL_ALLOW_FOLDER_CHANGES:-0}   # choose which folders here are on its Files page
+      - LABKEEL_APPS_DIR=${LABKEEL_APPS_DIR:-/srv/labkeel/apps}           # where each app gets its folder
 
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock   # its containers

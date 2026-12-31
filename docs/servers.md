@@ -41,7 +41,8 @@ Press the machine's name at the top left and choose another. The name changes to
   groups are its own, and can be rearranged once it has 0.5.15 and allows changes.
 - **Storage** shows its pools, drives and filesystems, with everything you can do to a pool here.
 - **Files**, **Servers**, **Services**, **Apps** and **Settings** stay your main LabKeel's own. Files has every machine's
-  folders whichever one is chosen.
+  folders whichever one is chosen, and Apps has every machine's apps: **Install** asks which one an app should go on, with
+  the chosen machine already picked ([apps.md](apps.md#on-your-other-servers)).
 
 The choice is part of the page's address, so you can bookmark a machine, or have two open in two tabs. Any question
 about a change says which machine it's for. To come back, choose your main LabKeel's name in the same menu.
@@ -55,6 +56,8 @@ folder, and are all off to begin with:
 | --- | --- |
 | `LABKEEL_ALLOW_REMOTE_CHANGES=1` | Starting, stopping, restarting, updating and removing its containers, drive self-tests, and names |
 | `LABKEEL_ALLOW_ZFS_CHANGES=1` | Changing its pools, datasets and snapshots. Needs the one above too |
+| `LABKEEL_ALLOW_APP_INSTALLS=1` | Installing and removing apps, whose containers can have full control of it. Needs the first one too, and 0.5.19 |
+| `LABKEEL_ALLOW_FOLDER_CHANGES=1` | Choosing which of its folders are on the Files page. Works without the others, and needs 0.5.20 |
 | `LABKEEL_ALLOW_RESTART=1` | Shutting it down, for swapping a drive. Needs the first one too |
 
 For example, on that machine:
@@ -79,8 +82,8 @@ reporting as before, and choosing it in the menu opens its details with the step
 - **Only machines you added.** Joining takes a code that works once, for 15 minutes, made by an admin who gave
   their password again. After that, each agent has its own token. The hub keeps only a hash of it, the same
   way it keeps passwords.
-- **Only what's on a fixed list.** The hub can ask an agent for the requests the Overview, Containers, Storage and
-  Files pages make, and nothing else: not its settings, its accounts, its configuration files or a command of any
+- **Only what's on a fixed list.** The hub can ask an agent for the requests the Overview, Containers, Storage,
+  Files and Apps pages make, and nothing else: not its settings, its accounts, its configuration files or a command of any
   kind. The agent checks the list itself.
 - **Looking, unless you say otherwise.** Changing files, containers or pools and shutting down are separate settings, on
   the machine itself, all off to begin with. They can't be turned on from the hub.
@@ -135,7 +138,11 @@ use the Bin there, just as here.
 
 ### Sharing a machine's folders
 
-On that machine, in the `labkeel-agent` folder:
+**From the Files page.** Choose **Add a folder**, then the machine. The first time, **Allow this** shows what to run on
+that machine, which sets `LABKEEL_ALLOW_FOLDER_CHANGES=1` in its `.env` file. After that, adding, renaming and removing
+its folders is all done on the Files page. The agent writes them in its own `agent.local.yml` and restarts itself.
+
+**By hand.** On that machine, in the `labkeel-agent` folder:
 
 1. Copy `agent.local.example.yml` to `agent.local.yml` (git leaves that file alone, so updating the agent never
    touches it).

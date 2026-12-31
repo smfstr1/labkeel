@@ -22,7 +22,7 @@ import secrets
 import sys
 import time
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
@@ -47,7 +47,10 @@ CID = re.compile(r"[0-9a-f]{32}")
 _calls = {}     # id -> Call
 _queues = {}    # server id -> asyncio.Queue of call ids
 _waiting = {}   # server id -> how many waits it has open now
+_runs = {}      # server id -> which start of its agent is asking (it makes one up each time it starts)
 _seen = {}      # server id -> when it last had one open
+# LabKeel is shutting down, so agents are told to ask again later (serve.py puts the real answer here)
+stopping = lambda: False  # noqa: E731
 
 
 def S():
@@ -86,6 +89,23 @@ def _queue(sid):
     if q is None:
         q = _queues[sid] = asyncio.Queue()
     return q
+
+
+def _new_run(sid, run):
+    """The agent has started again: end the waits its last run left open, which could each swallow a request, and
+    fail what that run had taken, so the page hears now instead of after a time-out. What's still queued stays."""
+    _runs[sid] = run
+    old, q = _queues.get(sid), asyncio.Queue()
+    _queues[sid] = q
+    if old is not None:
+        while not old.empty():
+            q.put_nowait(old.get_nowait())
+        for _ in range(_waiting.get(sid, 0)):
+            old.put_nowait(None)
+    _waiting[sid] = 0
+    for c in list(_calls.values()):
+        if c.sid == sid and c.taken.is_set() and not c.started.done():
+            c.started.set_exception(Unavailable(f"{_name(sid)}'s agent has just restarted. Try again.", 504))
 
 
 def connected(sid):
@@ -162,20 +182,25 @@ def _mine(request, cid):
 
 
 @router.post("/api/agent/wait")
-async def api_agent_wait(request: Request):
+async def api_agent_wait(request: Request, body: dict = Body(default={})):
     """An agent waits here for something to do: a file request, or nothing within WAIT seconds."""
     sid, _ = SV().agent_auth(request)
+    run = body.get("run")
+    if isinstance(run, str) and re.fullmatch(r"[0-9a-f]{16}", run) and _runs.get(sid) != run:
+        _new_run(sid, run)
     if _waiting.get(sid, 0) >= WAITS_MAX:
         raise HTTPException(429, f"{WAITS_MAX} waiting already")
     _waiting[sid] = _waiting.get(sid, 0) + 1
     _seen[sid] = time.time()
+    q, end = _queue(sid), time.monotonic() + WAIT
     try:
-        q, end = _queue(sid), time.monotonic() + WAIT
-        while (left := end - time.monotonic()) > 0:
+        while (left := end - time.monotonic()) > 0 and not stopping():
             try:
-                cid = await asyncio.wait_for(q.get(), left)
+                cid = await asyncio.wait_for(q.get(), min(left, 1))
             except TimeoutError:
-                break
+                continue
+            if cid is None:
+                break  # this agent has started again since
             c = _calls.get(cid)
             if not c or c.gone or c.taken.is_set():
                 continue  # given up on while it waited
@@ -190,7 +215,8 @@ async def api_agent_wait(request: Request):
             return msg
         return {"idle": True}
     finally:
-        _waiting[sid] -= 1
+        if _queues.get(sid) is q:
+            _waiting[sid] -= 1
         _seen[sid] = time.time()
 
 
@@ -261,7 +287,8 @@ def api_machines():
         files = rep.get("files") or {}
         out.append({"id": s["id"], "name": s["name"], "state": s["state"], "connected": connected(s["id"]),
                     "agent_version": s.get("agent_version"), "write": bool(files.get("write")),
-                    "roots": files.get("roots") or [], "files": bool(files)})
+                    "roots": files.get("roots") or [], "files": bool(files),
+                    "folders": (s.get("manage") or {}).get("folders")})  # can they be chosen from here? None: too old to say
     return {"this": {"name": sys.modules["main"].HOST_INFO.get("hostname") or "This server"}, "items": out}
 
 

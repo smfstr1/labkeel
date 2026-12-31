@@ -21,7 +21,33 @@ Only admins see the Apps page. Adding or removing an app asks for your password 
 **Settings → Advanced**. LabKeel also needs `LABKEEL_HOST_COMMANDS` left on (the default) and Docker Compose on
 the machine (`docker compose version`).
 
+### On your other servers
+
+Apps can go on any server that has [joined your LabKeel](servers.md), once that server allows it. Its agent needs to be
+0.5.19 or later. On that machine, in the folder that holds `labkeel-agent`:
+
+```sh
+cd labkeel-agent
+echo LABKEEL_ALLOW_REMOTE_CHANGES=1 >> .env
+echo LABKEEL_ALLOW_APP_INSTALLS=1 >> .env
+docker compose -f agent.compose.yml $([ -f agent.local.yml ] && echo -f agent.local.yml) up -d
+```
+
+You turn it on there, and not from your main LabKeel, because an app can have full control of the machine it runs on. While
+it's on, anyone who takes over your main LabKeel could do the same to that machine, so leave it off where you don't need it.
+
+- **Install** then asks which server first. **Allow apps** beside a server that doesn't allow it yet shows these commands.
+- **Your apps** has every server's apps, with the server's name under each.
+- The places, folders, ports and Docker used are that server's own. The app's compose file is kept there, in
+  `/srv/labkeel/apps/<name>` (`LABKEEL_APPS_DIR` in its `.env` changes where), and keeps running if your main LabKeel is off.
+- On the Services page the app has the server's name after it, such as "Films on nas".
+- Making a dataset for the app needs `LABKEEL_ALLOW_ZFS_CHANGES=1` there as well.
+- Some apps aren't made for every kind of processor. If one won't run on a Raspberry Pi, say, LabKeel tells you when it
+  tries to download it.
+
 ## Installing an app
+
+With more than one server, **Which server should it go on?** comes first. Then:
 
 1. **Where should it live?** Your pools, other drives and the server's own drive, each with its free space. **Best
    choice** marks a healthy pool that survives a drive failing: the one with most room for apps that grow big, such as
@@ -209,6 +235,7 @@ Press an app at the top of the Apps page to see its address, where its data and 
 
 - **Open** goes to its web page.
 - **Update**, when the Containers page has found a newer image for it, opens the container's update panel.
+- **About version 4** (or whichever it is), when a new major version is out: its release notes, and how to move to it.
 - **Logs** opens its container's log.
 - **Install a second copy**, for apps that can be there twice.
 - **Remove**, for apps added on this page.

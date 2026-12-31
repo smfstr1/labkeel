@@ -4,7 +4,7 @@
 #   docker compose -f agent.compose.yml -f agent.local.yml up -d
 #
 # Each folder mounted under /browse appears in Files, under this machine's name. Add :ro to keep one read only.
-# See docs/servers.md.
+# LabKeel can write this file for you: see "Add a folder" on its Files page, and docs/servers.md.
 
 services:
   labkeel-agent:
