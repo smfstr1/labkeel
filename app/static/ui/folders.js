@@ -1,4 +1,4 @@
-// LabKeel dashboard — folders.js (17 of 22; index.html loads them in order).
+// LabKeel dashboard — folders.js (17 of 23; index.html loads them in order).
 // Choosing which folders the Files page shows, on this server or another, without a terminal: "Add a folder", and
 // "Folder settings" to rename one, change whether LabKeel may change files in it, or take it off the page. The
 // checks, the saving and the restart are folders.py's; the window looks like the one for installing an app.

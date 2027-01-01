@@ -1,4 +1,4 @@
-// LabKeel dashboard — settings.js (19 of 22; index.html loads them in order).
+// LabKeel dashboard — settings.js (20 of 23; index.html loads them in order).
 // The Settings page: the form and saving, security, the activity log, signing out, and LabKeel updating
 // itself.
 "use strict";

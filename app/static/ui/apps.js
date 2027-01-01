@@ -1,4 +1,4 @@
-// LabKeel dashboard — apps.js (10 of 22; index.html loads them in order).
+// LabKeel dashboard — apps.js (10 of 23; index.html loads them in order).
 // The Apps page: your apps, a catalogue of popular ones to install, and the window that installs one a step at a
 // time (which server, if you have several, where its data lives, your folders, then a check of everything LabKeel has filled in), shows how it's
 // going, and shows the details of one you have. The server side is app/apps.py.
@@ -229,15 +229,19 @@ const Apps = {
       m.update = u?.status === "update";
       m.major = u?.major || null; // a new major version, which may need something done by hand (see updates.py)
       m.crosses = !!u?.crosses; // the ordinary update goes to it
+      m.moving = AppSrv.on === "this" && Major.job(m.c)?.state === "running"; // LabKeel is moving it there now
+      m.move = AppSrv.on === "this" && !m.moving && Major.of(m.c) ? m.c.project : null; // and can, from the window
     }
     return out.sort(
       (x, y) => !!y.added - !!x.added || y.update - x.update || !!y.major - !!x.major || x.name.localeCompare(y.name),
     );
   },
-  // how it is and, with several servers, which one it's on (a phone has room for only one of the two)
+  // how it is and, with several servers, which one it's on: on a line of its own under a notice, which needs the width
   state(m) {
     const at = AppSrv.many() ? esc(AppSrv.name()) : "",
-      ready = text => `<small class="as-upd">${text}${at ? `<span class="as-at-srv"> · ${at}</span>` : ""}</small>`;
+      ready = text =>
+        `<small class="as-upd"><span class="as-srv">${text}</span></small>${at ? `<small><span class="sr">on </span><span class="as-srv">${at}</span></small>` : ""}`;
+    if (m.moving) return `<small><span class="spin" aria-hidden="true"></span>Updating</small>`;
     if (m.major && (m.crosses || !m.update)) return ready(`Version ${esc(m.major)} is out`);
     if (m.update) return ready("Update ready");
     if (!AppSrv.known()) return `<small>${at || "&nbsp;"}</small>`; // not known yet
@@ -1073,7 +1077,13 @@ const AppWin = {
         m.url
           ? `<a class="btn primary" href="${esc(m.url)}" target="_blank" rel="noopener" data-app-open="${esc(slug)}">Open ${esc(m.name)}</a>`
           : ""
-      }${logs && (m.update || m.major) ? btn(m.update ? "Update" : `About version ${esc(m.major)}`) : ""}${logs ? btn("Logs") : m.c ? `<a class="btn" href="${there}">${m.update || m.major ? "Update in Containers" : "Open Containers"}</a>` : ""}</div>
+      }${
+        logs && m.move && (m.crosses || !m.update)
+          ? `<button class="btn" type="button" data-major="${esc(m.move)}">Update to ${esc(m.major)}</button>`
+          : logs && (m.update || m.major)
+            ? btn(m.update ? "Update" : `About version ${esc(m.major)}`)
+            : ""
+      }${logs ? btn("Logs") : m.c ? `<a class="btn" href="${there}">${m.update || m.major ? "Update in Containers" : "Open Containers"}</a>` : ""}</div>
       <div class="as-sum">${rows}</div>
       <div class="as-ends">${again ? `<button class="as-link" type="button" data-app-add="${esc(m.id)}">Install a second copy</button>` : "<span></span>"}${ad ? `<button class="as-link bad" type="button" data-remove="${esc(slug)}">Remove</button>` : ""}</div></div>`;
   },

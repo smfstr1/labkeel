@@ -1,4 +1,4 @@
-// LabKeel dashboard — containers.js (5 of 22; index.html loads them in order).
+// LabKeel dashboard — containers.js (5 of 23; index.html loads them in order).
 // The Containers page: its two sections (groups, and apps by themselves; groups.js keeps the groups), filters,
 // update badges, bulk and whole-group actions, the side drawer, a container's logs and details,
 // start/stop/restart/remove, and toast messages.
@@ -406,8 +406,11 @@ const Updates = {
     const job = CtrUpdate.jobs[c.name];
     if (job?.state === "running" || (job?.finished && Date.now() / 1000 - job.finished < 120))
       return CtrUpdate.banner(c, job);
-    const u = cUpdate(c);
+    const u = cUpdate(c),
+      moving = Major.banner(c); // LabKeel can move this app itself, or has something to say about that
+    if (moving !== null && (!u?.major || u.crosses || Major.job(c)?.state === "running")) return moving;
     if (!u) return "";
+    if (moving !== null) return this.ready(c, u) + moving;
     return this.ready(c, u) + (u.major && !u.crosses ? this.major(c, u) : "");
   },
   notes: u =>
@@ -610,6 +613,7 @@ const Drawer = {
     if (this.onClose) this.onClose();
     this.onClose = null;
     $("#drawer").hidden = true;
+    $("#drawer").classList.remove("sheet");
     $("#scrim").classList.add("hidden");
     $("#drawer-body").innerHTML = "";
     if (!silent && this.lastFocus) this.lastFocus.focus();

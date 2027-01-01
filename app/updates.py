@@ -310,7 +310,7 @@ MAX_AHEAD = 20                             # how many major versions ahead to lo
 _DATABASES = re.compile(r"(?:^|[-_])(?:postgres|postgresql|pgvector|pgvecto|postgis|timescaledb|mysql|mariadb|percona|redis|"
                         r"valkey|keydb|mongo|mongodb|influxdb|elasticsearch|opensearch|clickhouse)(?:$|[-_])")
 _SOURCE = re.compile(r"^https://(github\.com|gitlab\.com|codeberg\.org)/([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100})$")
-NO_MAJOR = {"major": None, "major_tag": None, "crosses": 0, "notes": None}
+NO_MAJOR = {"major": None, "major_tag": None, "crosses": 0, "notes": None, "major_from": None}
 
 
 def parse_version(text):
@@ -386,7 +386,7 @@ async def find_major(http, row, labels):
         if not best:
             return dict(NO_MAJOR)
         source = label or (await _annotations(http, ref, best[2])).get("org.opencontainers.image.source")
-        return {"major": best[0], "major_tag": best[1], "crosses": 0, "notes": release_notes(source)}
+        return {"major": best[0], "major_tag": best[1], "crosses": 0, "notes": release_notes(source), "major_from": version[1]}
     if row["status"] != "update":
         return dict(NO_MAJOR)   # "latest", and on it: there's nothing newer
     # A tag without a number, with an update: does the update go to a new major version? Compare what the two images say
@@ -396,15 +396,15 @@ async def find_major(http, row, labels):
     old = await _annotations(http, ref, row["local_digest"])
     a, b = parse_version(old.get(name)), parse_version(new.get(name))
     if a and b:
-        major = b[1] if b[1] > a[1] else None
+        major, frm = b[1] if b[1] > a[1] else None, a[1]
     else:
         have = parse_version(labels.get(name))   # may be the version of what it's built on: so only an exact match counts
         best = await _newest_major(http, ref, (*have[:3], ""), ("", "v")) if have else None
-        major = best[0] if best and best[2] == row["remote_digest"] else None
+        major, frm = (best[0], have[1]) if best and best[2] == row["remote_digest"] else (None, None)
     if major is None:
         return dict(NO_MAJOR)
     return {"major": major, "major_tag": None, "crosses": 1,
-            "notes": release_notes(label or new.get("org.opencontainers.image.source"))}
+            "notes": release_notes(label or new.get("org.opencontainers.image.source")), "major_from": frm}
 
 
 def _labels(ids):
@@ -432,8 +432,8 @@ async def _full_check(http, name, image_ids, digests, old):
 
 
 _INSERT = ("INSERT OR REPLACE INTO image_checks "
-           "(image, status, local_digest, remote_digest, detail, checked, major, major_tag, crosses, notes) VALUES "
-           "(:image, :status, :local_digest, :remote_digest, :detail, :checked, :major, :major_tag, :crosses, :notes)")
+           "(image, status, local_digest, remote_digest, detail, checked, major, major_tag, crosses, notes, major_from) VALUES "
+           "(:image, :status, :local_digest, :remote_digest, :detail, :checked, :major, :major_tag, :crosses, :notes, :major_from)")
 
 
 def _stored():
@@ -526,6 +526,10 @@ def _report(rows, counts, new, manual, majors=()):
         if alerts:
             U().notify("Container updates", f"Newer images are out for {names}. Pull them and re-create the containers "
                                             "to use them (docker compose pull, then docker compose up -d).", "arrow_up")
+    if U().load_settings()["updates"].get("major"):
+        # LabKeel moves those by itself, and says how it went or asks (majorup.py): only the ones it can't are news
+        by_compose = {c.get("image") for c in containers.state.get("items") or [] if c.get("project")}
+        majors = [r for r in majors if r["image"] not in by_compose]
     if majors:
         names = _name_list([f"{r['image']} (version {r['major']})" for r in majors])
         U().log("update", f"New major versions are out for {names}")
@@ -624,7 +628,8 @@ def major_status(row, status):
     """What a container's update status says about a new major version: {} if there isn't one, or it's already on it."""
     if not row["major"] or (row["crosses"] and status != "update"):
         return {}
-    return {"major": row["major"], "major_tag": row["major_tag"], "crosses": bool(row["crosses"]), "notes": row["notes"]}
+    return {"major": row["major"], "major_tag": row["major_tag"], "crosses": bool(row["crosses"]), "notes": row["notes"],
+            "major_from": row["major_from"]}
 
 
 @router.get("/api/updates")

@@ -1,5 +1,111 @@
 # Changelog
 
+## 0.5.25-alpha
+
+### Changed
+
+- **The Servers map on a phone is the computer's map, made smaller.** Machines keep the places you gave them, two or three
+  side by side, with their lines and outlines. Each shows its name, its health and the figures you chose. This replaces the
+  single column from 0.5.23.
+- **A machine's details open from the bottom of the phone's screen**, with dials for CPU, memory and storage.
+- **The notice about an offline machine is one line on a phone**, with **Get it back** beside it. What it means for a Swarm is
+  in the machine's details, on every screen.
+- **Phones follow the computer's arrangement** until you move something in Settings → Servers map → Phone. **Match the
+  computer's map** goes back to following it.
+- On a touch screen, hold a machine in the preview for a moment to pick it up. Until then your finger scrolls the page, so
+  nothing is moved by accident.
+
+### Good to know
+
+- An arrangement made for phones in an earlier version isn't used any more, because it was for a different layout. The
+  computer's arrangement is kept.
+
+## 0.5.24-alpha
+
+### Added
+
+- **LabKeel can move an app to a new major version for you**, such as Immich 3 to 4. **Update to 4** downloads it, stops the
+  app, copies its data, changes the version and starts it. If the new version doesn't work, the data, the files and the old
+  version are put back.
+- **Move apps to new major versions**, in Settings → Containers, does that by itself at a time you choose. It's off to
+  begin with, and turning it on asks for your password.
+- **It asks when it needs you**: a dialog opens in LabKeel, and an alert goes to your phone if you've set those up. You can
+  go ahead, leave it for later, or skip that version. Overview says when a question is waiting.
+- For Immich 4, LabKeel also moves the database to a newer image when yours is too old for it.
+
+### Good to know
+
+- Only Immich 3 to 4 goes ahead without asking, because LabKeel knows what it needs. For other apps it can't tell what a new
+  version changes, so it asks you to read the release notes first.
+- The copy of an app's data is kept next to the original until you press **Delete the copy** in the container's panel.
+- Photos, films and other big folders aren't copied. LabKeel says which when it asks.
+- It works for apps started by Docker Compose on LabKeel's own machine. On your other servers, LabKeel still tells you about
+  new versions and how to move to them.
+- LabKeel's own database gains a column. An older LabKeel won't open it afterwards, so keep a copy of the data folder if you
+  might go back.
+
+### Security
+
+- For admins only, with your password. Only the version in the compose file or `.env` changes: Docker Compose reads the files
+  before and after, and if anything else would differ, nothing is saved.
+
+## 0.5.23-alpha
+
+### Fixed
+
+- **The Servers page now matches Settings → Servers map.** Each used to space the machines out to fill its own width, so the
+  same map looked different in the two places and on different screens. Both now show the same drawing, made bigger or
+  smaller to fit. Your arrangement is kept.
+- Long notes such as "Offline since 31 Dec 2026, 01:31" are shown in full on a machine's card.
+- CPU, memory and storage together no longer run into each other on medium cards when a figure reaches 100%.
+
+### Changed
+
+- **The map on phones is one column.** Each machine gets the full width, with its figures on one line, and groups and Swarms
+  are outlines round their machines. Before, two narrow columns cut names and notes short.
+- **Arranging it on a phone is easier.** In Settings → Servers map → Phone, drag a machine up or down by its handle and the
+  others make room. Your finger scrolls the page anywhere else. An arrangement you'd made for phones keeps its order from
+  top to bottom.
+- The map is shown larger on big screens, without the empty space round it, and the preview in Settings has the full width of
+  the page.
+- On a screen too narrow for your arrangement, the gaps close up first, and then it's shown as on a phone, so the writing
+  never gets too small to read.
+
+## 0.5.22-alpha
+
+### Added
+
+- **Dismiss a notice at the top of the Overview** with the cross beside it. **Undo** shows for a few seconds, and "1
+  dismissed · Show" stays there so you can look at it again or put it back.
+- A dismissed notice shows again by itself if it gets worse, or if the problem is fixed and then comes back. Another
+  server's notices, dismissed on that server's own Overview, show again after a week.
+- Everyone dismisses for themselves, on all their devices, and viewers can too. Nobody else's page changes.
+
+### Changed
+
+- Dismissing only tidies the page. Alerts to your phone are still sent, and the Servers, Storage and Containers pages still
+  show what's wrong.
+
+### Fixed
+
+- **Open did nothing on a notice about another server**, such as "Laptop isn't reporting". It now opens that server's page.
+- **See graphs**, on a notice that the server slowed down, did nothing either. It now goes down to the History charts.
+- A notice with nowhere to lead no longer says Open.
+
+### Security
+
+- Viewers can dismiss and put back their own notices, and nothing else new. Only a notice that's really there can be
+  dismissed on this server, and removing an account removes what it had dismissed.
+
+## 0.5.21-alpha
+
+### Fixed
+
+- **Text running off the cards under Your apps.** With more than one server, a notice such as "Version 4 is out" shared its
+  line with the server's name, and the two didn't fit. The server's name now has a line of its own, and a long one is
+  shortened to fit.
+- On a phone, an app with a notice now says which server it's on. That was left out before.
+
 ## 0.5.20-alpha
 
 ### Added

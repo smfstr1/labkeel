@@ -1,4 +1,4 @@
-// LabKeel dashboard — map.js (13 of 22; index.html loads them in order).
+// LabKeel dashboard — map.js (13 of 23; index.html loads them in order).
 // The map on the Servers page: every machine LabKeel knows, how they're connected, and the clusters around them.
 // Settings → Servers map changes how it looks (servermap.py keeps that, for everyone who signs in).
 "use strict";
@@ -95,7 +95,12 @@ const MAP_FIGURES = {
   power: ["Power", "Power", m => (m.power == null ? "–" : `${Math.round(m.power)} W`), null],
   containers: ["Containers", "Ctrs", m => (m.running == null ? "–" : String(m.running)), null],
 };
-const MAP_NARROW = 560; // narrower than this uses the phone's arrangement
+// The map is drawn at one size and then scaled to fit, so the Servers page and the preview in Settings always match
+const MAP_WIDE = 1240, // how wide the computer's arrangement is drawn
+  MAP_SMALL = 360, // and the phone's, with smaller cards
+  MAP_NARROW = 560, // with less room than this, the phone's map is used
+  MAP_LEAST = 0.85, // never scaled smaller than this on the Servers page: the writing would be too small
+  MAP_MOST = 1.3;
 const MAP_USUAL = {
   look: "simple",
   ...MAP_LOOKS.simple[2],
@@ -103,7 +108,7 @@ const MAP_USUAL = {
   colours: {},
   hidden: [],
   wide: {},
-  phone: {},
+  small: {},
 };
 const mapSvg = (d, size = 18) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -150,7 +155,8 @@ const ServerMap = {
       const downInSwarm = n.node && n.node.state !== "ready";
       n.off = n.state === "offline";
       n.level = n.off ? "bad" : n.problems || downInSwarm ? "warn" : "";
-      if (n.off) n.why = `Offline${n.last_seen ? ` since ${this.when(n.last_seen)}` : ""}`;
+      n.since = n.off && n.last_seen ? `since ${this.when(n.last_seen)}` : "";
+      if (n.off) n.why = `Offline${n.since && ` ${n.since}`}`;
       else if (n.state === "waiting") n.why = "Waiting for its first report";
       else if (n.problems) n.why = clPlural(n.problems, "problem");
       else if (downInSwarm) n.why = "Its Docker isn't answering the Swarm";
@@ -181,17 +187,15 @@ const ServerMap = {
   },
 
   /* ---------- where everything goes ---------- */
-  // Sizes for a map W pixels wide. Places are kept as [share of the width, rows down], so they suit any screen.
-  sizes(cfg, W) {
-    const nar = W < MAP_NARROW,
-      gap = nar ? 24 : 44,
-      want = nar ? { s: 140, m: 164, l: 190 }[cfg.size] : { s: 158, m: 204, l: 250 }[cfg.size];
-    const w = Math.round(nar ? Math.min(want, (W - 34) / 2) : Math.min(want, W / 3 - gap));
-    const figs = cfg.figures,
-      dialled = cfg.style === "dials" ? figs.filter(f => MAP_FIGURES[f][3]) : [],
-      plain = figs.filter(f => !dialled.includes(f)),
-      two =
-        w >= 204 && !(w < 235 && plain.includes("containers") && plain.some(f => f !== "cpu" && f !== "containers"));
+  // Sizes for a map drawn W wide. Places are kept as [share of the width, rows down].
+  sizes(cfg, W, most = 999) {
+    const gap = 44,
+      w = Math.round(Math.min({ s: 158, m: 204, l: 250 }[cfg.size], W / 3 - gap, most)),
+      { dialled, plain } = this.split(cfg),
+      long = plain.filter(f => f === "storage" || f === "containers").length,
+      // side by side, unless long names would end up in both columns
+      two = w >= 204 && !(w < 235 && long && (long > 1 || plain.some(f => f === "memory" || f === "power")));
+    const figs = cfg.figures;
     let fh = 0;
     if (figs.length)
       fh =
@@ -199,20 +203,64 @@ const ServerMap = {
           ? figs.length * 24 + 2
           : (dialled.length ? 70 : 0) + (plain.length ? Math.ceil(plain.length / (two ? 2 : 1)) * 21 + 4 : 0);
     const tiny = cfg.size === "s" && !figs.length,
-      h = tiny ? 46 : 54 + Math.max(fh, 24);
+      h = tiny ? 46 : 54 + Math.max(fh, 30);
     return {
       W,
-      nar,
       w,
       h,
       eh: tiny ? 46 : 68,
-      step: h + (nar ? 80 : 84),
-      cols: nar ? 2 : Math.max(3, Math.floor(W / (w + gap))),
+      step: h + 84,
+      cols: Math.max(3, Math.floor(W / (w + gap))),
       two,
       dialled,
       plain,
       tiny,
+      // how far the cards keep from the edge, the narrowest they get, and the outlines' room round them
+      edge: w / 2 + 26,
+      least: 150,
+      gap: -2,
+      pad: 12,
+      rise: 8,
+      head: 34,
+      top: 54,
     };
+  },
+  // The same for a phone: smaller cards, with less round them, so two or three fit side by side
+  narrow(cfg, W, most = 999) {
+    const w = Math.round(Math.min({ s: 110, m: 132, l: 158 }[cfg.size], most)),
+      { dialled, plain } = this.split(cfg),
+      row = Math.max(2, Math.floor((w - 20) / 37)), // dials side by side
+      tiny = cfg.size === "s" && !cfg.figures.length;
+    const fh =
+      cfg.style === "bars"
+        ? cfg.figures.reduce((t, f) => t + (MAP_FIGURES[f][3] ? 28 : 19), 0)
+        : Math.ceil(dialled.length / row) * 56 + plain.length * 19;
+    const h = tiny ? 40 : 40 + Math.max(fh, 36);
+    return {
+      small: true,
+      W,
+      w,
+      h,
+      eh: 38,
+      step: h + 56,
+      cols: Math.max(2, Math.floor(W / 118)),
+      two: false,
+      dialled,
+      plain,
+      tiny,
+      edge: w / 2 + 9,
+      least: 88,
+      gap: 14,
+      pad: 7,
+      rise: 5,
+      head: 26,
+      top: 40,
+    };
+  },
+  // which figures are dials, and which are written out
+  split(cfg) {
+    const dialled = cfg.style === "dials" ? cfg.figures.filter(f => MAP_FIGURES[f][3]) : [];
+    return { dialled, plain: cfg.figures.filter(f => !dialled.includes(f)) };
   },
   // LabKeel's own arrangement. Machines in the same clusters sit together, and clusters that share machines sit side
   // by side (or one above the other when there isn't the width), so each cluster's outline holds only its own.
@@ -247,7 +295,7 @@ const ServerMap = {
     // each block as columns of machines if it fits across, otherwise as rows
     for (const b of blocks) {
       const wide = r => b.sets.reduce((t, s) => t + Math.ceil(s.length / r), 0);
-      const r = z.nar ? 0 : [2, 3, 4].find(x => wide(x) <= z.cols);
+      const r = [2, 3, 4].find(x => wide(x) <= z.cols);
       b.cells = [];
       if (r) {
         b.h = Math.max(...b.sets.map(s => Math.ceil(s.length / Math.ceil(s.length / r))));
@@ -291,7 +339,7 @@ const ServerMap = {
       } else lines.push({ w: b.w, b: [b] });
     }
     let y = 0;
-    if (z.nar) {
+    if (z.small) {
       if (has("internet")) pos.internet = [has("router") ? 0.25 : 0.5, 0];
       if (has("router")) pos.router = [has("internet") ? 0.75 : 0.5, 0];
       y = has("internet") || has("router") ? 1 : 0;
@@ -303,7 +351,7 @@ const ServerMap = {
         }
       if (y) y += 0.15;
     }
-    const slots = Math.min(z.cols, Math.max(z.nar ? 2 : 3, ...lines.map(l => l.w)));
+    const slots = Math.min(z.cols, Math.max(z.small ? 2 : 3, ...lines.map(l => l.w)));
     for (const l of lines) {
       const tall = Math.max(...l.b.map(b => b.h));
       let x = (slots - l.w) / 2;
@@ -314,12 +362,12 @@ const ServerMap = {
       y += tall;
     }
     const low = ["switch", "ups"].filter(has);
-    low.forEach((x, i) => (pos[x] = [low.length > 1 ? (z.nar ? [0.25, 0.75] : [0.35, 0.65])[i] : 0.5, y]));
+    low.forEach((x, i) => (pos[x] = [low.length > 1 ? (z.small ? [0.25, 0.75] : [0.35, 0.65])[i] : 0.5, y]));
     return pos;
   },
   rects(z, pos, top) {
     const R = {},
-      edge = z.w / 2 + (z.nar ? 6 : 26);
+      edge = z.edge;
     for (const [id, [fx, fy]] of Object.entries(pos)) {
       const h = MAP_EXTRAS[id] ? z.eh : z.h,
         cx = Math.min(z.W - edge, Math.max(edge, fx * z.W)),
@@ -328,8 +376,8 @@ const ServerMap = {
     }
     return R;
   },
-  clash: (a, b, room = 0) =>
-    Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 + room && Math.abs(a.cy - b.cy) < (a.h + b.h) / 2 + room,
+  clash: (a, b, room = 0, above = room) =>
+    Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 + room && Math.abs(a.cy - b.cy) < (a.h + b.h) / 2 + above,
   // somewhere free for `id`: near the machines it belongs with, otherwise further down
   place(z, pos, id, model) {
     const mates = new Set(model.clusters.filter(c => c.ids.includes(id)).flatMap(c => c.ids));
@@ -337,7 +385,7 @@ const ServerMap = {
         .map(([k, p]) => (mates.has(k) ? p[1] : null))
         .filter(v => v != null),
       from = MAP_EXTRAS[id] ? 0.5 : ys.length ? Math.min(...ys) : 0,
-      xs = z.nar ? [0.25, 0.75] : Array.from({ length: z.cols }, (_, i) => (i + 0.5) / z.cols);
+      xs = Array.from({ length: z.cols }, (_, i) => (i + 0.5) / z.cols);
     for (let y = from; y < 90; y += 0.5)
       for (const x of xs) {
         const next = { ...pos, [id]: [x, y] },
@@ -365,11 +413,12 @@ const ServerMap = {
           size = o => on(o).length * 100 - o.i,
           rank = Math.min(2, mates.filter(o => size(o) < size(c)).length),
           l = on(c).map(id => R[id]),
-          pad = (z.nar ? 5 : 12) + rank * (z.nar ? 3 : 8);
-        const x = Math.max(1, Math.min(...l.map(r => r.x)) - pad),
-          y = Math.min(...l.map(r => r.y)) - 34 - rank * 8,
-          w = Math.min(z.W - 1, Math.max(...l.map(r => r.x + r.w)) + pad) - x,
-          h = Math.max(...l.map(r => r.y + r.h)) + 12 + rank * 8 - y;
+          pad = z.pad + rank * z.rise;
+        const edge = z.small ? 5 - rank * 2 : 1,
+          x = Math.max(edge, Math.min(...l.map(r => r.x)) - pad),
+          y = Math.min(...l.map(r => r.y)) - z.head - rank * z.rise,
+          w = Math.min(z.W - edge, Math.max(...l.map(r => r.x + r.w)) + pad) - x,
+          h = Math.max(...l.map(r => r.y + r.h)) + pad - y;
         const mixed = ids.some(id => {
           const r = R[id];
           if (c.ids.includes(id) || MAP_EXTRAS[id] || !r) return false;
@@ -379,43 +428,158 @@ const ServerMap = {
       })
       .map((b, i, all) => {
         // names that would land on each other: one goes to the right-hand end
-        b.right = all.slice(0, i).some(o => !o.right && Math.abs(o.y - b.y) < 30 && o.x < b.x + b.w && b.x < o.x + o.w);
+        b.right = all
+          .slice(0, i)
+          .some(o => !o.right && Math.abs(o.y - b.y) < z.head - 4 && o.x < b.x + b.w && b.x < o.x + o.w);
         const inner = all.some(o => o !== b && o.x < b.x && o.x + o.w > b.x + 4 && o.x + o.w < b.x + b.w);
         if (inner) b.right = true; // another outline crosses its left end
         return b;
+      })
+      .map((b, i, all) => {
+        // two names on one line: each keeps to its own part of it
+        const by = all.filter(
+          o => o.right !== b.right && Math.abs(o.y - b.y) < z.head - 4 && o.x < b.x + b.w && b.x < o.x + o.w,
+        );
+        b.name = Math.min(b.w, ...by.map(o => (b.w > o.w ? b.w - Math.min(o.w, b.w / 2) : Math.min(b.w, o.w / 2))));
+        return b;
       });
   },
-  // Everything placed: saved places where there are some, LabKeel's own order where there aren't
-  layout(cfg, model, W) {
-    const z = this.sizes(cfg, W),
-      nodes = this.shown(cfg, model),
-      saved = z.nar ? cfg.phone : cfg.wide,
+  // The cards as wide as these places leave room for: [sizes, whether any two still touch]
+  trim(size, pos, ids) {
+    let z = size(),
+      R = this.rects(z, pos, 0);
+    const near = room => ids.some((a, i) => ids.slice(i + 1).some(b => this.clash(R[a], R[b], room, -2)));
+    while (near(z.gap) && z.w > z.least) {
+      z = size(Math.max(z.least, z.w - (z.small ? 2 : 8)));
+      R = this.rects(z, pos, 0);
+    }
+    return [z, near(-2)];
+  },
+  // The map drawn W wide: saved places where there are some, LabKeel's own order where there aren't.
+  // `small`: the phone's. `fixed`: use these places, whatever's saved. `touch`: two machines don't fit side by side.
+  layout(cfg, model, W, { fixed, small } = {}) {
+    const size = most => (small ? this.narrow(cfg, W, most) : this.sizes(cfg, W, most));
+    let z = size();
+    const nodes = this.shown(cfg, model),
+      saved = fixed || (small ? cfg.small : cfg.wide),
       ids = [...cfg.extras, ...nodes.map(n => n.id)],
       out = model.clusters.some(c => c.ids.length);
-    let pos = {};
+    let pos = {},
+      touch = false;
     for (const id of ids) if (saved[id]) pos[id] = saved[id];
     let mine = Object.keys(pos).length > 0;
     if (mine) {
       for (const id of ids) if (!pos[id]) pos[id] = this.place(z, pos, id, model);
-      // on a narrower screen than it was arranged on, two machines side by side may no longer fit
-      let R = this.rects(z, pos, 0);
-      const touching = () => ids.some((a, i) => ids.slice(i + 1).some(b => this.clash(R[a], R[b], -2)));
-      while (touching() && z.w > 150 && !z.nar) {
-        z.w -= 8;
-        z.two = false;
-        R = this.rects(z, pos, 0);
-      }
-      if (touching()) {
-        mine = false;
-        z.w = this.sizes(cfg, W).w;
+      // a bigger card size, or less width, and two machines side by side may no longer fit
+      [z, touch] = this.trim(size, pos, ids);
+      if (touch && !fixed) {
+        mine = touch = false;
+        z = size();
       }
     }
-    if (!mine) pos = this.order(z, nodes, model.clusters, cfg.extras);
-    const top = out && cfg.areas !== "off" ? 54 : 8,
+    if (!mine) {
+      pos = (small && this.shrink(cfg, model, size, ids)) || this.order(z, nodes, model.clusters, cfg.extras);
+      if (small) [z] = this.trim(size, pos, ids);
+    }
+    const top = out && cfg.areas !== "off" ? z.top : 8,
       R = this.rects(z, pos, top),
       boxes = cfg.areas === "off" ? [] : this.boxes(z, R, model.clusters, ids);
     const h = Math.max(60, ...Object.values(R).map(r => r.y + r.h), ...boxes.filter(b => !b.mixed).map(b => b.y + b.h));
-    return { z, nodes, ids, pos, R, boxes, top, h: h + 6, mine };
+    return { z, nodes, ids, pos, R, boxes, top, h: h + 6, mine, touch };
+  },
+
+  /* ---------- on a phone: the computer's map, smaller ---------- */
+  // Everything where it is on the computer, closed up to fit. Nothing if that can't be done truthfully, because an
+  // outline would go round a machine that isn't in it: then LabKeel's own order is used.
+  shrink(cfg, model, size, ids) {
+    const whole = this.layout(cfg, model, MAP_WIDE),
+      mixed = boxes => boxes.filter(b => b.mixed).length;
+    for (const even of [false, true]) {
+      const pos = this.closeUp(whole, size().cols, even),
+        [z, touch] = this.trim(size, pos, ids);
+      if (touch) continue;
+      if (cfg.areas === "off" || mixed(this.boxes(z, this.rects(z, pos, 0), model.clusters, ids)) <= mixed(whole.boxes))
+        return pos;
+    }
+    return null;
+  },
+  // `even`: every row a whole row apart, rather than keeping ones that are only part of a row apart
+  closeUp(L, cols, even) {
+    const X = id => L.R[id].cx,
+      rows = [];
+    for (const id of L.ids.slice().sort((a, b) => L.pos[a][1] - L.pos[b][1])) {
+      const y = L.pos[id][1];
+      if (rows.length && y - rows.at(-1).y < 0.3) rows.at(-1).ids.push(id);
+      else rows.push({ y, ids: [id] });
+    }
+    const all = L.ids.map(X),
+      lo = Math.min(...all),
+      span = Math.max(...all) - lo,
+      most = Math.max(2, ...rows.map(r => Math.min(cols, r.ids.length))),
+      cell = 1 / most,
+      pos = {};
+    let y = 0;
+    rows.forEach((r, i) => {
+      if (i) {
+        const gap = r.y - rows[i - 1].y,
+          drawings = [r, rows[i - 1]].every(x => x.ids.every(id => MAP_EXTRAS[id])); // they're not as tall
+        y += drawings ? 0.6 : even || gap > 0.75 ? 1 : gap;
+      }
+      r.ids.sort((a, b) => X(a) - X(b));
+      const n = r.ids.length;
+      if (n > cols) {
+        // too many to go side by side: on to another row
+        const lines = Math.ceil(n / cols),
+          each = Math.ceil(n / lines);
+        r.ids.forEach((id, k) => {
+          const line = Math.floor(k / each),
+            on = Math.min(each, n - line * each);
+          pos[id] = [((k % each) + 0.5 + (each - on) / 2) / each, y + line];
+        });
+        y += lines - 1;
+        return;
+      }
+      const at = r.ids.map(id => (span ? cell / 2 + ((X(id) - lo) / span) * (1 - cell) : 0.5));
+      for (let k = 1; k < n; k++) at[k] = Math.max(at[k], at[k - 1] + cell);
+      for (let k = n - 1; k >= 0; k--) at[k] = Math.min(at[k], 1 - cell / 2 - (n - 1 - k) * cell);
+      r.ids.forEach((id, k) => (pos[id] = [at[k], y]));
+    });
+    return pos;
+  },
+
+  /* ---------- fitting it in the room there is ---------- */
+  bounds(L) {
+    const all = [...Object.values(L.R), ...L.boxes.filter(b => !b.mixed)],
+      x = Math.min(...all.map(r => r.x)) - 2,
+      y = Math.min(...all.map(r => r.y)) - 2;
+    return { x, y, w: Math.max(...all.map(r => r.x + r.w)) + 2 - x, h: L.h - y };
+  },
+  // For the Servers page. The same drawing as the preview in Settings, without the empty space round it, as big as fits.
+  // If it would get too small to read, the gaps between machines close up first, then it's drawn as on a phone.
+  // `tall`: the height left on the screen. Anything that fits at full size isn't blown up past the bottom of it.
+  fit(cfg, model, room, tall) {
+    const wide = room >= MAP_NARROW && this.squeeze(cfg, model, room),
+      W = room <= 430 ? Math.min(MAP_SMALL, room / MAP_LEAST) : Math.max(MAP_SMALL, Math.min(620, room / 1.15)),
+      L = wide || this.layout(cfg, model, W, { small: true }),
+      b = this.bounds(L),
+      scale = Math.min(wide ? Math.max(1, Math.min(MAP_MOST, tall / b.h)) : 1.15, room / b.w);
+    return { L, scale, dx: (room - b.w * scale) / 2 - b.x * scale, dy: -b.y * scale, h: b.h * scale };
+  },
+  squeeze(cfg, model, room) {
+    const whole = this.layout(cfg, model, MAP_WIDE),
+      mixed = L => L.boxes.filter(b => b.mixed).length,
+      fits = L => !L.touch && mixed(L) <= mixed(whole) && room / this.bounds(L).w >= MAP_LEAST;
+    for (let W = MAP_WIDE; W >= 660; W -= 40) {
+      const L = W === MAP_WIDE ? whole : this.layout(cfg, model, W, { fixed: whole.pos });
+      if (fits(L)) return L;
+    }
+    // nobody has arranged it, so LabKeel can put fewer side by side
+    if (!whole.mine)
+      for (let W = MAP_WIDE - 40; W >= 660; W -= 40) {
+        const L = this.layout(cfg, model, W);
+        if (fits(L)) return L;
+      }
+    return null;
   },
 
   /* ---------- drawing it ---------- */
@@ -430,7 +594,11 @@ const ServerMap = {
       if (id === "this") return R.router ? "router" : R.internet ? "internet" : null;
       return MAP_EXTRAS[id] ? "this" : hub;
     };
-    const f = v => v.toFixed(1);
+    const f = v => v.toFixed(1),
+      cls = id => {
+        const n = node[id];
+        return !n || n.own || n.state === "waiting" ? "" : n.off ? "bad" : "good";
+      };
     return Object.keys(R)
       .map(id => [id, to(id)])
       .filter(([, t]) => t && R[t])
@@ -453,9 +621,7 @@ const ServerMap = {
             c = (y1 + y2) / 2;
           d = `M${f(a.cx)} ${f(y1)}C${f(a.cx)} ${f(c)} ${f(b.cx)} ${f(c)} ${f(b.cx)} ${f(y2)}`;
         }
-        const n = node[id],
-          cls = !n || n.own || n.state === "waiting" ? "" : n.off ? "bad" : "good";
-        return `<path class="${cls}" d="${d}"/>`;
+        return `<path class="${cls(id)}" d="${d}"/>`;
       })
       .join("");
   },
@@ -473,37 +639,36 @@ const ServerMap = {
       .filter(b => !b.mixed)
       .map(b => {
         const c = b.c,
-          note = L.z.nar
-            ? ""
-            : c.kind === "group"
-              ? "Group"
+          note =
+            c.kind === "group" || L.z.small
+              ? ""
               : c.quorum
                 ? `${c.quorum.up} of ${c.quorum.managers} manager${c.quorum.managers === 1 ? "" : "s"} up`
                 : "";
-        const inside = `<b>${esc(c.name)}</b>${c.status === "attention" || c.status === "down" ? tri(c.status === "down" ? "bad" : "warn", c.status === "down" ? "Not working" : "Needs attention", 16) : ""}${note ? `<span>${note}</span>` : ""}`;
-        return `<div class="map-label${b.right ? " right" : ""}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px">${edit ? `<span class="map-name">${inside}</span>` : `<a class="map-name" href="#cluster:${esc(c.id)}">${inside}</a>`}</div>`;
+        const inside = `<b>${esc(c.name)}</b>${c.status === "attention" || c.status === "down" ? tri(c.status === "down" ? "bad" : "warn", c.status === "down" ? "Not working" : "Needs attention", L.z.small ? 14 : 16) : ""}${note ? `<span>${note}</span>` : ""}`;
+        const name = `class="map-name" style="max-width:${Math.round(b.name)}px"`;
+        return `<div class="map-label${b.right ? " right" : ""}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px">${edit ? `<span ${name}>${inside}</span>` : `<a ${name} href="#cluster:${esc(c.id)}">${inside}</a>`}</div>`;
       })
       .join("");
   },
+  dial(f, n) {
+    const [label, short, text, num] = MAP_FIGURES[f],
+      v = Math.max(0, Math.min(100, num(n) || 0));
+    return `<span class="map-dial"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/>${v ? `<circle class="on${this.hot(v)}" cx="20" cy="20" r="17" stroke-dasharray="${(v * 1.068).toFixed(1)} 200" transform="rotate(-90 20 20)"/>` : ""}</svg><b>${text(n)}</b><i aria-label="${label}">${short}</i></span>`;
+  },
+  hot: v => (v >= 85 ? " hot" : ""),
   figures(cfg, L, n) {
-    const z = L.z,
-      hot = v => (v >= 85 ? " hot" : "");
+    const z = L.z;
     if (!cfg.figures.length || n.nodeOnly) return "";
     if (cfg.style === "bars")
       return `<span class="map-bars${z.w < 180 ? " tight" : ""}">${cfg.figures
         .map(f => {
           const [label, , text, num] = MAP_FIGURES[f],
             v = num?.(n);
-          return `<span${num ? "" : ' class="plain"'}><i>${label}</i>${num ? `<span class="bar"><i class="${hot(v)}" style="width:${Math.max(0, Math.min(100, v || 0))}%"></i></span>` : ""}<b>${text(n)}</b></span>`;
+          return `<span${num ? "" : ' class="plain"'}><i>${label}</i>${num ? `<span class="bar"><i class="${this.hot(v)}" style="width:${Math.max(0, Math.min(100, v || 0))}%"></i></span>` : ""}<b>${text(n)}</b></span>`;
         })
         .join("")}</span>`;
-    const dials = z.dialled
-      .map(f => {
-        const [label, short, text, num] = MAP_FIGURES[f],
-          v = Math.max(0, Math.min(100, num(n) || 0));
-        return `<span class="map-dial"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/>${v ? `<circle class="on${hot(v)}" cx="20" cy="20" r="17" stroke-dasharray="${(v * 1.068).toFixed(1)} 200" transform="rotate(-90 20 20)"/>` : ""}</svg><b>${text(n)}</b><i aria-label="${label}">${short}</i></span>`;
-      })
-      .join("");
+    const dials = z.dialled.map(f => this.dial(f, n)).join("");
     const plain = z.plain.map(f => `<span><i>${MAP_FIGURES[f][0]}</i><b>${MAP_FIGURES[f][2](n)}</b></span>`).join("");
     return `${dials ? `<span class="map-dials">${dials}</span>` : ""}${plain ? `<span class="map-figs${z.two ? " two" : ""}">${plain}</span>` : ""}`;
   },
@@ -511,33 +676,42 @@ const ServerMap = {
     const r = L.R[id],
       n = L.nodes.find(x => x.id === id),
       at = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`,
+      small = L.z.small,
+      symbol = d => (small && r.w < 116 ? "" : mapSvg(d, small ? 16 : 18)), // the name needs the room
       how = edit ? ". Drag it, or use the arrow keys, to move it" : "";
     if (!n) {
       const [name, d] = MAP_EXTRAS[id];
-      return `<${edit ? "button type=button" : "div"} class="map-node extra" data-node="${id}" style="${at}"${edit ? ` aria-label="${name}${how}"` : ""}><span class="map-head">${mapSvg(d)}<b>${name}</b></span>${L.z.tiny ? "" : `<span class="map-note">Not checked by LabKeel</span>`}</${edit ? "button" : "div"}>`;
+      return `<${edit ? "button type=button" : "div"} class="map-node extra" data-node="${id}" style="${at}"${edit ? ` aria-label="${name}${how}"` : ""}><span class="map-head">${symbol(d)}<b>${name}</b></span>${L.z.tiny || small ? "" : `<span class="map-note">Not checked by LabKeel</span>`}</${edit ? "button" : "div"}>`;
     }
     const tags = L.boxes
       .filter(b => b.mixed && b.c.ids.includes(id))
       .map(b => `<i class="map-tag" style="--c:var(--map-${this.colour(cfg, b.c)})" title="In ${esc(b.c.name)}"></i>`)
       .join("");
-    const mark = n.level ? tri(n.level, n.why, 17) : `<span class="dot ${n.state === "waiting" ? "" : "good"}"></span>`,
+    const mark = n.level
+        ? tri(n.level, n.why, small ? 15 : 17)
+        : `<span class="dot ${n.state === "waiting" ? "" : "good"}"></span>`,
       quiet = n.off || n.state === "waiting" || n.nodeOnly,
-      note =
-        quiet && !L.z.tiny ? `<span class="map-note">${esc(n.why || "In the Swarm, no LabKeel agent")}</span>` : "";
-    return `<button type="button" class="map-node ${n.level}" data-node="${esc(id)}" style="${at}" aria-label="${esc(n.name)}: ${esc(n.why || "working")}${how}"><span class="map-head">${mapSvg(MAP_SYMBOLS[this.symbol(cfg, n)][1])}<b>${esc(n.name)}</b>${tags}<span class="map-state">${mark}</span></span>${note || this.figures(cfg, L, n)}</button>`;
+      why = !small
+        ? esc(n.why || "In the Swarm, no LabKeel agent")
+        : n.off
+          ? `<b>Offline</b>${esc(n.since.replace(/( \d{4})?,.*/, ""))}`
+          : esc(n.why || "Swarm only"),
+      note = quiet && !L.z.tiny ? `<span class="map-note">${why}</span>` : "";
+    return `<button type="button" class="map-node ${n.level}" data-node="${esc(id)}" style="${at}" aria-label="${esc(n.name)}: ${esc(n.why || "working")}${how}"><span class="map-head">${symbol(MAP_SYMBOLS[this.symbol(cfg, n)][1])}<b>${esc(n.name)}</b>${tags}<span class="map-state">${mark}</span></span>${note || this.figures(cfg, L, n)}</button>`;
   },
-  // Draws into `el`, `W` pixels wide. Only touches the page when something changed, and keeps the keyboard's place.
-  draw(el, cfg, model, W, edit) {
-    const L = this.layout(cfg, model, W);
-    const html = `<div class="map-areas">${this.areas(cfg, L)}</div><svg class="map-lines" aria-hidden="true">${this.links(cfg, L)}</svg><div class="map-labels">${this.labels(cfg, L, edit)}</div>${L.ids.map(id => this.card(cfg, L, id, edit)).join("")}`;
-    el.style.height = `${L.h + (edit ? 70 : 0)}px`;
+  // Draws a layout into `el`, scaled and moved into place. Only touches the page when something changed, and keeps the
+  // keyboard's place.
+  draw(el, cfg, { L, scale, dx, dy, h }, edit) {
+    const at = `width:${L.z.W}px;height:${L.h.toFixed(1)}px;transform:translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) scale(${scale.toFixed(4)})`,
+      html = `<div class="map-in${L.z.small ? " small" : ""}" style="${at}"><div class="map-areas">${this.areas(cfg, L)}</div><svg class="map-lines" aria-hidden="true">${this.links(cfg, L)}</svg><div class="map-labels">${this.labels(cfg, L, edit)}</div>${L.ids.map(id => this.card(cfg, L, id, edit)).join("")}</div>`;
+    el.style.height = `${Math.ceil(h)}px`;
     if (el._html !== html) {
-      const at = el.contains(document.activeElement) ? document.activeElement.dataset.node : null;
+      const had = el.contains(document.activeElement) ? document.activeElement.dataset.node : null;
       el.innerHTML = html;
       el._html = html;
-      if (at) [...el.querySelectorAll("[data-node]")].find(x => x.dataset.node === at)?.focus({ preventScroll: true });
+      if (had)
+        [...el.querySelectorAll("[data-node]")].find(x => x.dataset.node === had)?.focus({ preventScroll: true });
     }
-    return L;
   },
 
   /* ---------- the Servers page ---------- */
@@ -553,7 +727,9 @@ const ServerMap = {
     const el = $("#map"),
       W = el.clientWidth;
     if (!W) return;
-    const L = this.draw(el, S.map, model, W, false);
+    const view = this.fit(S.map, model, W, innerHeight - el.getBoundingClientRect().top - scrollY - 70),
+      L = view.L;
+    this.draw(el, S.map, view, false);
     this.banner(model);
     // clusters without an outline on the map are still one tap away
     const drawn = new Set(L.boxes.filter(b => !b.mixed).map(b => b.c.id)),
@@ -571,8 +747,8 @@ const ServerMap = {
   banner(model) {
     const out = [],
       off = model.nodes.filter(n => n.off),
-      row = (cls, title, text, button = "") =>
-        `<div class="sp-ban ${cls}">${tri(cls, "", 24)}<div><b>${title}</b>${text ? `<p>${text}</p>` : ""}</div>${button}</div>`;
+      row = (cls, title, text, button = "", brief = false) =>
+        `<div class="sp-ban ${cls}${brief ? " brief" : ""}">${tri(cls, "", 24)}<div><b>${title}</b>${text ? `<p>${text}</p>` : ""}</div>${button}</div>`;
     // a Swarm that's only in trouble because of these machines: said with them, rather than twice
     const names = new Set(off.map(n => n.name.toLowerCase())),
       same = c =>
@@ -585,7 +761,7 @@ const ServerMap = {
       out.push(
         row(
           "bad",
-          `${esc(n.name)} isn't reporting`,
+          `${esc(n.name)} is offline`,
           [
             n.last_seen ? `Last heard from ${ago(n.last_seen)}.` : "",
             rest && i === off.length - 1 ? `${esc(swarm.name)}: ${esc(rest)}` : "",
@@ -593,6 +769,7 @@ const ServerMap = {
             .filter(Boolean)
             .join(" "),
           `<button class="btn" type="button" data-map-open="${esc(n.id)}">Get it back</button>`,
+          true, // on a phone, the rest is in its panel
         ),
       ),
     );
@@ -672,7 +849,8 @@ const ServerMap = {
     const model = this.model(),
       n = model?.nodes.find(x => x.id === id);
     if (!n) return;
-    const line = (k, v) => `<div class="li"><span class="grow">${k}</span><span class="end">${v}</span></div>`,
+    const line = (k, v, cls = "") =>
+        `<div class="li${cls}"><span class="grow">${k}</span><span class="end">${v}</span></div>`,
       cmd = c => `<pre class="code-box">${esc(c)}</pre>`;
     const figs =
       n.off || n.nodeOnly || n.state === "waiting"
@@ -685,7 +863,7 @@ const ServerMap = {
             ["Power", n.power == null ? "Not measured" : `${Math.round(n.power)} W`],
             ["Up for", n.uptime ? fmtDur(n.uptime) : "–"],
           ]
-            .map(([k, v]) => line(k, v))
+            .map(([k, v], i) => line(k, v, i < 3 ? " as-dial" : ""))
             .join("");
     const clusters = model.clusters
       .filter(c => c.ids.includes(id))
@@ -696,6 +874,8 @@ const ServerMap = {
         ),
       )
       .join("");
+    const swarm = S.clusters?.clusters?.find(c => c.kind === "swarm" && c.note && c.status !== "healthy"),
+      note = n.in.includes(swarm?.id) ? `<p class="muted">${esc(swarm.name)}: ${esc(swarm.note)}</p>` : "";
     const steps = !n.off
       ? ""
       : `<h3>Get ${esc(n.name)} back</h3><ol class="map-steps"><li><b>Is it switched on?</b> Check its power and its network cable or Wi-Fi.</li>${
@@ -720,8 +900,10 @@ const ServerMap = {
       n.name,
       `<span class="tc-${n.level || (n.state === "waiting" ? "off" : "good")}">${esc(n.why || "Working")}</span>${sub.length ? ` · ${sub.join(" · ")}` : ""}`,
       actions,
-      `<div class="map-panel">${steps}${figs ? `<div class="list">${figs}</div>` : ""}${clusters ? `<h3>Part of</h3><div class="list">${clusters}</div>` : ""}</div>`,
+      `<div class="map-panel">${steps}${figs ? `<div class="map-dials" aria-hidden="true">${["cpu", "memory", "storage"].map(f => this.dial(f, n)).join("")}</div><div class="list">${figs}</div>` : ""}${clusters ? `<h3>Part of</h3><div class="list">${clusters}</div>${note}` : ""}</div>`,
     );
+    $("#drawer-logo").innerHTML = mapSvg(MAP_SYMBOLS[this.symbol(S.map || MAP_USUAL, n)][1], 24);
+    $("#drawer").classList.add("sheet"); // on a phone it comes up from the bottom, with the map still in view
   },
 };
 
@@ -815,20 +997,22 @@ const MapSettings = {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.save(), 600);
   },
-  width() {
-    const room = $("#ms-frame").clientWidth - 2;
-    return this.phone ? Math.min(358, room) : Math.max(640, room);
-  },
   refresh() {
     if (!this.draft || this.drag || $("#ms-frame").closest("[hidden]")) return;
     const model = ServerMap.model();
     if (model) this.preview(model);
   },
+  // what the Servers page shows, with the empty space round it to move things into
   preview(model) {
-    const W = this.width();
-    if (W < 100) return;
-    $("#ms-preview").style.width = `${W}px`;
-    this.L = ServerMap.draw($("#ms-preview"), this.draft, model, W, true);
+    const room = $("#ms-frame").clientWidth - 2;
+    if (room < 100) return;
+    const L = ServerMap.layout(this.draft, model, this.phone ? MAP_SMALL : MAP_WIDE, { small: this.phone }),
+      scale = this.phone ? Math.min(1, room / MAP_SMALL) : Math.max(0.55, Math.min(1, room / MAP_WIDE)),
+      el = $("#ms-preview");
+    el.style.width = `${Math.floor(L.z.W * scale)}px`;
+    ServerMap.draw(el, this.draft, { L, scale, dx: 0, dy: 0, h: (L.h + 70) * scale }, true);
+    this.L = L;
+    this.scale = scale;
   },
   chips(name, list, on, multi) {
     return `<div class="ms-chips" role="${multi ? "group" : "radiogroup"}">${list
@@ -848,6 +1032,8 @@ const MapSettings = {
     $$("#ms-device button").forEach(b =>
       b.setAttribute("aria-pressed", String((b.dataset.v === "phone") === this.phone)),
     );
+    $("#ms-tidy").textContent = this.phone ? "Match the computer's map" : "Tidy up the arrangement";
+    $("#ms-tidy").disabled = !Object.keys(d[this.phone ? "small" : "wide"]).length;
     $("#ms-looks").innerHTML = Object.entries(MAP_LOOKS)
       .map(
         ([k, [name, note, , p]]) =>
@@ -964,17 +1150,17 @@ const MapSettings = {
       flip = (list, x) => (list.includes(x) ? list.filter(y => y !== x) : [...list, x]);
     if (what === "look") {
       const next = MAP_LOOKS[v][2],
-        moved = Object.keys({ ...d.wide, ...d.phone }).length,
+        moved = Object.keys({ ...d.wide, ...d.small }).length,
         same = next.extras.join() === d.extras.join();
       if (!same && moved) toast("This look shows different things, so the machines went back in LabKeel's order");
-      return this.set({ look: v, ...this.copy(next), ...(same ? {} : { wide: {}, phone: {} }) }, false);
+      return this.set({ look: v, ...this.copy(next), ...(same ? {} : { wide: {}, small: {} }) }, false);
     }
     if (what === "figures")
       return this.set({ figures: Object.keys(MAP_FIGURES).filter(f => flip(d.figures, v).includes(f)) });
     if (what === "extras") {
       const extras = Object.keys(MAP_EXTRAS).filter(x => flip(d.extras, v).includes(x));
       delete d.wide[v];
-      delete d.phone[v];
+      delete d.small[v];
       return this.set({ extras });
     }
     if (["style", "size", "lines", "areas"].includes(what)) return this.set({ [what]: v });
@@ -1018,12 +1204,19 @@ const MapSettings = {
   },
 
   /* moving things: by dragging, or with the arrow keys */
-  key() {
-    return this.phone ? "phone" : "wide";
-  },
+  // With a finger, a machine is picked up by holding it for a moment, so the page still scrolls
   begin(e, id) {
-    const r = this.L.R[id];
-    this.drag = { id, x: e.clientX, y: e.clientY, cx: r.cx, cy: r.cy, was: this.L.pos, on: false };
+    const r = this.L.R[id],
+      touch = e.pointerType === "touch";
+    this.drag = { id, x: e.clientX, y: e.clientY, cx: r.cx, cy: r.cy, was: this.L.pos, on: false, touch, held: !touch };
+    if (touch) this.holding = setTimeout(() => this.hold(), 300);
+  },
+  hold() {
+    this.drag.held = true;
+    navigator.vibrate?.(15);
+    $$("#ms-preview [data-node]")
+      .find(x => x.dataset.node === this.drag.id)
+      ?.classList.add("moving");
   },
   to(x, y) {
     const { z, top } = this.L;
@@ -1036,9 +1229,10 @@ const MapSettings = {
   follow(e) {
     const g = this.drag;
     if (!g) return;
-    const dx = e.clientX - g.x,
-      dy = e.clientY - g.y;
-    if (!g.on && Math.hypot(dx, dy) < 5) return;
+    if (!g.on && Math.hypot(e.clientX - g.x, e.clientY - g.y) < (g.held ? 5 : 8)) return;
+    if (!g.held) return this.letGo(); // moved before it was picked up: that's a scroll
+    const dx = (e.clientX - g.x) / this.scale,
+      dy = (e.clientY - g.y) / this.scale;
     g.on = true;
     const L = this.L,
       el = $("#ms-preview"),
@@ -1047,23 +1241,32 @@ const MapSettings = {
     L.pos = { ...g.was, [g.id]: g.at };
     L.R = ServerMap.rects(L.z, L.pos, L.top);
     if (this.draft.areas !== "off") L.boxes = ServerMap.boxes(L.z, L.R, ServerMap.model().clusters, L.ids);
-    $(".map-areas", el).innerHTML = ServerMap.areas(this.draft, L);
-    $(".map-lines", el).innerHTML = ServerMap.links(this.draft, L);
-    $(".map-labels", el).innerHTML = ServerMap.labels(this.draft, L, true);
-    el._html = null;
+    this.redraw(el, L);
     if (card) {
       card.classList.add("moving");
       card.style.left = `${L.R[g.id].x}px`;
       card.style.top = `${L.R[g.id].y}px`;
     }
-    el.style.height = `${Math.max(el.offsetHeight, L.R[g.id].y + L.z.h + 60)}px`;
+    el.style.height = `${Math.max(el.offsetHeight, (L.R[g.id].y + L.z.h + 60) * this.scale)}px`;
+  },
+  redraw(el, L) {
+    $(".map-areas", el).innerHTML = ServerMap.areas(this.draft, L);
+    $(".map-lines", el).innerHTML = ServerMap.links(this.draft, L);
+    $(".map-labels", el).innerHTML = ServerMap.labels(this.draft, L, true);
+    el._html = null;
+  },
+  letGo() {
+    const g = this.drag;
+    clearTimeout(this.holding);
+    this.drag = null;
+    return g;
   },
   end(cancel) {
-    const g = this.drag;
-    this.drag = null;
+    const g = this.letGo();
     if (!g) return;
-    if (!g.on) return this.pick(g.id);
-    if (!cancel) this.drop(g.id, g.at, g.was);
+    if (!g.on && !cancel && !(g.touch && g.held)) return this.pick(g.id); // (held, then put down again: nothing)
+    if (g.on && !cancel) this.drop(g.id, g.at, g.was);
+    $("#ms-preview")._html = null; // put everything back as it's drawn
     this.render();
   },
   pick(id) {
@@ -1078,7 +1281,8 @@ const MapSettings = {
     const model = ServerMap.model(),
       { z, ids } = this.L,
       pos = { ...was, [id]: at },
-      R = ServerMap.rects(z, pos, 0),
+      // on a phone the cards get narrower to make room
+      R = ServerMap.rects(z.small ? ServerMap.narrow(this.draft, z.W, z.least) : z, pos, 0),
       name = x => MAP_EXTRAS[x]?.[0] || model.nodes.find(n => n.id === x)?.name || x;
     const before = ServerMap.boxes(z, ServerMap.rects(z, was, 0), model.clusters, ids),
       r = R[id],
@@ -1089,7 +1293,7 @@ const MapSettings = {
       );
       if (into) return this.join(n, into.c);
     }
-    if (ids.some(o => o !== id && ServerMap.clash(R[o], r, -4)))
+    if (ids.some(o => o !== id && ServerMap.clash(R[o], r, z.small ? 2 : -4)))
       return toast("There's already something there, so it went back");
     if (this.draft.areas !== "off") {
       const b = ServerMap.boxes(z, R, model.clusters, ids).find(
@@ -1097,7 +1301,7 @@ const MapSettings = {
       );
       if (b) return toast(`That would put another machine inside ${b.c.name}, so ${name(id)} went back`);
     }
-    this.draft[this.key()] = Object.fromEntries(ids.map(x => [x, pos[x]]));
+    this.draft[z.small ? "small" : "wide"] = Object.fromEntries(ids.map(x => [x, pos[x]]));
     this.touched();
   },
   // dropped inside a cluster it isn't in: ask, because that's a change to the cluster rather than to the map
@@ -1151,7 +1355,7 @@ $("#ms-device").addEventListener("click", e => {
   MapSettings.render();
 });
 $("#ms-reset").addEventListener("click", () => MapSettings.set(MapSettings.copy(MAP_USUAL), false));
-$("#ms-tidy").addEventListener("click", () => MapSettings.set({ [MapSettings.key()]: {} }, false));
+$("#ms-tidy").addEventListener("click", () => MapSettings.set({ [MapSettings.phone ? "small" : "wide"]: {} }, false));
 new ResizeObserver(() => MapSettings.refresh()).observe($("#ms-frame"));
 {
   const el = $("#ms-preview"),
@@ -1165,6 +1369,9 @@ new ResizeObserver(() => MapSettings.refresh()).observe($("#ms-frame"));
   el.addEventListener("pointermove", e => MapSettings.follow(e));
   el.addEventListener("pointerup", () => MapSettings.end());
   el.addEventListener("pointercancel", () => MapSettings.end(true));
+  // while a machine is held by touch, the page doesn't scroll and the phone's own menu stays away
+  el.addEventListener("touchmove", e => MapSettings.drag?.held && e.preventDefault(), { passive: false });
+  el.addEventListener("contextmenu", e => MapSettings.drag?.touch && e.preventDefault());
   el.addEventListener("keydown", e => {
     const id = node(e),
       by = { ArrowLeft: [-0.05, 0], ArrowRight: [0.05, 0], ArrowUp: [0, -0.25], ArrowDown: [0, 0.25] }[e.key];

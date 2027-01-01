@@ -235,4 +235,9 @@ async def api_on(sid: str, rest: str, request: Request):
         return _error(502, f"{s.get('name')} gave an answer that couldn't be read.")
     if status == 200 and route[1] in ("/api/apps/preview", "/api/apps/{slug}/files"):
         out = sys.modules["apps"].files_as_written(out, json.loads(data))
-    return JSONResponse(finish(path, out, can) if status == 200 else out, status_code=status)
+    if status == 200:
+        out = finish(path, out, can)
+        if path == "/api/attention" and isinstance(out, dict) and isinstance(out.get("items"), list):
+            more = out.get("more")  # what this person has dismissed is kept here, not on that machine
+            out = sys.modules["notices"].arrange(request, sid, out["items"], more if type(more) is int and more > 0 else 0)
+    return JSONResponse(out, status_code=status)

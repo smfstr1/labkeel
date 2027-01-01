@@ -1,4 +1,4 @@
-// LabKeel dashboard — fileview.js (16 of 22; index.html loads them in order).
+// LabKeel dashboard — fileview.js (16 of 23; index.html loads them in order).
 // How the Files page looks and is worked: each file's tile and thumbnail, list or pictures, the menu on every
 // file, the preview beside the list, the full-screen photo viewer, pinned folders, and Undo after deleting.
 "use strict";

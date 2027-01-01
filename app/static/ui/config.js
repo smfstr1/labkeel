@@ -1,4 +1,4 @@
-// LabKeel dashboard — config.js (21 of 22; index.html loads them in order).
+// LabKeel dashboard — config.js (22 of 23; index.html loads them in order).
 // Settings → Advanced: LabKeel's own docker-compose.yml, config.json and each app's compose file. A
 // compose file can be shown as a form or as text; the form edits the same text, a line at a time. Saving shows
 // what will change, is checked by the server first, and asks for the password again.

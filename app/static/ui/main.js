@@ -1,4 +1,4 @@
-// LabKeel dashboard — main.js (22 of 22; index.html loads them in order).
+// LabKeel dashboard — main.js (23 of 23; index.html loads them in order).
 // Start-up: load what the first page needs, then keep everything fresh on timers. Loaded last.
 "use strict";
 
@@ -59,6 +59,7 @@ applyTheme();
   poll(() => AppSrv.refresh(), 30000);
   if (S.meta?.user?.role === "admin" || (S.meta && !S.meta.auth)) {
     poll(() => SelfUpdate.load(), 600000);
+    poll(() => Major.load(), 30000);
     poll(() => AppCount.load(), 15000);
   }
 })();

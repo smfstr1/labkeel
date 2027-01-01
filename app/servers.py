@@ -457,7 +457,7 @@ def for_agents():
     """The settings here that agents follow too, sent with the answer to each report: how often to look for newer
     container images, and when a drive counts as hot or worn. Nothing that changes a machine."""
     s = U().load_settings()
-    return {"updates": s["updates"], "drivecare": {k: s["drivecare"][k] for k in ("nvme_hot", "hdd_hot", "wear_warn", "wear_bad")}}
+    return {"updates": {k: s["updates"][k] for k in ("enabled", "hours")}, "drivecare": {k: s["drivecare"][k] for k in ("nvme_hot", "hdd_hot", "wear_warn", "wear_bad")}}
 
 
 def _clean_events(ev):

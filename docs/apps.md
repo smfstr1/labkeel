@@ -235,7 +235,7 @@ Press an app at the top of the Apps page to see its address, where its data and 
 
 - **Open** goes to its web page.
 - **Update**, when the Containers page has found a newer image for it, opens the container's update panel.
-- **About version 4** (or whichever it is), when a new major version is out: its release notes, and how to move to it.
+- **About version 4** (or whichever it is), when a new major version is out: its release notes, and how to move to it. **Update to 4** does it for you ([updates.md](updates.md#moving-to-one)).
 - **Logs** opens its container's log.
 - **Install a second copy**, for apps that can be there twice.
 - **Remove**, for apps added on this page.

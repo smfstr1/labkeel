@@ -107,7 +107,12 @@ def _m3_major_versions(con):
     """)
 
 
-MIGRATIONS = [_m1_events, _m2_image_checks, _m3_major_versions]   # never reorder or edit a released step: add a new one
+def _m4_major_from(con):
+    """The major version an image is on now, for a tag that doesn't say (see updates.find_major)."""
+    _run(con, "ALTER TABLE image_checks ADD COLUMN major_from INTEGER;")
+
+
+MIGRATIONS = [_m1_events, _m2_image_checks, _m3_major_versions, _m4_major_from]   # never reorder or edit a released step: add a new one
 
 
 def _migrate(con):

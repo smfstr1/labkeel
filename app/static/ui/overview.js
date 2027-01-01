@@ -1,4 +1,4 @@
-// LabKeel dashboard — overview.js (3 of 22; index.html loads them in order).
+// LabKeel dashboard — overview.js (3 of 23; index.html loads them in order).
 // The Overview page: the live tiles, sparklines, attention list, busiest programs, GPUs, power, and the
 // history charts (drawn as SVG).
 "use strict";
@@ -295,36 +295,91 @@ async function loadAttention() {
   S.attn = await api("/api/attention");
   renderAttention();
 }
+// A notice's row: the whole row leads to where it can be dealt with, and the cross beside it dismisses it. One that
+// leads nowhere (another machine's settings aren't on these pages) is only text, with nothing to press.
+function attnRow(i, away) {
+  const text = `<span class="dot ${esc(i.level)}"></span>
+      <span class="attn-txt"><b>${esc(i.title)}</b>${i.detail ? `<span>${esc(i.detail)}</span>` : ""}</span>`,
+    leads = i.link && i.link !== "#overview";
+  return `<div class="attn-item${away ? " away" : ""}">${
+    leads
+      ? `<a class="attn-row" href="${esc(i.link)}">${text}<span class="go">${esc(i.action || "Open")} ›</span></a>`
+      : `<div class="attn-row">${text}</div>`
+  }${
+    away
+      ? `<button class="linkbtn attn-back" type="button" data-attn-back="${esc(i.id)}" aria-label="Put back: ${esc(i.title)}">Put back</button>`
+      : `<button class="attn-x" type="button" data-attn-x="${esc(i.id)}" title="Dismiss" aria-label="Dismiss: ${esc(i.title)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>`
+  }</div>`;
+}
 function renderAttention() {
   const el = $("#ov-attn"),
-    items = S.attn?.items || [];
-  if (!items.length || currentView !== "overview") {
+    items = S.attn?.items || [],
+    away = S.attn?.dismissed || [];
+  if (!away.length) S.attnAway = false;
+  if ((!items.length && !away.length) || currentView !== "overview") {
     el.innerHTML = "";
     el.className = "";
     return;
   }
   const worst = items.some(i => i.level === "bad") ? "bad" : items.some(i => i.level === "warn") ? "warn" : "info";
-  el.className = `attn ${worst}`;
+  el.className = `attn ${worst}${items.length || S.attnAway ? "" : " quiet"}`;
   const shown = S.attnAll ? items : items.slice(0, 4),
-    hidden = items.length - shown.length + (S.attn.more || 0);
-  el.innerHTML =
-    shown
-      .map(
-        i => `<a class="attn-row" href="${esc(i.link || "#overview")}"><span class="dot ${esc(i.level)}"></span>
-      <span class="attn-txt"><b>${esc(i.title)}</b>${i.detail ? `<span>${esc(i.detail)}</span>` : ""}</span><span class="go">${esc(i.action || "Open")} ›</span></a>`,
-      )
-      .join("") +
-    (hidden > 0 && !S.attnAll
-      ? `<div class="attn-more"><button class="linkbtn" type="button" id="attn-more">Show ${hidden} more</button></div>`
-      : S.attnAll && items.length > 4
-        ? `<div class="attn-more"><button class="linkbtn" type="button" id="attn-more">Show fewer</button></div>`
-        : "");
+    hidden = items.length - shown.length + (S.attn.more || 0),
+    links = [
+      hidden > 0 && !S.attnAll
+        ? `<button class="linkbtn" type="button" id="attn-more">Show ${hidden} more</button>`
+        : S.attnAll && items.length > 4
+          ? `<button class="linkbtn" type="button" id="attn-more">Show fewer</button>`
+          : "",
+      away.length
+        ? `<span>${away.length} dismissed <button class="linkbtn" type="button" id="attn-away" aria-expanded="${!!S.attnAway}">${S.attnAway ? "Hide" : "Show"}</button></span>`
+        : "",
+    ].join("");
+  // drawn again only when something changed, so a button isn't swapped for a new one while it's being pressed
+  const html =
+    shown.map(i => attnRow(i)).join("") +
+    (links ? `<div class="attn-more">${links}</div>` : "") +
+    (S.attnAway ? away.map(i => attnRow(i, true)).join("") : "");
+  if (el.attnHtml !== html || !el.firstChild) {
+    el.innerHTML = html;
+    el.attnHtml = html;
+  }
+}
+// Dismissing is for whoever is signed in, and it's kept by this LabKeel for another machine's notices too
+async function dismissNotice(id, back) {
+  const from = back ? S.attn.dismissed : S.attn.items,
+    i = from.find(x => x.id === id);
+  if (!i) return;
+  try {
+    await api(`/api/notices/${back ? "restore" : "dismiss"}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, on: ON, level: i.level }),
+      here: true,
+    });
+    await loadAttention();
+    if (!back)
+      toast("Dismissed. It'll show again if it gets worse or comes back.", "", {
+        label: "Undo",
+        run: () => dismissNotice(id, true),
+      });
+  } catch (e) {
+    if (e.message !== "Signed out") toast(`Couldn't ${back ? "put it back" : "dismiss it"}: ${e.message}`, "bad");
+  }
 }
 $("#ov-attn").addEventListener("click", e => {
-  if (e.target.id === "attn-more") {
-    S.attnAll = !S.attnAll;
-    renderAttention();
+  const b = e.target.closest("button");
+  if (e.target.closest('a[href="#overview:history"]')) {
+    e.preventDefault();
+    $(".hist").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
+  if (!b) return;
+  if (b.id === "attn-more") S.attnAll = !S.attnAll;
+  else if (b.id === "attn-away") S.attnAway = !S.attnAway;
+  else return dismissNotice(b.dataset.attnX || b.dataset.attnBack, !!b.dataset.attnBack);
+  const id = b.id;
+  renderAttention();
+  $(`#${id}`)?.focus(); // it was drawn again
 });
 
 /* ---------- clicking the CPU, memory or GPU card ---------- */
@@ -778,7 +833,11 @@ function renderPowerParts(p) {
             `<div class="pw-part" title="${esc(x.detail)}"><span>${esc(x.name)}</span><span class="bar"><i></i></span><b></b></div>`,
         )
         .join("") +
-      (parts.some(x => !x.measured) ? (ON ? "≈ is an estimate" : `<a href="#settings:server">≈ is an estimate. See what was found</a>`) : "");
+      (parts.some(x => !x.measured)
+        ? ON
+          ? "≈ is an estimate"
+          : `<a href="#settings:server">≈ is an estimate. See what was found</a>`
+        : "");
   }
   el.querySelectorAll(".pw-part").forEach((row, i) => {
     const x = parts[i];

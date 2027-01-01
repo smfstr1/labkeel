@@ -177,6 +177,8 @@ def api_update(cid: str, request: Request, body: dict = Body(default={})):
         raise HTTPException(409, "This container is fixed to one exact image, so there's nothing newer to update to.")
     sec = sys.modules["security"]
     sec.confirm_password(request, body.get("password"))
+    if (getattr(sys.modules.get("majorup"), "_jobs", {}).get(info["project"]) or {}).get("state") == "running":
+        raise HTTPException(409, "Its app is being moved to a new version. Wait for that to finish.")
     with _lock:
         cur = _jobs.get(c.name)
         if cur and cur["state"] == "running":

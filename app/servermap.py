@@ -26,7 +26,9 @@ SYMBOLS = ("server", "tower", "rack", "nas", "mini", "board", "pc", "laptop", "c
 COLOURS = ("blue", "teal", "purple", "pink", "grey")
 EXTRAS = ("internet", "router", "switch", "ups")
 DEFAULTS = {"look": "simple", "figures": ["cpu", "memory"], "style": "text", "size": "m", "lines": "curved",
-            "areas": "filled", "symbols": {}, "colours": {}, "hidden": [], "extras": [], "wide": {}, "phone": {}}
+            "areas": "filled", "symbols": {}, "colours": {}, "hidden": [], "extras": [], "wide": {}, "small": {}}
+# "wide" is the computer's arrangement, and "small" the phone's: empty until someone arranges it, and until then phones
+# follow the computer's. (Up to 0.5.24 phones had other layouts, kept in "phone", whose places mean nothing now.)
 
 # a machine: "this", an agent's id, or "node:<Docker's id>" for one that's only in the Swarm. A cluster: "swarm" or
 # a group's id.

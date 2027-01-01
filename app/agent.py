@@ -319,6 +319,8 @@ def follow(settings):
     mine = {k: settings[k] for k in ("updates", "drivecare") if isinstance(settings.get(k), dict)}
     if "drivecare" in mine:
         mine["drivecare"] = {k: v for k, v in mine["drivecare"].items() if k in storage.DRIVE_LIMITS}
+    if "updates" in mine:   # not moving apps to new major versions: only LabKeel's own machine does that (majorup.py)
+        mine["updates"] = {k: v for k, v in mine["updates"].items() if k in ("enabled", "hours")}
     cur = upkeep.load_settings()
     try:
         new = upkeep._clean(mine, cur)

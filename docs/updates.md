@@ -20,8 +20,38 @@ A container set to `v3` gets every version 3 update, but never version 4: the `v
 up to date and still have a new version waiting. LabKeel says **Version 4 is out** on the Apps page, the Containers page
 and in the container's panel, with a link to its release notes and the steps to move to it.
 
-LabKeel doesn't install these for you, because a major version often needs changes by hand first. They aren't counted in
-the menu's number of updates either.
+They aren't counted in the menu's number of updates.
+
+### Moving to one
+
+**Update to 4** in the container's panel does the whole thing, for an app started by Docker Compose on LabKeel's own
+machine. It asks for your password, then:
+
+1. works out which line of the compose file or `.env` to change, and checks with Docker Compose that nothing else would
+2. downloads the new version while the app keeps running
+3. stops the app and copies its data next to the original (`postgres.labkeel-before-v4-…`)
+4. starts the new version, and waits until everything in it has stayed up for a minute and passed its health checks
+5. if that fails, puts the data, the files and the old version back
+
+The copy stays until you press **Delete the copy** in the panel. If LabKeel or the machine stops part way, the app is put
+back when LabKeel starts again.
+
+### By itself
+
+Turn on **Settings → Containers → Move apps to new major versions** and choose a time. LabKeel then moves apps at that
+time without being asked, but only where it knows what the new version needs. Today that's **Immich 3 to 4**: the new
+version, and a newer database image if yours has a VectorChord older than 0.4.
+
+For any other app LabKeel can't know what the new version changes, so it asks. A dialog opens in LabKeel, and an alert is
+sent if **A container has an update** is on in Settings → Alerts. You can go ahead, leave it for later, or skip that
+version. It also asks when:
+
+- the tag names one exact version (`v3.4.3`), as that may be on purpose
+- some of the app's data can't be copied first: folders over 20 GB, ones another app uses too, and whole drives
+
+It won't start without room for the copy, and never tries a version again by itself after it failed.
+
+### Good to know
 
 A tag without a number, such as `latest` or `release`, does move on to a new major version. When an update would do that,
 its button asks you first.

@@ -678,7 +678,8 @@ VIEWER_GET = re.compile(r"^/api/(system|meta|containers|updates|storage|drives|s
                         r"servers|servers/[0-9a-f]{12}|clusters|clusters/(swarm|[0-9a-f]{12})|map|graphs|network/nic/[A-Za-z0-9_.:@-]{1,32})$")
 VIEWER_POST = {"/api/logout", "/api/account/password", "/api/passkeys/register/options", "/api/passkeys/register/verify",
                "/api/passkeys/rename", "/api/passkeys/delete", "/api/passkeys/confirm/options", "/api/passkeys/confirm",
-               "/api/graphs/reset"}
+               "/api/graphs/reset",
+               "/api/notices/dismiss", "/api/notices/restore"}  # what's at the top of the Overview, for that account alone
 VIEWER_PUT = {"/api/graphs"}  # how the Overview's graphs look, for that account alone
 
 
@@ -1121,7 +1122,8 @@ def remove_user(request: Request, body: dict = Body(...)):
     if pk:
         pk.forget_user(u["id"])
     sys.modules["thumbs"].forget_user(u["id"])  # the folders they'd pinned
-    sys.modules["graphs"].forget_user(u["id"])  # and how their graphs looked
+    sys.modules["graphs"].forget_user(u["id"])  # how their graphs looked
+    sys.modules["notices"].forget_user(u["id"])  # and the notices they'd dismissed
     return {"ok": True}
 
 

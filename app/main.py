@@ -23,6 +23,7 @@ containers.py  Docker containers: the list, their figures, logs, and start, stop
 groups.py      the Containers page's groups: which apps are listed together (data/groups.json).
 updates.py     whether a newer image is out for each container (asks the registries).
 ctrupdate.py   updating a container to its newest image, with a way back if it doesn't start.
+majorup.py     moving an app to a new major version, with a copy of its data to go back to.
 selfupdate.py  LabKeel updating itself, from Settings.
 composefile.py bringing your docker-compose.yml up to date with a new version (new settings, new names).
 apps.py        the Apps page: adding popular apps (or your own compose file) in a couple of clicks.
@@ -31,6 +32,7 @@ configfiles.py Settings → Advanced: compose files and config.json, checked, ke
 servers.py     other machines, each running LabKeel's agent (agent.py) and reporting in to this one.
 servermap.py   how the map on the Servers page looks: symbols, figures, colours and places (data/map.json).
 graphs.py      how the Overview's graphs look, for each person: gauges, lines, colours (data/graphs.json).
+notices.py     dismissing what's at the top of the Overview, for each person (data/notices.json).
 remote.py      asking them for things: requests handed to their agents, which run filesapp.py. Files, and:
 machine.py     managing one from here (its Overview, Containers and Storage), and what that may do.
 filesapp.py    LabKeel's own routes, run from inside (by an agent, or for this machine's side of a copy).
@@ -103,6 +105,7 @@ async def lifespan(_app):
     fileops.start()
     selfupdate.resume()  # finish reporting an update that replaced the previous LabKeel
     folders.resume()  # and the same for a change to the folders on the Files page
+    majorup.resume()  # put an app back if LabKeel stopped while moving it to a new major version
     tasks = [asyncio.create_task(t(), name=t.__module__ + "." + t.__name__) for t in BACKGROUND_TASKS]
     try:
         yield
@@ -317,7 +320,7 @@ def api_fs_visibility(body: dict = Body(...)):
     return {"ok": True}
 
 # --------------------------------------------------------------------------- needs attention
-_attn = {"t": 0.0, "data": None}
+_attn = {"t": 0.0, "data": ([], False)}
 
 
 def _eta(text):
@@ -332,15 +335,22 @@ def _eta(text):
 
 
 @app.get("/api/attention")
-def api_attention():
-    """Everything that needs you right now, worst first: for the top of the Overview."""
-    if _attn["data"] is not None and time.time() - _attn["t"] < 8:
+def api_attention(request: Request):
+    """Everything that needs you right now, worst first: for the top of the Overview. What this person has dismissed
+    is listed apart."""
+    return notices.arrange(request, "here", attention_items()[0])
+
+
+def attention_items():
+    """Everything that needs someone right now, worst first, and whether all of it could be read. Each has an `id` that
+    stays the same while it's the same problem, which is what dismissing one goes by (notices.py)."""
+    if time.time() - _attn["t"] < 8:
         return _attn["data"]
-    items = []
+    items, complete = [], True
     try:
         pools = drivecare.snapshot()[0]
     except Exception:
-        pools = []
+        pools, complete = [], False
     known = drivecare._load().get("known") or {}
     case_pools = set()
     for c in drivecare.open_cases():
@@ -349,7 +359,7 @@ def api_attention():
         if c["stage"] == "replacing":
             sc = (next((p for p in pools if p["name"] == c["pool"]), None) or {}).get("scan") or {}
             prog = f"{sc['percent']:.0f}% done" if sc.get("percent") is not None else "starting"
-            items.append({"level": "info", "title": f"Rebuilding pool {pool_label(c['pool'])}",
+            items.append({"id": f"case:{c['guid']}:replacing", "level": "info", "title": f"Rebuilding pool {pool_label(c['pool'])}",
                           "detail": f"Replacing {name}: {prog}" + (f", about {_eta(sc.get('eta'))} to go" if sc.get("eta") else ""),
                           "link": f"#storage:replace={c['guid']}", "action": "Follow"})
         else:
@@ -358,27 +368,29 @@ def api_attention():
             detail = c.get("reason") or ""
             if c["stage"] != "failing":
                 detail += f". Pool {pool_label(c['pool'])} has no redundancy until it's replaced."
-            items.append({"level": "warn" if c["stage"] == "failing" else "bad", "title": title, "detail": detail,
+            items.append({"id": f"case:{c['guid']}:{c['stage']}", "level": "warn" if c["stage"] == "failing" else "bad", "title": title, "detail": detail,
                           "link": f"#storage:replace={c['guid']}", "action": "Replace"})
     s = upkeep.load_settings()
     a = {**s["alerts"], **{k: True for k in ("drives", "pools", "disk_space", "pool_space", "containers", "services")}}
     try:
         conds = upkeep._conditions(a)
     except Exception:
-        conds = {}
+        conds, complete = {}, False
     links = {"drive": "#storage:drive=", "pool": "#storage", "disk": "#storage", "container": "#containers", "service": "#services"}
     for key, (lvl, title, detail) in conds.items():
         kind, _, ref = key.partition(":")
         if kind in ("pool", "poolspace", "quota"):  # straight to the pool's own page
             pool = ref.split(":")[0].split("/")[0]
             link = f"#pool:{urllib.parse.quote(pool, safe='')}" + ("/datasets" if kind == "quota" else "")
+        elif kind == "server":  # that machine's own page, whatever is wrong on it
+            link = f"#server:{urllib.parse.quote(ref.split(':')[0], safe='')}"
         else:
             link = links.get(kind, "#overview") + (urllib.parse.quote(ref, safe="") if kind == "drive" else "")
-        items.append({"level": lvl, "title": title, "detail": detail, "link": link})
+        items.append({"id": notices.notice_id(key, title), "level": lvl, "title": title, "detail": detail, "link": link})
     for p in pools:
         ex = p.get("expand") or {}
         if ex.get("state") == "running":
-            items.append({"level": "info", "title": f"Widening pool {pool_label(p['name'])}",
+            items.append({"id": f"widen:{p['name']}", "level": "info", "title": f"Widening pool {pool_label(p['name'])}",
                           "detail": ", ".join(x for x in (f"{ex['percent']:.0f}% done" if ex.get("percent") is not None else "",
                                                           f"about {_eta(ex['eta'])} to go" if ex.get("eta") else "") if x),
                           "link": f"#pool:{urllib.parse.quote(p['name'], safe='')}"})
@@ -387,26 +399,29 @@ def api_attention():
             continue
         what = "Rebuilding" if sc.get("kind") == "resilver" else "Scrubbing"
         prog = f"{sc['percent']:.0f}% done" if sc.get("percent") is not None else ""
-        items.append({"level": "info", "title": f"{what} pool {pool_label(p['name'])}" + (" (paused)" if sc["state"] == "paused" else ""),
+        items.append({"id": f"scan:{p['name']}:{sc.get('kind')}", "level": "info", "title": f"{what} pool {pool_label(p['name'])}" + (" (paused)" if sc["state"] == "paused" else ""),
                       "detail": ", ".join(x for x in (prog, f"about {_eta(sc.get('eta'))} to go" if sc.get("eta") and sc["state"] == "running" else "") if x),
                       "link": "#storage"})
     g = metrics.last_stall(30 * 60)
     if g:
         mins = (time.time() - g["end"]) / 60
-        items.append({"level": "warn", "title": f"The server slowed down {'just now' if mins < 1 else f'{mins:.0f} min ago'}",
-                      "detail": g["detail"], "link": "#overview", "action": "See graphs"})
+        items.append({"id": f"stall:{int(g['end'])}", "level": "warn", "title": f"The server slowed down {'just now' if mins < 1 else f'{mins:.0f} min ago'}",
+                      "detail": g["detail"], "link": "#overview:history", "action": "See graphs"})
     req, pkgs = upkeep.reboot_required()
     if req:
-        items.append({"level": "info", "title": "Updates are waiting for a restart",
+        items.append({"id": "restart", "level": "info", "title": "Updates are waiting for a restart",
                       "detail": f"{len(pkgs)} package{'s' if len(pkgs) != 1 else ''}, including {', '.join(pkgs[:3])}" if pkgs else "",
                       "link": "#settings:server"})
     if tls.state.get("error") and tls.state.get("mode") == "tailscale":
-        items.append({"level": "warn", "title": "The HTTPS certificate isn't renewing", "detail": tls.state["error"], "link": "#settings:security"})
+        items.append({"id": "certificate", "level": "warn", "title": "The HTTPS certificate isn't renewing", "detail": tls.state["error"], "link": "#settings:security"})
+    try:
+        items += majorup.attention()
+    except Exception:
+        complete = False
     order = {"bad": 0, "warn": 1, "info": 2}
     items.sort(key=lambda i: order.get(i["level"], 3))
-    data = {"items": items[:12], "more": max(0, len(items) - 12)}
-    _attn.update(t=time.time(), data=data)
-    return data
+    _attn.update(t=time.time(), data=(items, complete))
+    return items, complete
 
 
 # --------------------------------------------------------------------------- misc
@@ -646,6 +661,8 @@ import servermap  # noqa: E402  (how the Servers page's map looks)
 app.include_router(servermap.router)
 import graphs  # noqa: E402  (how the Overview's graphs look, for each person)
 app.include_router(graphs.router)
+import notices  # noqa: E402  (dismissing what's at the top of the Overview, for each person)
+app.include_router(notices.router)
 import remote  # noqa: E402  (their files, through their agents)
 app.include_router(remote.router)
 import machine  # noqa: E402  (managing one of them from here)
@@ -655,3 +672,6 @@ app.include_router(crosscopy.router)
 crosscopy.load()
 import folders  # noqa: E402  (adding folders to the Files page, from the page)
 app.include_router(folders.router)
+import majorup  # noqa: E402  (moving an app to a new major version, with a way back)
+app.include_router(majorup.router)
+BACKGROUND_TASKS.append(majorup.scheduler)

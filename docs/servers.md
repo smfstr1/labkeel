@@ -99,7 +99,7 @@ reporting as before, and choosing it in the menu opens its details with the step
 ## What you see
 
 - **Servers**: a map of your machines, how they're connected and the [clusters](clusters.md) round them. Each machine
-  shows its CPU and memory, or the figures you choose, and anything wrong. Select one for its details. If one stops
+  shows its CPU and memory, or the figures you choose, and anything wrong. Select one for its details: on a phone they open from the bottom of the screen. If one stops
   reporting, the page says so at the top, and **Get it back** has steps to follow.
 - **A machine's page**: what you can do on it from here, **Open this server**, its figures, every container, filesystems, ZFS pools and drive health.
 - **Containers → All servers**: every container on every machine on one page. Select another machine's to go to it.
@@ -117,8 +117,11 @@ add, rename or remove machines.
 Everyone who signs in sees the same map.
 
 - **Look**: Simple, Names only, Dials, Detailed or Whole network. Each is a starting point you can change.
-- **Arrangement**: drag a machine in the preview, or select it and use the arrow keys. **Computer** and **Phone** keep
-  separate arrangements. **Tidy up the arrangement** goes back to LabKeel's own.
+- **Arrangement**: drag a machine in the preview, or select it and use the arrow keys. On a touch screen, hold it for a
+  moment first. The Servers page shows the same drawing, sized to fit the screen, and closes up the gaps between machines
+  on a smaller one. **Tidy up the arrangement** goes back to LabKeel's own.
+- **On a phone**: the same map with smaller cards. It follows the computer's arrangement until you choose **Phone** and move
+  something there. **Match the computer's map** goes back to following it.
 - **Figures**: which each machine shows, as text, bars or dials, and how big the cards are.
 - **Lines and clusters**: how machines are joined up, and how each cluster is outlined and coloured. Green, amber and
   red are left out, as they show health.

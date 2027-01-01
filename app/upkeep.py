@@ -42,7 +42,8 @@ DEFAULTS = {
     "cleanup": {"enabled": False, "weekday": 6, "time": "03:30"},
     "power": {"price": 0, "currency": "£"},
     "display": {"refresh_ms": 2000, "tiles": None, "chart": "auto"},  # tiles: None = the default set
-    "updates": {"enabled": True, "hours": 6},   # look for newer container images (see updates.py)
+    # look for newer container images (updates.py), and move apps to new major versions by itself (majorup.py)
+    "updates": {"enabled": True, "hours": 6, "major": False, "major_time": "03:00"},
     "drivecare": {"reminder_hours": 12, "auto_replace": False, "hold_restarts": True, "pause_containers": [],
                   "nvme_hot": 70, "hdd_hot": 55, "wear_warn": 70, "wear_bad": 90, "scrub_days": 35,
                   "selftest": False, "selftest_weekday": 6, "selftest_time": "03:00", "selftest_long_monthly": True},
@@ -731,6 +732,7 @@ def loop():
             if time.time() - last_alerts >= 60:
                 last_alerts = time.time()
                 _alerts_tick(s)
+                sys.modules["notices"].tick()
                 if not quiet_now(s["alerts"]):
                     send_held()
             if reboot_reason:
@@ -820,7 +822,8 @@ def _clean(body, cur):
     out["display"] = {"refresh_ms": int(dp["refresh_ms"]) if int(dp["refresh_ms"]) in REFRESH_CHOICES else 2000,
                       "tiles": tiles, "chart": dp.get("chart") if dp.get("chart") in ("auto", "gpu", "cpumem") else "auto"}
     up = {**cur["updates"], **(body.get("updates") or {})}
-    out["updates"] = {"enabled": bool(up["enabled"]), "hours": int(up["hours"]) if int(up["hours"]) in UPDATE_HOURS else 6}
+    out["updates"] = {"enabled": bool(up["enabled"]), "hours": int(up["hours"]) if int(up["hours"]) in UPDATE_HOURS else 6,
+                      "major": bool(up["major"]), "major_time": _hhmm(up["major_time"], cur["updates"]["major_time"])}
     dc = {**cur["drivecare"], **(body.get("drivecare") or {})}
     pause = dc["pause_containers"] if isinstance(dc["pause_containers"], list) else []
     out["drivecare"] = {
@@ -929,6 +932,8 @@ def weakens(cur, new):
         out.append("automatic drive replacement")
     if d["pause_containers"] != c["pause_containers"] or (c["hold_restarts"] and not d["hold_restarts"]):
         out.append("what happens during a drive swap")
+    if new["updates"]["major"] and not cur["updates"]["major"]:
+        out.append("moving apps to new major versions")
     if new["restart"]["enabled"] and new["restart"] != cur["restart"]:  # as Restart now does; off never asks
         out.append("scheduled restarts")
     return out
@@ -970,6 +975,9 @@ def api_put_settings(request: Request, body: dict = Body(...)):
         u = new["updates"]
         changes.append(f"checking for container updates every {u['hours']} hour{'s' if u['hours'] != 1 else ''}"
                        if u["enabled"] else "turned container update checks off")
+        if (u["major"], u["major_time"]) != (cur["updates"]["major"], cur["updates"]["major_time"]):
+            changes.append(f"moving apps to new major versions by itself, from {u['major_time']}" if u["major"]
+                           else "not moving apps to new major versions by itself")
     if new["display"]["refresh_ms"] != cur["display"]["refresh_ms"]:
         changes.append(f"live refresh every {new['display']['refresh_ms'] / 1000:g} s")
     if (new["display"]["tiles"], new["display"]["chart"]) != (cur["display"].get("tiles"), cur["display"].get("chart")):

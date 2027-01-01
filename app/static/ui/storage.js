@@ -1,4 +1,4 @@
-// LabKeel dashboard — storage.js (7 of 22; index.html loads them in order).
+// LabKeel dashboard — storage.js (7 of 23; index.html loads them in order).
 // The Storage page: pools and drives in a list on the left, and everything about the chosen one on the right
 // (a pool's own part is in zfs.js). Also drive care (self-tests, cases) and the step-by-step drive replacement.
 "use strict";

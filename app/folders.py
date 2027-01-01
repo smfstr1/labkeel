@@ -490,6 +490,8 @@ def busy():
         return "Files are being moved or copied. Wait for that to finish, then try again."
     if any(j.get("state") == "running" for j in [*list(apps._jobs.values()), *list(ctrupdate._jobs.values())]):
         return "An app is being installed or updated. Wait for that to finish, then try again."
+    if any(j.get("state") == "running" for j in list(getattr(sys.modules.get("majorup"), "_jobs", {}).values())):
+        return "An app is being moved to a new version. Wait for that to finish, then try again."
     if selfupdate.running():
         return "LabKeel is updating itself. Wait for that to finish, then try again."
     return None

@@ -435,9 +435,14 @@
           <div class="ss-h"><h2>Updates</h2><p>Newer versions of the apps you run.</p></div>
           <div class="ss-b">
           <div class="s">
-            <div class="s-t"><div class="s-x"><b id="st-updates-enabled-l">Look for container updates</b><p id="st-updates-enabled-p" data-on="LabKeel only looks. Nothing is downloaded or changed until you choose Update." data-off="LabKeel doesn't look for newer versions.">LabKeel only looks. Nothing is downloaded or changed until you choose Update.</p></div>
+            <div class="s-t"><div class="s-x"><b id="st-updates-enabled-l">Look for container updates</b><p id="st-updates-enabled-p" data-on="LabKeel looks for newer versions. Small ones wait until you choose Update." data-off="LabKeel doesn't look for newer versions.">LabKeel looks for newer versions. Small ones wait until you choose Update.</p></div>
               <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="updates.enabled" data-key="updates.enabled" aria-labelledby="st-updates-enabled-l" aria-describedby="st-updates-enabled-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
             <div class="s-m" data-when="updates.enabled">Check every <select class="input" name="updates.hours" data-num aria-label="Check for container updates every"><option value="1">hour</option><option value="3">3 hours</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">day</option></select></div>
+          </div>
+          <div class="s">
+            <div class="s-t"><div class="s-x"><b id="st-updates-major-l">Move apps to new major versions</b><p id="st-updates-major-p" data-on="LabKeel copies the app's data first, and puts everything back if the new version doesn't work. If it needs an answer from you, it opens a dialog here and sends an alert." data-off="LabKeel tells you when one is out, and waits for you to press Update.">LabKeel tells you when one is out, and waits for you to press Update.</p></div>
+              <label class="switch s-sw"><span class="s-on" aria-hidden="true"></span><input type="checkbox" role="switch" name="updates.major" data-key="updates.major" aria-labelledby="st-updates-major-l" aria-describedby="st-updates-major-p"><span class="switch-ui" aria-hidden="true"></span></label></div>
+            <div class="s-m" data-when="updates.major">Start from <input class="input" type="time" name="updates.major_time" required aria-label="Move apps to new major versions from"></div>
           </div>
           <div class="s">
             <div class="s-t"><div class="s-x"><b>Get a message about them</b><p>That's on the Alerts tab: “A container has an update”.</p></div>
@@ -605,7 +610,7 @@
           </div>
         </section>
         <section class="ss ss-big" aria-labelledby="ms-h" data-page="map" data-find="servers machines arrangement" hidden>
-          <div class="ss-h"><h2 id="ms-h">Your map</h2><p>How the Servers page looks, for everyone who signs in. Drag a machine to move it, or select it to change its symbol.</p><div class="seg" role="group" aria-label="Arrangement to change" id="ms-device"><button type="button" data-v="wide">Computer</button><button type="button" data-v="phone">Phone</button></div></div>
+          <div class="ss-h"><h2 id="ms-h">Your map</h2><p>How the Servers page looks, for everyone who signs in. Phones show the same arrangement, smaller, unless you move things on <b>Phone</b>. Drag a machine to move it (on a touch screen, hold it for a moment first), or select it to change its symbol.</p><div class="seg" role="group" aria-label="Arrangement to change" id="ms-device"><button type="button" data-v="wide">Computer</button><button type="button" data-v="phone">Phone</button></div></div>
           <div class="ss-b ss-pad"><div class="ms-frame" id="ms-frame"><div class="map editing" id="ms-preview"><p class="muted">Loading…</p></div></div>
           <div class="toolbar"><button class="btn" type="button" id="ms-tidy">Tidy up the arrangement</button><button class="btn" type="button" id="ms-reset">Back to the usual</button></div></div>
         </section>
@@ -711,7 +716,7 @@
         <div class="cmenu-wrap admin-only"><button class="btn primary f-sq" type="button" id="map-add" data-ic="plus" aria-haspopup="menu" aria-expanded="false" aria-controls="map-add-menu" aria-label="Add a server or cluster" title="Add a server or cluster"></button><div class="cmenu map-add-menu" id="map-add-menu" role="menu" hidden></div></div></div></div>
       <div class="sp-bans" id="map-banner"></div>
       <div class="map-clusters" id="map-clusters"></div>
-      <div class="map-wrap"><div class="map" id="map"><p class="muted">Loading…</p></div></div>
+      <div class="map" id="map"><p class="muted">Loading…</p></div>
       <p class="map-first muted" id="map-first" hidden>Only this server so far. <button class="linkbtn admin-only" type="button" data-srv-add>Add a NAS, a Raspberry Pi or another PC</button> to see how they fit together.</p>
       <div class="map-wait" id="map-wait"></div>
       <p class="map-sum muted" id="map-sum"></p>
@@ -796,6 +801,7 @@
     </div>
   </form>
 </dialog>
+<dialog id="mj-dlg" class="dlg" aria-labelledby="mj-title"></dialog>
 <dialog id="pw-dlg" class="dlg" aria-labelledby="pw-title">
   <form id="pw-form" method="dialog">
     <span class="on-tag" id="pw-on" hidden></span>
@@ -901,6 +907,7 @@
 <script src="/ui/fileview.js"></script>
 <script src="/ui/folders.js"></script>
 <script src="/ui/dialogs.js"></script>
+<script src="/ui/major.js"></script>
 <script src="/ui/settings.js"></script>
 <script src="/ui/setup.js"></script>
 <script src="/ui/config.js"></script>
